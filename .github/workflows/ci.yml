@@ -103,6 +103,24 @@ jobs:
       - name: The installer weighs less than 4 MB
         run: test "$(stat -c %s out/*.exe)" -lt 4000000
 
+      # The same file people download, installed and used as they will: tests/app
+      - name: Install it
+        shell: pwsh
+        run: Start-Process (Get-Item out/*.exe) -ArgumentList '/S' -Wait
+
+      - run: pnpm build:fake
+
+      - name: Use it from start to end
+        run: LACRAX_APP="$LOCALAPPDATA/Lacrax/lacrax.exe" pnpm exec vitest run --project app
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: what-was-on-screen
+          path: tests/app/failures/
+          if-no-files-found: ignore
+          retention-days: 7
+
       # a pull request only proves that it builds: its code is not ours to hand out
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: github.event_name != 'pull_request'

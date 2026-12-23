@@ -20,6 +20,7 @@ pnpm test                      # the interface and the scripts, with Vitest
 pnpm test src/app              # one folder or file
 pnpm test:rust                 # the Rust suite
 pnpm test:rust many_at_once    # one test
+pnpm test:app                  # builds Lacrax and uses its window from start to end, in minutes
 pnpm tauri build               # the installer, in src-tauri/target/release/bundle/nsis
 node scripts/version.mjs       # the version, and whether every file agrees
 ```
@@ -41,8 +42,8 @@ node scripts/version.mjs       # the version, and whether every file agrees
   - `permissions.rs` is the permission hook, which is the program itself: `lacrax.exe permission ...`.
   - `contract.rs`: the types the window shares, only for the tests. `problem.rs`: everything that can go wrong, by its name. `update.rs`: finds a new version of Lacrax and installs it.
   - `git.rs` and `db.rs`: worktrees, changes, files and history. `commands.rs`: what the window can ask for, the other half of `src/lib/api.ts`.
-- `src-tauri/tests/`: end-to-end runs of the engine with real processes.
-- `scripts/`: the check, what a pull request must keep, the version, what a release says, when it goes out and what the installed ones read to update, the icons and screenshots, and the start time and memory the README promises. `assets/`: the logo and the images of the README.
+- `src-tauri/tests/`: end-to-end runs of the engine with real processes. `tests/app/`: the built program, used through its window. CI does it with the installer it has just made, installed.
+- `scripts/`: the check, the commands of Rust that `package.json` runs, what a pull request must keep, the version, what a release says, when it goes out and what the installed ones read to update, the icons and screenshots, and the start time and memory the README promises. `assets/`: the logo and the images of the README.
 - `locales/`: the texts in each language, written by Verbaly. `verbaly.lock` goes with them.
 - `changelog/CHANGELOG.md`: one entry per version, newest first.
 

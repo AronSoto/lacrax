@@ -1,0 +1,227 @@
+// Opens the built Lacrax with a folder of its own, and uses its window as a person does
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { connect, sleep } from '../../scripts/lib/browser.mjs';
+
+const RELEASE = fileURLToPath(new URL('../../src-tauri/target/release/', import.meta.url));
+const PROGRAM = process.env.LACRAX_APP ?? join(RELEASE, 'lacrax.exe');
+const FAKE_CLAUDE = join(RELEASE, 'fake-claude.exe');
+const PATIENCE = Number(process.env.LACRAX_PATIENCE ?? 20000);
+
+const git = (folder, ...args) => {
+  const who = ['-c', 'user.name=p', '-c', 'user.email=p@example.invalid'];
+  const all = [...who, '-c', 'commit.gpgsign=false', ...args];
+  return execFileSync('git', all, { cwd: folder, encoding: 'utf8', stdio: 'pipe' }).trim();
+};
+
+const freePort = () =>
+  new Promise((done) => {
+    const server = createServer();
+    server.listen(0, '127.0.0.1', () => {
+      const { port } = server.address();
+      server.close(() => done(port));
+    });
+  });
+
+// A folder for its data and a repository to work on, both thrown away at the end
+export function workplace() {
+  const folder = mkdtempSync(join(tmpdir(), 'lacrax-app-'));
+  const repo = join(folder, 'shop');
+  mkdirSync(repo);
+  git(repo, 'init', '-q');
+  writeFileSync(join(repo, 'README.md'), '# Shop\n');
+  git(repo, 'add', '.');
+  git(repo, 'commit', '-qm', 'start');
+  // Everything that would show if an agent had touched the folder of the person
+  const picture = () =>
+    ['status --porcelain', 'rev-parse HEAD', 'branch --show-current'].map((command) =>
+      git(repo, ...command.split(' ')),
+    );
+  return { folder, repo, home: join(folder, 'home'), picture, complaints: [] };
+}
+
+// The processes that carry this folder in their command line: agents and pending permissions
+export function processesOf(folder) {
+  const query = `Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*${folder.split(/[\\/]/).at(-1)}*' -and $_.ProcessId -ne $PID } | ForEach-Object { "$($_.ProcessId) $($_.Name)" }`;
+  const list = execFileSync('powershell', ['-NoProfile', '-Command', query], { encoding: 'utf8' });
+  return list.split(/\r?\n/).filter(Boolean);
+}
+
+export async function clean({ folder }) {
+  for (const line of processesOf(folder)) {
+    const [pid] = line.split(' ');
+    // It may be gone already, with the one that opened it
+    spawnSync('taskkill', ['/PID', pid, '/T', '/F']);
+  }
+  await sleep(300);
+  rmSync(folder, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
+}
+
+// Runs in the page. What a control is called is what a screen reader says, or what is written on it
+const FIND = `
+const nameOf = (e) => (e.getAttribute('aria-label') ?? e.labels?.[0]?.innerText ?? e.innerText ?? '').trim().replace(/\\s+/g, ' ');
+const isSeen = (e) => e.getClientRects().length > 0;
+const controls = () => [...document.querySelectorAll('button, [role=option], [role=tab], summary, select, input, textarea')].filter(isSeen);
+const top = [...document.querySelectorAll('dialog[open]')].at(-1);
+const reachable = () => controls().filter((e) => !top || top.contains(e));
+const find = (name) => reachable().find((e) => nameOf(e) === name) ?? reachable().find((e) => nameOf(e).startsWith(name));
+`;
+
+export async function open({ home, complaints }, size) {
+  for (const program of [PROGRAM, FAKE_CLAUDE]) {
+    if (!existsSync(program)) throw new Error(`${program} is missing: run pnpm test:app`);
+  }
+  const port = await freePort();
+  const started = Date.now();
+  const program = spawn(PROGRAM, {
+    env: {
+      ...process.env,
+      LACRAX_HOME: home,
+      WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}`,
+    },
+    stdio: 'ignore',
+  });
+  const closed = new Promise((done) => program.on('exit', done));
+  let page;
+  while (!page) {
+    if (program.exitCode !== null) throw new Error('it closed on its own: is Lacrax already open?');
+    if (Date.now() - started > PATIENCE) throw new Error('the window never opened');
+    page = await connect(port).catch(() => null);
+    if (!page) await sleep(100);
+  }
+
+  // What the page complains about on its own, like something its security policy refuses
+  page.on('Runtime.exceptionThrown', ({ exceptionDetails: e }) =>
+    complaints.push(e.exception?.description ?? e.text),
+  );
+  page.on('Log.entryAdded', ({ entry }) => {
+    if (entry.level === 'error') complaints.push(`${entry.text} ${entry.url ?? ''}`.trim());
+  });
+  await page.send('Runtime.enable');
+  await page.send('Log.enable');
+  await page.send('Page.enable');
+  // The window opens over whatever the person is doing: a click of theirs is told apart
+  const count = `window.presses = { all: 0, ours: 0 };
+    addEventListener('pointerdown', () => window.presses.all++, true);`;
+  await page.send('Page.addScriptToEvaluateOnNewDocument', { source: count });
+  await page.run(count);
+  // The same size everywhere: the screens of GitHub are small
+  await page.send('Emulation.setDeviceMetricsOverride', {
+    ...size,
+    deviceScaleFactor: 1,
+    mobile: false,
+  });
+
+  const until = async (what, check) => {
+    for (const start = Date.now(); Date.now() - start < PATIENCE; await sleep(100)) {
+      const value = await check().catch(() => null); // while it reloads there is no page
+      if (value) return value;
+    }
+    const shown = await page.run('return document.body.innerText').catch(() => 'nothing');
+    const { all, ours } = await page.run('return window.presses').catch(() => ({}));
+    const stranger = all > ours ? ' Somebody else pressed in the window meanwhile.' : '';
+    throw new Error(`${what} never happened.${stranger} On screen:\n${shown}`);
+  };
+  const point = (name) =>
+    until(`a control called "${name}"`, () =>
+      page.run(`${FIND}
+        const middle = () => {
+          const e = find(${JSON.stringify(name)});
+          if (!e || e.disabled) return null;
+          e.scrollIntoView({ block: 'nearest' });
+          const { x, y, width, height } = e.getBoundingClientRect();
+          const at = { x: x + width / 2, y: y + height / 2 };
+          // Covered by something else, a person could not press it either
+          return e.contains(document.elementFromPoint(at.x, at.y)) ? at : null;
+        };
+        // Still for a moment: what loads above can push it away from under the click
+        const before = middle();
+        await new Promise((done) => setTimeout(done, 80));
+        const after = middle();
+        return before && after && before.x === after.x && before.y === after.y ? after : null;`),
+    );
+  const key = async (name, modifiers = 0) => {
+    const code = { Enter: 13, ',': 188 }[name] ?? name.toUpperCase().charCodeAt(0);
+    const event = { key: name, windowsVirtualKeyCode: code, modifiers };
+    const text = name === 'Enter' ? { text: '\r' } : {};
+    await page.send('Input.dispatchKeyEvent', { type: 'keyDown', ...event, ...text });
+    await page.send('Input.dispatchKeyEvent', { type: 'keyUp', ...event });
+  };
+  const press = async (name, times = 1) => {
+    const at = { ...(await point(name)), button: 'left' };
+    await page.run(`window.presses.ours += ${times}`);
+    for (let clickCount = 1; clickCount <= times; clickCount++) {
+      await page.send('Input.dispatchMouseEvent', { type: 'mousePressed', ...at, clickCount });
+      await page.send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...at, clickCount });
+    }
+  };
+  const app = {
+    key,
+    press,
+    ctrl: (letter) => key(letter, 2),
+    // After one decision the app ignores the next click for 700 ms, faster than any person
+    decide: async (name, times) => {
+      await press(name, times);
+      await sleep(750);
+    },
+    screenshot: page.screenshot,
+    write: async (field, text) => {
+      await press(field);
+      await page.send('Input.insertText', { text });
+    },
+    see: (text) =>
+      until(`"${text}"`, () =>
+        page.run(`return document.body.innerText.includes(${JSON.stringify(text)})`),
+      ),
+    shows: (text) => page.run(`return document.body.innerText.includes(${JSON.stringify(text)})`),
+    ask: (command, args = {}) =>
+      page.run(
+        `return window.__TAURI_INTERNALS__.invoke(${JSON.stringify(command)}, ${JSON.stringify(args)})`,
+      ),
+    reload: async () => {
+      await page.send('Page.reload');
+      await sleep(300);
+    },
+    task: async (title, status) =>
+      until(`"${title}" in ${status}`, async () => {
+        const { tasks } = await app.ask('load_state');
+        return tasks.find((x) => x.title === title && x.status === status);
+      }),
+    // The list of a select is of Windows: from here only its value can change
+    choose: async (field, value) => {
+      await point(field);
+      await page.run(`${FIND}
+        const field = find(${JSON.stringify(field)});
+        field.value = ${JSON.stringify(value)};
+        field.dispatchEvent(new Event('change', { bubbles: true }));`);
+    },
+    // As a person closes it, and only the window: the agents go on
+    close: async () => {
+      page.run(`document.querySelector('.icon-button.close').click()`).catch(() => {});
+      const late = sleep(PATIENCE).then(() => 'late');
+      const how = await Promise.race([closed, late]);
+      page.close();
+      if (how === 'late') {
+        program.kill();
+        throw new Error('the window did not close');
+      }
+    },
+  };
+  await until('the app behind its cover', () =>
+    page.run(`return !document.getElementById('cover') && !!document.querySelector('.app')`),
+  );
+  return app;
+}
+
+// Once per folder: English whatever the machine speaks, and the Claude that costs nothing
+export async function prepare(app) {
+  const { settings } = await app.ask('load_state');
+  const change = { language: 'en', claude: FAKE_CLAUDE, check_updates: false };
+  await app.ask('save_settings', { settings: { ...settings, ...change } });
+  await app.reload();
+  await app.see('Add your first project');
+}
