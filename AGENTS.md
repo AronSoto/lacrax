@@ -41,7 +41,7 @@ node scripts/version.mjs       # the version, and whether every file agrees
   - `problem.rs`: everything that can go wrong, by its name. `update.rs`: finds a new version of Lacrax and installs it.
   - `git.rs` and `db.rs`: worktrees, changes, files and history. `commands.rs`: what the window can ask for, the other half of `src/lib/api.ts`.
 - `src-tauri/tests/`: end-to-end runs of the engine with real processes.
-- `scripts/`: the check, the version, what a release says, when it goes out and what the installed ones read to update, the icons and screenshots, and the start time and memory the README promises. `assets/`: the logo and the images of the README.
+- `scripts/`: the check, what a pull request must keep, the version, what a release says, when it goes out and what the installed ones read to update, the icons and screenshots, and the start time and memory the README promises. `assets/`: the logo and the images of the README.
 - `locales/`: the texts in each language, written by Verbaly. `verbaly.lock` goes with them.
 - `changelog/CHANGELOG.md`: one entry per version, newest first.
 
@@ -69,8 +69,9 @@ node scripts/version.mjs       # the version, and whether every file agrees
 
 ## Commits and pull requests
 
-- Target `develop`. Messages start with `feat:`, `fix:`, `docs:`, `test:` or `chore:`; a release is `release: Implement vX.Y.Z`.
-- **A person signs the commits**: no co-author trailers and no "generated with" lines.
-- Whoever cuts the release changes the version and the changelog, never a pull request. A push to `develop` that brings both becomes a tag and a GitHub Release with the installer.
+- One change, one branch, one pull request to `develop`: `feat/`, `fix/`, `docs/`, `test/` or `chore/`, and a short name.
+- **The title is short and says one thing**, with its kind first: `[Feat]: Close to the tray`, `[Fix]: Agents lose permissions after an update`. The detail goes in the description. Merged, it is the commit that stays in `develop`.
+- **Only a `release/X.Y.Z` branch publishes.** Its pull request, `[Release]: vX.Y.Z`, brings the version and the changelog, and its merge becomes a tag and a GitHub Release with the installer. CI refuses both in any other branch (`scripts/check-pr.mjs`).
+- **A person answers for every commit** and merges every pull request: no co-author trailers and no "generated with" lines.
 - TypeScript runs side by side on purpose: `tsc` is TypeScript 7 native, and the `typescript` package is the TypeScript 6 API that eslint needs.
 - [REVIEW.md](REVIEW.md) says what a review looks for.
