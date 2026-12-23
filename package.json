@@ -20,8 +20,8 @@
     "lint:rust": "cargo clippy --manifest-path src-tauri/Cargo.toml --locked --features test-support --all-targets -- -D warnings",
     "format": "prettier --write . && cargo fmt --manifest-path src-tauri/Cargo.toml",
     "format:check": "prettier --check . && cargo fmt --manifest-path src-tauri/Cargo.toml --check",
-    "test:ui": "vitest run",
-    "test": "cargo test --manifest-path src-tauri/Cargo.toml --locked --features test-support"
+    "test": "vitest run",
+    "test:rust": "cargo test --manifest-path src-tauri/Cargo.toml --locked --features test-support"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.1",

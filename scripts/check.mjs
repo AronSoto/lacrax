@@ -29,8 +29,7 @@ const quick = [
   ['versions', 'node scripts/version.mjs'],
   ['text', 'node scripts/check-text.mjs'],
   ['languages', 'pnpm exec verbaly check'],
-  ['scripts', 'node --test scripts/*.test.mjs'],
-  ['interface', 'pnpm test:ui'],
+  ['tests', 'pnpm test'],
   ['format', 'pnpm format:check'],
   ['lint', 'pnpm lint'],
   BUILD,
@@ -39,6 +38,6 @@ const together = await Promise.all((onlyRust ? [BUILD] : quick).map(run));
 const results = [...together];
 if (!fast && together.at(-1)) {
   results.push(await run(['clippy', 'pnpm lint:rust']));
-  results.push(await run(['tests', 'pnpm test']));
+  results.push(await run(['Rust tests', 'pnpm test:rust']));
 }
 process.exit(results.every(Boolean) ? 0 : 1);

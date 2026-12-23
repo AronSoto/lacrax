@@ -15,10 +15,10 @@ pnpm lint                      # eslint
 pnpm lint:rust                 # clippy, warnings are errors
 pnpm texts                     # extracts the new texts of the interface into locales/
 pnpm format                    # prettier and cargo fmt; CI runs pnpm format:check
-pnpm test                      # the Rust suite
-pnpm test many_at_once         # one test
-pnpm test:ui                   # the interface, with Vitest
-pnpm test:ui src/app           # one folder or file
+pnpm test                      # the interface and the scripts, with Vitest
+pnpm test src/app              # one folder or file
+pnpm test:rust                 # the Rust suite
+pnpm test:rust many_at_once    # one test
 pnpm tauri build               # the installer, in src-tauri/target/release/bundle/nsis
 node scripts/version.mjs       # the version, and whether every file agrees
 ```
@@ -69,7 +69,7 @@ node scripts/version.mjs       # the version, and whether every file agrees
 
 ## Commits and pull requests
 
-- One change, one branch, one pull request to `develop`: `feat/`, `fix/`, `docs/`, `test/` or `chore/`, and a short name.
+- One subject, one branch, one pull request to `develop`: `feat/`, `fix/`, `docs/`, `test/` or `chore/`, and a short name.
 - **The title is short and says one thing**, with its kind first: `[Feat]: Close to the tray`, `[Fix]: Agents lose permissions after an update`. The detail goes in the description. Merged, it is the commit that stays in `develop`.
 - **Only a `release/X.Y.Z` branch publishes.** Its pull request, `[Release]: vX.Y.Z`, brings the version and the changelog, and its merge becomes a tag and a GitHub Release with the installer. CI refuses both in any other branch (`scripts/check-pr.mjs`).
 - **A person answers for every commit** and merges every pull request: no co-author trailers and no "generated with" lines.
