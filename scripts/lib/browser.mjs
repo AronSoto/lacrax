@@ -24,7 +24,8 @@ export async function connect(port, attempts = 1) {
   let id = 0;
   socket.onmessage = ({ data }) => {
     const message = JSON.parse(data);
-    listeners.get(message.method)?.(message.params);
+    const listener = listeners.get(message.method);
+    if (typeof listener === 'function') listener(message.params);
     const answer = waiting.get(message.id);
     waiting.delete(message.id);
     if (typeof answer === 'function') answer(message.result ?? {});
