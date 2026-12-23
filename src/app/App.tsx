@@ -1,5 +1,6 @@
 import { useT } from '@verbaly/react';
 import { TriangleAlert, X } from 'lucide-react';
+import { useEffect } from 'react';
 import { ResizeHandle } from '../components/ResizeHandle';
 import { InboxView } from '../features/inbox/InboxView';
 import { TaskDetails } from '../features/inbox/TaskDetails';
@@ -14,6 +15,7 @@ import { useMedia } from '../lib/hooks';
 import { explain } from '../lib/problems';
 import { isActive } from '../lib/tasks';
 import { AppContext } from './context';
+import { uncover } from './cover';
 import { useAppState } from './useAppState';
 
 const RELEASES = 'https://github.com/AronSoto/lacrax/releases';
@@ -22,6 +24,10 @@ export function App() {
   const t = useT();
   const { value, openTab, setOpenTab, dialog, setDialog, notice, error, setError } = useAppState();
   const isWide = useMedia('(min-width: 1001px)');
+  const isReady = !!value || !!error;
+  useEffect(() => {
+    if (isReady) void uncover();
+  }, [isReady]);
 
   if (!value) {
     return (

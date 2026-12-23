@@ -16,7 +16,7 @@ use std::{
     thread,
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
-use tauri::{Emitter, Manager, WebviewWindowBuilder};
+use tauri::{Emitter, Manager, Theme, WebviewWindowBuilder, window::Color};
 use tauri_plugin_notification::NotificationExt;
 
 pub type Res<T> = Result<T, Problem>;
@@ -74,9 +74,36 @@ fn open_engine(app: &tauri::App) -> Res<Arc<Engine>> {
     Ok(Arc::new(Engine::new(home, program, move |e| forward(&handle, e))?))
 }
 
+/// `--background` in tokens.css. Without it the window is white until the page is painted.
+const DARK: Color = Color(0x1a, 0x1b, 0x1e, 0xff);
+const LIGHT: Color = Color(0xff, 0xff, 0xff, 0xff);
+
+/// Hidden until it has the color of its theme: "dark", "light" or "system".
+fn open_window(app: &tauri::App, theme: &str) -> tauri::Result<()> {
+    // The page needs it before its first paint, and the settings take longer to arrive.
+    let script = format!(
+        "{{ const set = () => {{ const system = matchMedia('(prefers-color-scheme: light)').matches;
+            const light = {theme:?} === 'light' || ({theme:?} === 'system' && system);
+            document.documentElement.dataset.theme = light ? 'light' : 'dark'; }};
+          if (document.documentElement) set();
+          else new MutationObserver((_, o) => {{ if (document.documentElement) {{ o.disconnect(); set(); }} }})
+            .observe(document, {{ childList: true }}); }}"
+    );
+    let window = WebviewWindowBuilder::from_config(app.handle(), &app.config().app.windows[0])?
+        .initialization_script(script)
+        .visible(false)
+        .build()?;
+    let light = theme == "light" || (theme == "system" && window.theme()? == Theme::Light);
+    window.set_background_color(Some(if light { LIGHT } else { DARK }))?;
+    window.show()?;
+    window.set_focus()
+}
+
 fn start(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
+    let mut theme = String::from("system");
     match open_engine(app) {
         Ok(engine) => {
+            theme = engine.db().settings().theme;
             app.manage(engine.clone());
             thread::spawn(move || {
                 loop {
@@ -97,8 +124,7 @@ fn start(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         }
     })?;
     // Here and not by Tauri ("create": false): it asks for the engine as soon as it opens.
-    WebviewWindowBuilder::from_config(app.handle(), &app.config().app.windows[0])?.build()?;
-    Ok(())
+    Ok(open_window(app, &theme)?)
 }
 
 pub fn run() {
@@ -136,4 +162,18 @@ pub fn run() {
         ])
         .run(tauri::generate_context!())
         .expect("Lacrax could not open");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_window_is_born_with_the_color_of_the_page() {
+        let tokens = include_str!("../../src/styles/tokens.css");
+        let declared: Vec<&str> =
+            tokens.lines().filter_map(|l| l.trim().strip_prefix("--background: ")).collect();
+        let hex = |c: Color| format!("#{:02x}{:02x}{:02x};", c.0, c.1, c.2);
+        assert_eq!(declared, [hex(DARK), hex(LIGHT)]);
+    }
 }

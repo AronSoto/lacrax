@@ -76,9 +76,11 @@ export function useAppState() {
   const preference = data?.settings.theme ?? 'dark';
   const theme =
     preference === 'light' || (preference === 'system' && systemIsLight) ? 'light' : 'dark';
+  // Until the settings arrive, the page keeps the theme the backend opened it with.
+  const isLoaded = !!data;
   useEffect(() => {
-    document.documentElement.dataset.theme = theme;
-  }, [theme]);
+    if (isLoaded) document.documentElement.dataset.theme = theme;
+  }, [isLoaded, theme]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

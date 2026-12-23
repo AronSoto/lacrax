@@ -49,12 +49,12 @@ Lacrax is just getting started. It speaks English and Spanish, and Mac and Linux
 
 <p align="center">
   <img src="https://img.shields.io/badge/installer-%3C%204%20MB-3fb950" alt="Installer under 4 MB" />
-  <img src="https://img.shields.io/badge/opens%20in-~0.5%20s-3fb950" alt="Opens in about half a second" />
+  <img src="https://img.shields.io/badge/opens%20in-~1%20s-3fb950" alt="Opens in about one second" />
   <img src="https://img.shields.io/badge/memory-~100%20MB-3fb950" alt="About 100 MB of memory" />
   <img src="https://img.shields.io/badge/telemetry-none-3fb950" alt="No telemetry" />
 </p>
 
-Measured on a Windows 11 laptop with an Intel Core 7 240H, by `node scripts/measure-app.mjs`. The first opening takes a bit over a second. The memory includes the Windows web view that draws the interface, but not the agents: each one is a Claude Code of its own and takes what Claude Code takes.
+Measured on a Windows 11 laptop with an Intel Core 7 240H, by `node scripts/measure-app.mjs`. The memory includes the Windows web view that draws the interface, but not the agents: each one is a Claude Code of its own and takes what Claude Code takes.
 
 ## Development
 

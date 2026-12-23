@@ -28,7 +28,7 @@ node scripts/version.mjs       # the version, and whether every file agrees
 ## Layout
 
 - `src/`: the interface.
-  - `app/`: the shell of the window, its state (`useAppState`) and the context every screen reads (`useApp`).
+  - `app/`: the shell of the window, the cover it opens with (`cover.ts`), its state (`useAppState`) and the context every screen reads (`useApp`).
   - `features/`: one folder per part of the product (`inbox`, `task`, `settings`, `shell`). `components/`: pieces that more than one feature uses.
   - `lib/`: `api.ts` (the only door to the backend), hooks, the language (`i18n.ts`), and how tasks, problems and dates read. `styles/`: `tokens.css` and one file per area.
 - `src-tauri/src/`: the backend.
