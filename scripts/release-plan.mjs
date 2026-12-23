@@ -21,14 +21,24 @@ export const keyProblem = (pubkey, hasPrivateKey) =>
       ? undefined
       : 'the repository lacks the TAURI_SIGNING_PRIVATE_KEY secret';
 
-export function planRelease(version, tags, notesProblem, missingKey) {
+// Only the merge of release/X.Y.Z publishes. By hand, also what came after it: to try again
+export function sourceProblem(version, { ref, commit, byHand, merges }) {
+  const branch = `release/${version}`;
+  if (ref !== 'refs/heads/develop') return `it only goes out of develop, not of ${ref}`;
+  if (!merges.length) return `no pull request from ${branch} has been merged`;
+  if (byHand || merges.includes(commit)) return undefined;
+  return `this commit is not the merge of ${branch}. To try again, run Release by hand`;
+}
+
+export function planRelease({ version, tags, notesProblem, wrongSource, missingKey }) {
   if (tags.includes(version)) return { publish: false, says: `v${version} is already released` };
   const latest = [...tags].sort(compare).at(-1);
   if (latest && compare(version, latest) < 0) {
     return { problem: `the version is ${version}, older than the released ${latest}` };
   }
   if (!notesProblem) {
-    return missingKey ? { problem: missingKey } : { publish: true, says: `releasing v${version}` };
+    const problem = wrongSource ?? missingKey;
+    return problem ? { problem } : { publish: true, says: `releasing v${version}` };
   }
   // Before the first release the code waits for its entry; after it, a bump without one is a slip
   if (latest) return { problem: `the version changed to ${version}, but ${notesProblem}` };
@@ -37,17 +47,24 @@ export function planRelease(version, tags, notesProblem, missingKey) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
-  const tags = tagsOf(readFileSync(0, 'utf8'));
+  const { GITHUB_REF, GITHUB_SHA, GITHUB_EVENT_NAME, HAS_SIGNING_KEY, MERGES = '' } = process.env;
+  const source = {
+    ref: GITHUB_REF,
+    commit: GITHUB_SHA,
+    byHand: GITHUB_EVENT_NAME === 'workflow_dispatch',
+    merges: MERGES.split(/\s+/).filter(Boolean),
+  };
   const {
     publish = false,
     says,
     problem,
-  } = planRelease(
+  } = planRelease({
     version,
-    tags,
-    releaseNotes(version).problem,
-    keyProblem(publicKey(), process.env.HAS_SIGNING_KEY === 'true'),
-  );
+    tags: tagsOf(readFileSync(0, 'utf8')),
+    notesProblem: releaseNotes(version).problem,
+    wrongSource: sourceProblem(version, source),
+    missingKey: keyProblem(publicKey(), HAS_SIGNING_KEY === 'true'),
+  });
   console.log(problem ? `::error::nothing was released: ${problem}` : `::notice::${says}`);
   if (process.env.GITHUB_OUTPUT) {
     appendFileSync(process.env.GITHUB_OUTPUT, `version=${version}\nnew=${publish}\n`);

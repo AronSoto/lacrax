@@ -25,10 +25,11 @@ The first build takes several minutes.
 ## Pull requests
 
 - Target the `develop` branch.
+- The title says one thing, with its kind first: `[Fix]: Agents lose permissions after an update`. The kinds are `[Feat]`, `[Fix]`, `[Docs]`, `[Test]` and `[Chore]`.
 - `pnpm check` passes: it is exactly what CI runs.
 - **Every behavior change needs a test.**
 - **A new text is written in English, where it is used**: `pnpm texts` extracts it, and its Spanish goes in `locales/es.json`. If you do not speak Spanish, say so in the pull request and we translate it.
-- **Don't bump the version or edit the changelog**: that happens at release.
+- **Don't bump the version or edit the changelog**: that happens in a `release/` branch, and CI refuses it in any other.
 - Using a coding agent? [AGENTS.md](AGENTS.md) holds the commands, the layout and the rules a change keeps.
 
 By contributing you agree that your code is published under the project's [GPL-3.0](LICENSE) license.

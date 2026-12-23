@@ -1,0 +1,32 @@
+name: Pull request
+
+# On its own and not in CI: correcting a title runs this again, and compiles nothing
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pull-request-${{ github.event.number }}
+  cancel-in-progress: true
+
+jobs:
+  rules:
+    name: Title and release branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # two commits: the merge, and develop as its first parent
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+
+      # in variables: a title written inside the script could run as part of it
+      - env:
+          TITLE: ${{ github.event.pull_request.title }}
+          BRANCH: ${{ github.head_ref }}
+          FROM_FORK: ${{ github.event.pull_request.head.repo.full_name != github.repository }}
+        run: node scripts/check-pr.mjs

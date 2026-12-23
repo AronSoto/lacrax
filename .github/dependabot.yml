@@ -1,12 +1,50 @@
-# Only the actions: dependencies are updated by hand when each release is prepared
+# Small updates come together once a week; a big one comes alone, to be read on its own.
+# A version waits a week before it is proposed: a bad one is usually pulled within days.
 version: 2
 updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    assignees: [AronSoto]
+    commit-message:
+      prefix: '[Chore]'
+    ignore:
+      # it is the TypeScript 6 API that eslint needs, on purpose: see AGENTS.md
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major']
+    groups:
+      verbaly:
+        patterns: ['verbaly', '@verbaly/*']
+      small:
+        update-types: [minor, patch]
+
+  - package-ecosystem: cargo
+    directory: /src-tauri
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    assignees: [AronSoto]
+    commit-message:
+      prefix: '[Chore]'
+    groups:
+      small:
+        update-types: [minor, patch]
+        # in 0.x, a minor can break what we use
+        exclude-patterns: [base64, rusqlite, sysinfo]
+
   - package-ecosystem: github-actions
     directories: ['/', '/.github/actions/*']
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
+    assignees: [AronSoto]
     commit-message:
-      prefix: 'chore(ci)'
+      prefix: '[Chore]'
     groups:
       actions:
         patterns: ['*']
