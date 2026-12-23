@@ -262,6 +262,14 @@ fn catches_up_when_reopened() {
 }
 
 #[test]
+fn counts_the_changes_while_it_waits_for_a_permission() {
+    let m = bench(4);
+    let t = m.create("draft npm test");
+    let t = m.wait_for(&t.id, Status::Permission);
+    assert_eq!((t.added, t.removed), (2, 0));
+}
+
+#[test]
 fn many_at_once() {
     let m = bench(3);
     let finished = std::sync::atomic::AtomicBool::new(false);

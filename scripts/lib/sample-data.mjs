@@ -124,10 +124,12 @@ export const sampleAnswers = {
       notify_decision: true,
       notify_done: true,
       notify_error: true,
+      check_updates: true,
       sidebar_width: 236,
       details_width: 380,
     },
     allowed: [],
+    version: '0.1.0',
     usage: {
       five_hour: 0.34,
       five_hour_resets_at: now / 1000 + 7200,

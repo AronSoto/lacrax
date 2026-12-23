@@ -36,6 +36,11 @@ export function useAppState() {
   }, [reload, reloadClaude]);
   useBackendEvent('tasks', reload);
   useBackendEvent('usage', reload);
+  // A click on a Windows notice.
+  useBackendEvent<string>('open-task', (id) => {
+    select(id);
+    setOpenTab({ id, tab: 'conversation' });
+  });
 
   // Listing external sessions starts a process: only while the window is visible.
   useEffect(() => {

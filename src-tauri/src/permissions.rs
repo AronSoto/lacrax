@@ -118,26 +118,41 @@ pub fn answer(run: &Path, id: &str, allow: bool, message: Option<&str>) -> Res<(
     )
 }
 
-/// Lines of an edit: what stays the same at both ends is kept as context.
+/// Lines of an edit, with what did not change as context.
 fn diff_lines(before: &str, after: &str) -> String {
     let (a, b): (Vec<&str>, Vec<&str>) = (before.lines().collect(), after.lines().collect());
-    let normalize = a.iter().zip(&b).take_while(|(x, y)| x == y).count();
-    let tail = a[normalize..]
-        .iter()
-        .rev()
-        .zip(b[normalize..].iter().rev())
-        .take_while(|(x, y)| x == y)
-        .count();
-    let prefixed =
-        |sign: char, v: &[&str]| v.iter().map(|l| format!("{sign} {l}")).collect::<Vec<_>>();
-    [
-        prefixed(' ', &a[..normalize]),
-        prefixed('-', &a[normalize..a.len() - tail]),
-        prefixed('+', &b[normalize..b.len() - tail]),
-        prefixed(' ', &a[a.len() - tail..]),
-    ]
-    .concat()
-    .join("\n")
+    // shared[i, j]: how many lines the rest of both have in common, in order.
+    let width = b.len() + 1;
+    // Computed on every round while it waits: a huge edit is shown as all out and all in.
+    let comparable = a.len() * b.len() <= 1_000_000;
+    let mut shared = vec![0u32; if comparable { (a.len() + 1) * width } else { 0 }];
+    for i in (0..a.len()).rev().filter(|_| comparable) {
+        for j in (0..b.len()).rev() {
+            shared[i * width + j] = if a[i] == b[j] {
+                shared[(i + 1) * width + j + 1] + 1
+            } else {
+                shared[(i + 1) * width + j].max(shared[i * width + j + 1])
+            };
+        }
+    }
+    let (mut i, mut j, mut lines) = (0, 0, Vec::with_capacity(a.len() + b.len()));
+    while i < a.len() || j < b.len() {
+        if comparable && i < a.len() && j < b.len() && a[i] == b[j] {
+            lines.push(format!("  {}", a[i]));
+            (i, j) = (i + 1, j + 1);
+        } else if i < a.len()
+            && (j == b.len()
+                || !comparable
+                || shared[(i + 1) * width + j] >= shared[i * width + j + 1])
+        {
+            lines.push(format!("- {}", a[i]));
+            i += 1;
+        } else {
+            lines.push(format!("+ {}", b[j]));
+            j += 1;
+        }
+    }
+    lines.join("\n")
 }
 
 fn describe(id: String, tool: &str, e: &Value, worktree: &Path) -> PermissionRequest {
@@ -170,5 +185,13 @@ mod tests {
         assert_eq!(super::diff_lines("a\nb\nc", "a\nX\nY\nc"), "  a\n- b\n+ X\n+ Y\n  c");
         assert_eq!(super::diff_lines("a\na", "a"), "  a\n- a");
         assert_eq!(super::diff_lines("", "a"), "+ a");
+        // Two changes apart: what sits between them did not change.
+        assert_eq!(
+            super::diff_lines("a\nsum\nb\n}\nc\nfix\nd", "a\nSUM\nb\n}\nc\nFIX\nd"),
+            "  a\n- sum\n+ SUM\n  b\n  }\n  c\n- fix\n+ FIX\n  d"
+        );
+        // Too big to compare: whole, never cut.
+        let huge = super::diff_lines(&"x\n".repeat(1001), &"x\n".repeat(1000));
+        assert_eq!((huge.lines().count(), huge.matches("- x").count()), (2001, 1001));
     }
 }

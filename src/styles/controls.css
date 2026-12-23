@@ -27,6 +27,12 @@
 .button.primary:hover {
   background: var(--button-hover);
 }
+.button.quiet {
+  border-color: transparent;
+}
+.button.quiet:not(:hover) {
+  background: transparent;
+}
 .icon-button {
   display: inline-flex;
   align-items: center;

@@ -28,6 +28,7 @@ export function DecisionCard({
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const d = t.decision ?? {};
+  const waiting = app.tasks.filter((x) => x.status === 'permission').length;
 
   const run = async (f: () => Promise<unknown>, notice: string) => {
     if (busy || tooSoon()) return;
@@ -246,7 +247,12 @@ export function DecisionCard({
       )}
 
       {t.status === 'queued' && (
-        <p>Hay {app.settings.max_running} agentes trabajando. Empieza sola cuando uno termine.</p>
+        <p>
+          No hay lugar libre
+          {waiting > 0 &&
+            `: ${waiting === 1 ? 'un agente espera' : `${waiting} agentes esperan`} tu respuesta`}
+          . Empieza sola cuando termine un agente.
+        </p>
       )}
     </section>
   );

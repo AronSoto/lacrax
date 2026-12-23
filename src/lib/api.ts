@@ -50,6 +50,7 @@ export interface Settings {
   notify_decision: boolean;
   notify_done: boolean;
   notify_error: boolean;
+  check_updates: boolean;
   sidebar_width: number;
   details_width: number;
 }
@@ -69,6 +70,7 @@ export interface AppState {
   settings: Settings;
   allowed: AllowedCommand[];
   usage: Usage | null;
+  version: string;
 }
 export interface Message {
   kind: 'user' | 'text' | 'action';
@@ -130,4 +132,6 @@ export const api = {
   saveSettings: (settings: Settings) => invoke<void>('save_settings', { settings }),
   revokeCommand: (p: AllowedCommand) => invoke<void>('revoke_command', { ...p }),
   externalSessions: () => invoke<ExternalSession[]>('external_sessions'),
+  checkUpdate: () => invoke<string | null>('check_update'),
+  installUpdate: () => invoke<void>('install_update'),
 };

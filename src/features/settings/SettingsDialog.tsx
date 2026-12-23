@@ -272,6 +272,17 @@ function General() {
         name="Al cerrar la ventana"
         note="Los agentes siguen trabajando. Lacrax se pone al día cuando la vuelves a abrir, pero mientras está cerrada no avisa."
       />
+      <SettingRow
+        name="Avisar cuando haya una versión nueva"
+        note={`Tienes la ${app.version}. Se lo pregunta a GitHub al abrir, sin enviarle tus datos.`}
+      >
+        <input
+          type="checkbox"
+          aria-label="Avisar cuando haya una versión nueva"
+          checked={app.settings.check_updates}
+          onChange={(e) => app.updateSettings({ check_updates: e.target.checked })}
+        />
+      </SettingRow>
     </>
   );
 }

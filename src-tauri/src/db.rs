@@ -77,6 +77,7 @@ pub struct Settings {
     pub notify_decision: bool,
     pub notify_done: bool,
     pub notify_error: bool,
+    pub check_updates: bool,
     pub sidebar_width: u32,
     pub details_width: u32,
 }
@@ -96,6 +97,7 @@ impl Default for Settings {
             notify_decision: true,
             notify_done: true,
             notify_error: true,
+            check_updates: true,
             sidebar_width: 236,
             details_width: 380,
         }

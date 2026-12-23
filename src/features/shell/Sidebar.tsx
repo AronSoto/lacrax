@@ -11,6 +11,7 @@ import {
 import { useApp, type ViewName } from '../../app/context';
 import { UsageMeter } from '../../components/UsageMeter';
 import { isActive, isClosed, needsYou } from '../../lib/tasks';
+import { UpdateCard } from './UpdateCard';
 
 const VIEWS = [
   ['inbox', 'Bandeja', Inbox],
@@ -131,6 +132,7 @@ export function Sidebar({ width, inTask }: { width: number; inTask: boolean }) {
           />
         </section>
       )}
+      <UpdateCard />
       <button className="option" title="Ctrl ," onClick={() => app.openDialog('settings')}>
         <SlidersHorizontal size={16} aria-hidden />
         Configuración

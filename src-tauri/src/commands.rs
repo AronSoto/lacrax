@@ -5,6 +5,7 @@ use crate::{
     db::{Project, Settings, Task},
     engine::{AppState, Engine, Prompt},
     git, no_window,
+    update::{self, FoundUpdate},
 };
 use serde::Serialize;
 use std::{path::Path, process::Command, sync::Arc};
@@ -141,4 +142,17 @@ pub fn revoke_command(engine: Backend, project: String, command: String) -> Res<
 #[tauri::command(async)]
 pub fn external_sessions(engine: Backend) -> Res<Vec<claude::ExternalSession>> {
     engine.external_sessions()
+}
+
+#[tauri::command]
+pub async fn check_update(
+    app: tauri::AppHandle,
+    found: State<'_, FoundUpdate>,
+) -> Res<Option<String>> {
+    update::check(&app, &found).await
+}
+
+#[tauri::command]
+pub async fn install_update(app: tauri::AppHandle, found: State<'_, FoundUpdate>) -> Res<()> {
+    update::install(&app, &found).await
 }

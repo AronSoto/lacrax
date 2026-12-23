@@ -54,6 +54,7 @@ pub struct AppState {
     pub settings: Settings,
     pub allowed: Vec<crate::db::AllowedCommand>,
     pub usage: Option<Usage>,
+    pub version: &'static str,
 }
 
 pub struct Engine {
@@ -110,6 +111,7 @@ impl Engine {
             settings: db.settings(),
             allowed: db.allowed()?,
             usage: db.data("usage"),
+            version: env!("CARGO_PKG_VERSION"),
         })
     }
 
@@ -448,7 +450,11 @@ impl Engine {
                 if is_allowed {
                     return permissions::answer(&run, &s.id, true, None);
                 }
-                self.change_status(t, Status::Permission, json!(s))
+                let decision = json!(s);
+                if t.decision != decision {
+                    self.count_changes(t)?;
+                }
+                self.change_status(t, Status::Permission, decision)
             }
             None => self.change_status(t, Status::Running, Value::Null),
         }
@@ -462,6 +468,14 @@ impl Engine {
             l.tokens
         });
         self.db().close_turn(&turn.id, tokens)?;
+        self.count_changes(t)?;
+        self.change_status(t, status, decision)?;
+        (self.notify)(Event::Conversation(t.id.clone()));
+        (self.notify)(Event::Tasks);
+        Ok(())
+    }
+
+    fn count_changes(&self, t: &Task) -> Res<()> {
         if let Ok(c) = git::changes(Path::new(&t.folder), &t.base) {
             self.db().set_counts(
                 &t.id,
@@ -469,9 +483,6 @@ impl Engine {
                 c.iter().map(|x| x.removed).sum(),
             )?;
         }
-        self.change_status(t, status, decision)?;
-        (self.notify)(Event::Conversation(t.id.clone()));
-        (self.notify)(Event::Tasks);
         Ok(())
     }
 
@@ -484,20 +495,7 @@ impl Engine {
             return Ok(());
         }
         (self.notify)(Event::Tasks);
-        let field = |k: &str| claude::truncate_text(decision[k].as_str().unwrap_or_default(), 180);
-        let notice = match status {
-            Status::Permission if a.notify_decision => Some((field("title"), field("code"))),
-            Status::Question if a.notify_decision => {
-                Some(("Tiene una pregunta".into(), field("question")))
-            }
-            Status::Review if a.notify_done => {
-                Some(("Terminó y espera tu revisión".into(), String::new()))
-            }
-            Status::Stopped if a.notify_error => Some(("Se detuvo".into(), field("reason"))),
-            _ => None,
-        };
-        if let Some((what, body)) = notice {
-            let body = if body.is_empty() { what.clone() } else { format!("{what}\n{body}") };
+        if let Some(body) = notice_text(status, &decision, &a) {
             (self.notify)(Event::Notice { task: t.id.clone(), title: t.title.clone(), body });
         }
         Ok(())
@@ -571,6 +569,21 @@ fn permission_helper(home: &Path, program: &Path) -> std::io::Result<PathBuf> {
     Ok(helper)
 }
 
+fn notice_text(status: Status, decision: &Value, a: &Settings) -> Option<String> {
+    let field = |k: &str| claude::truncate_text(decision[k].as_str().unwrap_or_default(), 180);
+    let (what, body) = match status {
+        Status::Permission if a.notify_decision => {
+            let is_edit = matches!(decision["tool"].as_str(), Some("Edit" | "Write"));
+            (field("title"), field(if is_edit { "detail" } else { "code" }))
+        }
+        Status::Question if a.notify_decision => ("Tiene una pregunta".into(), field("question")),
+        Status::Review if a.notify_done => ("Terminó y espera tu revisión".into(), String::new()),
+        Status::Stopped if a.notify_error => ("Se detuvo".into(), field("reason")),
+        _ => return None,
+    };
+    Some(if body.is_empty() { what } else { format!("{what}\n{body}") })
+}
+
 fn valid_mode(p: &str) -> Res<&str> {
     match p {
         "" => Ok("default"),
@@ -620,6 +633,18 @@ mod tests {
         assert_eq!(super::slug("Añadir envío: ¿ya?"), "anadir-envio-ya");
         assert_eq!(super::slug("¿¿??"), "task");
         assert_eq!(super::slug("../../etc && rm"), "etc-rm");
+    }
+
+    #[test]
+    fn a_notice_of_an_edit_names_the_file_and_not_its_code() {
+        use super::*;
+        let body = |tool: &str, code: &str, detail: &str| {
+            let d = json!({"title": "Asks", "tool": tool, "code": code, "detail": detail});
+            notice_text(Status::Permission, &d, &Settings::default()).unwrap()
+        };
+        assert_eq!(body("Edit", "- a\n+ b", "src/a.rs"), "Asks\nsrc/a.rs");
+        assert_eq!(body("Write", "+ b", "src/b.rs"), "Asks\nsrc/b.rs");
+        assert_eq!(body("Bash", "npm test", "Run tests"), "Asks\nnpm test");
     }
 
     #[test]

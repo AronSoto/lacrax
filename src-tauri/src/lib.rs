@@ -4,6 +4,7 @@ pub mod db;
 pub mod engine;
 pub mod git;
 pub mod permissions;
+mod update;
 
 use engine::{Engine, Event};
 use std::{
@@ -42,11 +43,12 @@ fn forward(app: &tauri::AppHandle, e: Event) {
         Event::Tasks => app.emit("tasks", ()),
         Event::Usage => app.emit("usage", ()),
         Event::Conversation(id) => app.emit("conversation", id),
-        Event::Notice { title, body, .. } => {
+        Event::Notice { task, title, body } => {
             let focused =
                 app.get_webview_window("main").is_some_and(|v| v.is_focused().unwrap_or(false));
             if !focused {
-                let _ = app.notification().builder().title(title).body(body).show();
+                let _ =
+                    app.notification().builder().title(title).body(body).extra("task", task).show();
             }
             Ok(())
         }
@@ -62,6 +64,13 @@ fn start(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let engine =
         Arc::new(Engine::new(home, std::env::current_exe()?, move |e| forward(&handle, e))?);
     app.manage(engine.clone());
+    let handle = app.handle().clone();
+    app.notification().on_action(move |a| {
+        bring_to_front(&handle);
+        if let Some(task) = a.notification().and_then(|n| n.extra().get("task")) {
+            let _ = handle.emit("open-task", task);
+        }
+    })?;
     // Here and not by Tauri ("create": false): without an engine it would be an empty window.
     WebviewWindowBuilder::from_config(app.handle(), &app.config().app.windows[0])?.build()?;
     thread::spawn(move || {
@@ -90,6 +99,8 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(update::FoundUpdate::default())
         .setup(|app| {
             if let Err(reason) = start(app) {
                 explain_and_exit(app.handle(), reason.to_string());
@@ -115,7 +126,9 @@ pub fn run() {
             commands::open_link,
             commands::save_settings,
             commands::revoke_command,
-            commands::external_sessions
+            commands::external_sessions,
+            commands::check_update,
+            commands::install_update
         ])
         .run(tauri::generate_context!())
         .expect("no se pudo abrir Lacrax");

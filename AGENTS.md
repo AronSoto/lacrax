@@ -34,9 +34,10 @@ node scripts/version.mjs       # the version, and whether every file agrees
   - `engine.rs` creates tasks, watches their processes and decides their status. It knows nothing of the window.
   - `claude/` is the only place that knows Claude Code: `cli.rs` launches it, `events.rs` reads what it says.
   - `permissions.rs` is the permission hook, which is the program itself: `lacrax.exe permission ...`.
+  - `update.rs`: finds a new version of Lacrax and installs it.
   - `git.rs` and `db.rs`: worktrees, changes, files and history. `commands.rs`: what the window can ask for, the other half of `src/lib/api.ts`.
 - `src-tauri/tests/`: end-to-end runs of the engine with real processes.
-- `scripts/`: the check, the version, what a release says and when it goes out, the icons and screenshots. `assets/`: the logo and the images of the README.
+- `scripts/`: the check, the version, what a release says, when it goes out and what the installed ones read to update, the icons and screenshots, and the start time and memory the README promises. `assets/`: the logo and the images of the README.
 - `changelog/CHANGELOG.md`: one entry per version, newest first.
 
 ## Rules every change keeps

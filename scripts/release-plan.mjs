@@ -2,6 +2,7 @@
 import { appendFileSync, readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { releaseNotes } from './release-notes.mjs';
+import { publicKey } from './update-manifest.mjs';
 
 const numbers = (version) => version.split('.').map(Number);
 const compare = (a, b) => {
@@ -12,13 +13,23 @@ const compare = (a, b) => {
 export const tagsOf = (lsRemote) =>
   [...lsRemote.matchAll(/refs\/tags\/v(\d+\.\d+\.\d+)$/gm)].map((match) => match[1]);
 
-export function planRelease(version, tags, notesProblem) {
+// Without both keys the installed ones could never update: better to stop before compiling
+export const keyProblem = (pubkey, hasPrivateKey) =>
+  !pubkey
+    ? 'tauri.conf.json has no public key for the updates'
+    : hasPrivateKey
+      ? undefined
+      : 'the repository lacks the TAURI_SIGNING_PRIVATE_KEY secret';
+
+export function planRelease(version, tags, notesProblem, missingKey) {
   if (tags.includes(version)) return { publish: false, says: `v${version} is already released` };
   const latest = [...tags].sort(compare).at(-1);
   if (latest && compare(version, latest) < 0) {
     return { problem: `the version is ${version}, older than the released ${latest}` };
   }
-  if (!notesProblem) return { publish: true, says: `releasing v${version}` };
+  if (!notesProblem) {
+    return missingKey ? { problem: missingKey } : { publish: true, says: `releasing v${version}` };
+  }
   // Before the first release the code waits for its entry; after it, a bump without one is a slip
   if (latest) return { problem: `the version changed to ${version}, but ${notesProblem}` };
   return { publish: false, says: `v${version} is not released yet: ${notesProblem}` };
@@ -31,7 +42,12 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     publish = false,
     says,
     problem,
-  } = planRelease(version, tags, releaseNotes(version).problem);
+  } = planRelease(
+    version,
+    tags,
+    releaseNotes(version).problem,
+    keyProblem(publicKey(), process.env.HAS_SIGNING_KEY === 'true'),
+  );
   console.log(problem ? `::error::nothing was released: ${problem}` : `::notice::${says}`);
   if (process.env.GITHUB_OUTPUT) {
     appendFileSync(process.env.GITHUB_OUTPUT, `version=${version}\nnew=${publish}\n`);

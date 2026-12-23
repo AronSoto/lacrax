@@ -33,6 +33,6 @@ What CI already checks (types, lint, format, clippy, comments), `Cargo.lock`, `p
 ## Known and accepted
 
 - Worktrees of old tasks are never removed from `~/.lacrax/worktrees`.
-- Clicking a Windows notification does not open its task.
+- Clicking a Windows notification opens its task only while it is on screen, not later from the notification center.
 - Very long conversations are painted whole.
 - The installer is not signed: Windows warns about an unknown publisher.
