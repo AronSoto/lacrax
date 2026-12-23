@@ -1,0 +1,144 @@
+//! What the window can ask for. `src/lib/api.ts` is its other half.
+
+use crate::{
+    Res, claude,
+    db::{Project, Settings, Task},
+    engine::{AppState, Engine, Prompt},
+    git, no_window,
+};
+use serde::Serialize;
+use std::{path::Path, process::Command, sync::Arc};
+use tauri::State;
+use tauri_plugin_opener::OpenerExt;
+
+type Backend<'a> = State<'a, Arc<Engine>>;
+
+#[derive(Serialize)]
+pub struct ClaudeInfo {
+    path: String,
+    version: String,
+    error: String,
+}
+
+#[tauri::command(async)]
+pub fn load_state(engine: Backend) -> Res<AppState> {
+    engine.load_state()
+}
+
+#[tauri::command(async)]
+pub fn claude_info(engine: Backend) -> ClaudeInfo {
+    let r = engine.claude().and_then(|p| Ok((p.display().to_string(), claude::version(&p)?)));
+    match r {
+        Ok((path, version)) => ClaudeInfo { path, version, error: String::new() },
+        Err(error) => ClaudeInfo { path: String::new(), version: String::new(), error },
+    }
+}
+
+#[tauri::command(async)]
+pub fn add_project(engine: Backend, path: String) -> Res<Project> {
+    engine.add_project(Path::new(&path))
+}
+
+#[tauri::command(async)]
+pub fn create_task(engine: Backend, project: String, prompt: Prompt) -> Res<Task> {
+    engine.create(&project, prompt)
+}
+
+#[tauri::command(async)]
+pub fn send_message(engine: Backend, task: String, prompt: Prompt) -> Res<()> {
+    engine.send(&task, prompt)
+}
+
+#[tauri::command(async)]
+pub fn answer_permission(
+    engine: Backend,
+    task: String,
+    request: String,
+    allow: bool,
+    message: Option<String>,
+    always: bool,
+) -> Res<()> {
+    engine.answer(&task, &request, allow, message.as_deref(), always)
+}
+
+#[tauri::command(async)]
+pub fn stop_task(engine: Backend, task: String) -> Res<()> {
+    engine.stop(&task)
+}
+
+#[tauri::command(async)]
+pub fn resume_task(engine: Backend, task: String) -> Res<()> {
+    engine.resume(&task)
+}
+
+#[tauri::command(async)]
+pub fn close_task(engine: Backend, task: String, done: bool) -> Res<()> {
+    engine.close(&task, done)
+}
+
+#[tauri::command(async)]
+pub fn conversation(engine: Backend, task: String) -> Res<Vec<claude::Message>> {
+    engine.conversation(&task)
+}
+
+#[tauri::command(async)]
+pub fn list_changes(engine: Backend, task: String) -> Res<Vec<git::FileChange>> {
+    let t = engine.db().task(&task)?;
+    git::changes(Path::new(&t.folder), &t.base)
+}
+
+#[tauri::command(async)]
+pub fn file_diff(engine: Backend, task: String, path: String) -> Res<Vec<git::DiffLine>> {
+    let t = engine.db().task(&task)?;
+    git::diff(Path::new(&t.folder), &t.base, &path)
+}
+
+#[tauri::command(async)]
+pub fn list_files(engine: Backend, task: String) -> Res<Vec<String>> {
+    let t = engine.db().task(&task)?;
+    git::files(Path::new(&t.folder))
+}
+
+#[tauri::command(async)]
+pub fn read_file(engine: Backend, task: String, path: String) -> Res<String> {
+    let t = engine.db().task(&task)?;
+    git::read_file(Path::new(&t.folder), &path)
+}
+
+#[tauri::command(async)]
+pub fn open_editor(engine: Backend, task: String) -> Res<()> {
+    let (t, editor) = {
+        let db = engine.db();
+        (db.task(&task)?, db.settings().editor)
+    };
+    let program = match editor.as_str() {
+        "cursor" => "cursor.cmd",
+        _ => "code.cmd",
+    };
+    no_window(&mut Command::new(program)).arg(&t.folder).spawn().map(drop).map_err(|_| {
+        format!("No encontré {} en este PC.", if editor == "cursor" { "Cursor" } else { "VS Code" })
+    })
+}
+
+#[tauri::command(async)]
+pub fn open_link(app: tauri::AppHandle, url: String) -> Res<()> {
+    if !url.starts_with("https://") && !url.starts_with("http://") {
+        return Err("Ese enlace no es una página web.".into());
+    }
+    app.opener().open_url(url, None::<&str>).map_err(|e| e.to_string())
+}
+
+#[tauri::command(async)]
+pub fn save_settings(engine: Backend, settings: Settings) -> Res<()> {
+    engine.db().set_data("settings", &settings)
+}
+
+#[tauri::command(async)]
+pub fn revoke_command(engine: Backend, project: String, command: String) -> Res<()> {
+    engine.db().revoke(&project, &command)
+}
+
+#[tauri::command(async)]
+pub fn external_sessions(engine: Backend) -> Res<Vec<claude::ExternalSession>> {
+    engine.external_sessions()
+}

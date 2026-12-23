@@ -1,0 +1,64 @@
+.group {
+  padding: 0 20px 14px;
+}
+.group h2 {
+  padding: 8px 0 4px;
+  font-size: var(--text-m);
+  font-weight: 600;
+}
+.group h2 span {
+  font-weight: 400;
+  color: var(--muted);
+}
+.table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+  text-align: left;
+}
+.table th,
+.table td {
+  padding: 0 8px;
+  border-bottom: 1px solid var(--border);
+  font-weight: 400;
+  vertical-align: middle;
+}
+.table thead th {
+  height: 28px;
+  font-size: var(--text-s);
+  color: var(--muted);
+}
+.table tbody tr {
+  height: 52px;
+  transition: background var(--fast);
+}
+.compact .table tbody tr {
+  height: 40px;
+}
+.table tbody tr:hover {
+  background: var(--panel);
+}
+.table tbody tr.selected {
+  background: var(--selected);
+}
+.table tbody button {
+  display: block;
+  width: 100%;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+}
+.table tbody button b {
+  display: block;
+  font-weight: 500;
+}
+.table tbody button span {
+  display: block;
+  font-size: var(--text-s);
+  color: var(--muted);
+}
+.table .right {
+  text-align: right;
+}

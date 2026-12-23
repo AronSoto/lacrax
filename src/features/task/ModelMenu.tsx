@@ -1,0 +1,89 @@
+import { Check, ChevronDown } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { MODELS } from '../../lib/tasks';
+
+export function ModelMenu({
+  value,
+  note,
+  onChange,
+}: {
+  value: string;
+  note?: string;
+  onChange: (m: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const container = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    container.current?.querySelector<HTMLElement>('[aria-checked=true]')?.focus();
+    const onOutside = (e: PointerEvent) => {
+      if (!container.current?.contains(e.target as Node)) setOpen(false);
+    };
+    addEventListener('pointerdown', onOutside);
+    return () => removeEventListener('pointerdown', onOutside);
+  }, [open]);
+  const closeMenu = () => {
+    setOpen(false);
+    buttonRef.current?.focus();
+  };
+  return (
+    <div
+      ref={container}
+      style={{ position: 'relative' }}
+      onKeyDown={(e) => {
+        if (!open) return;
+        const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          e.stopPropagation();
+          closeMenu();
+        } else if (e.key === 'Tab') setOpen(false);
+        else if (step) {
+          e.preventDefault();
+          const o = [...container.current!.querySelectorAll<HTMLElement>('[role=menuitemradio]')];
+          o[
+            (o.indexOf(document.activeElement as HTMLElement) + step + o.length) % o.length
+          ]?.focus();
+        }
+      }}
+    >
+      <button
+        ref={buttonRef}
+        type="button"
+        className="button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={`Modelo: ${MODELS.find((x) => x.id === value)?.name ?? value}`}
+        onClick={() => setOpen(!open)}
+      >
+        {MODELS.find((x) => x.id === value)?.name ?? value}
+        <ChevronDown size={14} aria-hidden />
+      </button>
+      {open && (
+        <div className="menu" role="menu" aria-label="Modelo">
+          {MODELS.map((x) => (
+            <button
+              key={x.id}
+              type="button"
+              role="menuitemradio"
+              aria-checked={x.id === value}
+              className="option"
+              onClick={() => {
+                onChange(x.id);
+                closeMenu();
+              }}
+            >
+              <span className="grow">
+                <b style={{ display: 'block', fontWeight: 500 }}>{x.name}</b>
+                <small className="muted">{x.note}</small>
+              </span>
+              {x.id === value && <Check size={16} aria-hidden />}
+            </button>
+          ))}
+          {note && <p>{note}</p>}
+        </div>
+      )}
+    </div>
+  );
+}

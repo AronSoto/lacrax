@@ -1,0 +1,37 @@
+name: Bug report
+description: Something doesn't work as it should
+labels: ['bug']
+body:
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to repeat it
+      placeholder: |
+        1. I create a task in...
+        2. I press...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected vs actual
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Lacrax version
+      placeholder: '0.1.0'
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Windows and Claude Code
+      description: The Claude Code version is at the bottom of the Lacrax window.
+      placeholder: 'Windows 11, Claude Code 2.1.355'
+    validations:
+      required: true
+  - type: markdown
+    attributes:
+      value: Before attaching a screenshot or a log, remove keys, paths and private data.

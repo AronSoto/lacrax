@@ -1,0 +1,315 @@
+//! What the events of a turn mean.
+
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use std::{
+    fs::File,
+    io::{Read, Seek, SeekFrom},
+    path::Path,
+};
+
+#[derive(Serialize, Clone, Default, Debug, PartialEq)]
+pub struct Message {
+    /// "user", "text" or "action"
+    pub kind: &'static str,
+    pub text: String,
+    pub verb: String,
+    pub result: String,
+    pub error: bool,
+    pub live: bool,
+    #[serde(skip)]
+    pub id: String,
+}
+
+#[derive(Serialize, Deserialize, Clone, Default, Debug, PartialEq)]
+pub struct Usage {
+    pub five_hour: f64,
+    pub five_hour_resets_at: i64,
+    pub weekly: f64,
+    pub weekly_resets_at: i64,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct Question {
+    pub question: String,
+    #[serde(default)]
+    pub options: Vec<String>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Finish {
+    pub error: bool,
+    pub text: String,
+}
+
+/// Reads events.jsonl in parts: only what is new since last time.
+#[derive(Default)]
+pub struct EventReader {
+    position: u64,
+    rest: Vec<u8>,
+    folder: String,
+    pub messages: Vec<Message>,
+    pub partial: String,
+    pub model: String,
+    pub initialized: bool,
+    pub tokens: u64,
+    pub usage: Option<Usage>,
+    pub finish: Option<Finish>,
+}
+
+impl EventReader {
+    pub fn new(folder: &str) -> Self {
+        Self { folder: folder.to_owned(), ..Default::default() }
+    }
+
+    /// Returns true when there was something new.
+    pub fn read(&mut self, path: &Path) -> bool {
+        let Ok(mut f) = File::open(path) else { return false };
+        let mut fresh = Vec::new();
+        if f.seek(SeekFrom::Start(self.position)).is_err()
+            || f.read_to_end(&mut fresh).is_err()
+            || fresh.is_empty()
+        {
+            return false;
+        }
+        self.position += fresh.len() as u64;
+        self.rest.extend(fresh);
+        // The last line may be half written: it waits for the next read.
+        let Some(cut) = self.rest.iter().rposition(|b| *b == b'\n') else { return true };
+        let lines: Vec<u8> = self.rest.drain(..=cut).collect();
+        for l in lines.split(|b| *b == b'\n') {
+            if let Ok(v) = serde_json::from_slice(l) {
+                self.on_event(&v);
+            }
+        }
+        true
+    }
+
+    fn on_event(&mut self, e: &Value) {
+        // What subagents do stays out of the conversation.
+        if e["parent_tool_use_id"].is_string() {
+            return;
+        }
+        match e["type"].as_str().unwrap_or_default() {
+            "system" if e["subtype"] == "init" => {
+                self.initialized = true;
+                self.model = e["model"].as_str().unwrap_or_default().into();
+            }
+            "stream_event" => {
+                if let Some(t) = e["event"]["delta"]["text"].as_str() {
+                    self.partial.push_str(t);
+                }
+            }
+            "assistant" => {
+                for c in e["message"]["content"].as_array().into_iter().flatten() {
+                    match c["type"].as_str() {
+                        Some("text") => {
+                            self.partial.clear();
+                            let text = c["text"].as_str().unwrap_or_default().trim().to_owned();
+                            if !text.is_empty() {
+                                self.messages.push(Message {
+                                    kind: "text",
+                                    text,
+                                    ..Default::default()
+                                });
+                            }
+                        }
+                        Some("tool_use") => {
+                            let (verb, text) = self.describe_action(
+                                c["name"].as_str().unwrap_or_default(),
+                                &c["input"],
+                            );
+                            let id = c["id"].as_str().unwrap_or_default().into();
+                            self.messages.push(Message {
+                                kind: "action",
+                                text,
+                                verb,
+                                id,
+                                live: true,
+                                ..Default::default()
+                            });
+                        }
+                        _ => {}
+                    }
+                }
+            }
+            "user" => {
+                for c in e["message"]["content"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter(|c| c["type"] == "tool_result")
+                {
+                    if let Some(m) =
+                        self.messages.iter_mut().rev().find(|m| c["tool_use_id"] == m.id.as_str())
+                    {
+                        m.live = false;
+                        m.error = c["is_error"] == true;
+                        m.result = truncate_text(&text_of(&c["content"]), 4000);
+                    }
+                }
+            }
+            "rate_limit_event" => {
+                let v = &e["rate_limit_info"]["unifiedWindows"];
+                if let (Some(h), Some(s)) =
+                    (v["five_hour"]["utilization"].as_f64(), v["seven_day"]["utilization"].as_f64())
+                {
+                    let resets_at = |k: &str| v[k]["resetsAt"].as_i64().unwrap_or(0);
+                    self.usage = Some(Usage {
+                        five_hour: h,
+                        five_hour_resets_at: resets_at("five_hour"),
+                        weekly: s,
+                        weekly_resets_at: resets_at("seven_day"),
+                    });
+                }
+            }
+            "result" => {
+                let u = |k: &str| e["usage"][k].as_u64().unwrap_or(0);
+                self.tokens +=
+                    u("input_tokens") + u("cache_creation_input_tokens") + u("output_tokens");
+                self.partial.clear();
+                let errors = e["errors"]
+                    .as_array()
+                    .map(|a| a.iter().filter_map(Value::as_str).collect::<Vec<_>>().join("\n"));
+                let text = e["result"].as_str().map(str::to_owned).or(errors).unwrap_or_default();
+                self.finish = Some(Finish {
+                    error: e["is_error"] == true || e["subtype"] != "success",
+                    text,
+                });
+            }
+            _ => {}
+        }
+    }
+
+    fn short_path(&self, path: &str) -> String {
+        relative_path(&self.folder, path)
+    }
+
+    fn describe_action(&self, name: &str, e: &Value) -> (String, String) {
+        let t = |k: &str| e[k].as_str().unwrap_or_default().to_owned();
+        let (v, x) = match name {
+            "Read" => ("Leyó", self.short_path(&t("file_path"))),
+            "Edit" | "MultiEdit" | "NotebookEdit" => ("Editó", self.short_path(&t("file_path"))),
+            "Write" => ("Escribió", self.short_path(&t("file_path"))),
+            "Bash" | "PowerShell" => ("Ejecutó", t("command")),
+            "Glob" | "Grep" => ("Buscó", t("pattern")),
+            "WebFetch" => ("Abrió", t("url")),
+            "WebSearch" => ("Buscó", t("query")),
+            "Agent" | "Task" => ("Delegó", t("description")),
+            "Skill" => ("Usó", t("skill")),
+            "ExitPlanMode" => ("Propuso", "un plan".into()),
+            _ => ("Usó", name.replace("mcp__", "").replace("__", " ")),
+        };
+        (v.into(), x)
+    }
+}
+
+/// Path inside the worktree. Those outside are shown whole.
+pub fn relative_path(folder: &str, path: &str) -> String {
+    let normalize = |s: &str| s.replace('\\', "/").trim_end_matches('/').to_owned();
+    let (c, r) = (normalize(folder), normalize(path));
+    match r.get(..c.len()) {
+        Some(p) if !c.is_empty() && p.eq_ignore_ascii_case(&c) => {
+            match r[c.len()..].strip_prefix('/') {
+                Some(x) => x.to_owned(),
+                None if r.len() == c.len() => "la carpeta del proyecto".into(),
+                None => r,
+            }
+        }
+        _ => r,
+    }
+}
+
+fn text_of(v: &Value) -> String {
+    match v {
+        Value::String(s) => s.clone(),
+        Value::Array(a) => {
+            a.iter().map(|c| c["text"].as_str().unwrap_or("[image]")).collect::<Vec<_>>().join("\n")
+        }
+        _ => String::new(),
+    }
+}
+
+pub fn truncate_text(s: &str, max: usize) -> String {
+    match s.char_indices().nth(max) {
+        Some((i, _)) => format!("{}…", &s[..i]),
+        None => s.to_owned(),
+    }
+}
+
+/// Splits off a closing question. If its JSON is not valid, everything stays as plain text.
+pub fn split_question(text: &str) -> (String, Option<Question>) {
+    match find_question(text) {
+        Some((before, question)) => (before, Some(question)),
+        None => (text.to_owned(), None),
+    }
+}
+
+/// Models dress it up now and then: in bold, inside a code block or over several lines.
+fn find_question(text: &str) -> Option<(String, Question)> {
+    let is_dressing =
+        |s: &str| s.replace("json", "").chars().all(|c| c.is_whitespace() || "*`".contains(c));
+    let (before, after) = text.rsplit_once("QUESTION:")?;
+    let (open, close) = (after.find('{')?, after.rfind('}')?);
+    let line = before.rfind('\n').map_or(0, |i| i + 1);
+    if !is_dressing(&before[line..]) || !is_dressing(&after[..open]) {
+        return None;
+    }
+    let question: Question = serde_json::from_str(after.get(open..=close)?).ok()?;
+    if question.question.trim().is_empty() || !is_dressing(&after[close + 1..]) {
+        return None;
+    }
+    let mut before = before[..line].trim_end();
+    if after[close + 1..].contains("```") && !after[..open].contains("```") {
+        before = before.rsplit_once("```").map_or(before, |(text, _)| text.trim_end());
+    }
+    Some((before.to_owned(), question))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn paths() {
+        assert_eq!(relative_path("C:\\x\\copy", "c:/X/copy/src/a.rs"), "src/a.rs");
+        assert_eq!(relative_path("C:/x/copy", "C:/x/copy2/a.rs"), "C:/x/copy2/a.rs");
+        assert_eq!(relative_path("C:/x/copy", "C:\\x\\copy"), "la carpeta del proyecto");
+        assert_eq!(relative_path("", "C:/a"), "C:/a");
+    }
+
+    #[test]
+    fn a_question_is_found_however_the_model_dresses_it() {
+        let json = r#"{"question": "Which?", "options": ["A", "B"]}"#;
+        let pretty = "{\n  \"question\": \"Which?\",\n  \"options\": [\"A\", \"B\"]\n}";
+        for text in [
+            format!("Hi.\nQUESTION: {json}"),
+            format!("Hi.\n\n`QUESTION: {json}`\n"),
+            format!("Hi.\n\n**QUESTION:** {json}"),
+            format!("Hi.\n\n**QUESTION:**\n```json\n{pretty}\n```"),
+            format!("Hi.\n\n```\nQUESTION: {json}\n```"),
+        ] {
+            let (before, question) = split_question(&text);
+            let question = question.unwrap_or_else(|| panic!("not found in {text:?}"));
+            assert_eq!((before.as_str(), question.options.len()), ("Hi.", 2), "{text:?}");
+        }
+    }
+
+    #[test]
+    fn a_question_in_the_middle_is_only_text() {
+        let quoted = r#"I would write QUESTION: {"question": "Which?"} at the end."#;
+        assert_eq!(split_question(quoted), (quoted.to_owned(), None));
+        let followed = "QUESTION: {\"question\": \"Which?\"}\nBut I went on.";
+        assert_eq!(split_question(followed).1, None);
+    }
+
+    #[test]
+    fn malformed_questions_stay_as_text() {
+        assert_eq!(split_question("Hi\nQUESTION: {bad}"), ("Hi\nQUESTION: {bad}".into(), None));
+        assert_eq!(split_question("QUESTION: {\"question\": \"\"}").1, None);
+        assert_eq!(
+            split_question("Hi\n`QUESTION: {\"question\": \"Yes?\"}`").1.unwrap().question,
+            "Yes?"
+        );
+    }
+}

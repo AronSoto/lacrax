@@ -1,0 +1,47 @@
+[package]
+name = "lacrax"
+version = "0.1.0"
+description = "A decision inbox for coding agents"
+license = "GPL-3.0-only"
+repository = "https://github.com/AronSoto/lacrax"
+edition = "2024"
+rust-version = "1.100"
+publish = false
+default-run = "lacrax"
+
+[lib]
+name = "lacrax_lib"
+crate-type = ["rlib"]
+
+[[bin]]
+name = "lacrax"
+path = "src/main.rs"
+
+# Stands in for Claude Code: cargo test --features test-support
+[[bin]]
+name = "fake-claude"
+path = "tests/support/fake_claude.rs"
+required-features = ["test-support"]
+
+[features]
+test-support = []
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+tauri-plugin-notification = "2"
+tauri-plugin-opener = "2"
+tauri-plugin-single-instance = "2"
+base64 = "0.22"
+rusqlite = { version = "0.37", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sysinfo = { version = "0.37", default-features = false, features = ["system"] }
+uuid = { version = "1", features = ["v4"] }
+
+[profile.release]
+strip = true
+lto = "thin"

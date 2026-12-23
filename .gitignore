@@ -1,0 +1,38 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+target/
+*.tsbuildinfo
+# Tauri writes its schemas here on every build
+src-tauri/gen/schemas/
+
+# Programs are downloaded from GitHub Releases, never from the repo
+*.exe
+*.msi
+
+# Claude workspace: plan, rules, hooks and skills, local only
+.claude/
+CLAUDE.local.md
+
+# Env and keys
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Logs
+*.log
+
+# Caches and tools
+.cache/
+.eslintcache
+.playwright-mcp/
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

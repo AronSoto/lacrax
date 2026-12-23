@@ -1,0 +1,137 @@
+//! Worktrees, changes and files. Everything goes through the machine's own `git`.
+
+use crate::{Res, no_window};
+use serde::Serialize;
+use std::{collections::BTreeSet, fs, path::Path, process::Command};
+
+const MAX_LINES: u64 = 1024 * 1024;
+
+fn git(folder: &Path, args: &[&str]) -> Res<String> {
+    let mut c = Command::new("git");
+    let s = no_window(&mut c)
+        .args(["-c", "core.quotepath=off", "-c", "core.longpaths=true"])
+        .args(args)
+        .current_dir(folder)
+        .output()
+        .map_err(|e| format!("No se pudo usar git: {e}"))?;
+    if s.status.success() {
+        Ok(String::from_utf8_lossy(&s.stdout).into_owned())
+    } else {
+        Err(String::from_utf8_lossy(&s.stderr).trim().to_owned())
+    }
+}
+
+/// The root of the repo that holds the folder.
+pub fn root(folder: &Path) -> Res<String> {
+    let r = git(folder, &["rev-parse", "--show-toplevel"]).map_err(|_| {
+        "Esa carpeta no es un repo de git. Elige la carpeta de un repo.".to_string()
+    })?;
+    git(folder, &["rev-parse", "--verify", "HEAD"]).map_err(|_| {
+        "Ese repo todavía no tiene commits. Haz el primero y vuelve a agregarlo.".to_string()
+    })?;
+    Ok(r.trim().to_owned())
+}
+
+/// Creates the worktree with its branch and returns the commit it starts from.
+pub fn create_worktree(repo: &Path, target: &Path, branch: &str) -> Res<String> {
+    let base = git(repo, &["rev-parse", "HEAD"])?.trim().to_owned();
+    git(repo, &["worktree", "add", "-b", branch, &target.to_string_lossy(), &base])
+        .map_err(|e| format!("No se pudo crear la copia de trabajo: {e}"))?;
+    Ok(base)
+}
+
+pub fn branch_exists(repo: &Path, branch: &str) -> bool {
+    git(repo, &["rev-parse", "--verify", "--quiet", &format!("refs/heads/{branch}")]).is_ok()
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct FileChange {
+    pub path: String,
+    pub added: u32,
+    pub removed: u32,
+}
+
+fn untracked(folder: &Path) -> Res<Vec<String>> {
+    let s = git(folder, &["ls-files", "--others", "--exclude-standard", "-z"])?;
+    Ok(s.split('\0').filter(|r| !r.is_empty()).map(str::to_owned).collect())
+}
+
+pub fn changes(folder: &Path, base: &str) -> Res<Vec<FileChange>> {
+    let s = git(folder, &["diff", "--numstat", "--no-renames", "-z", base])?;
+    let mut v: Vec<FileChange> = s
+        .split('\0')
+        .filter_map(|l| {
+            let mut p = l.splitn(3, '\t');
+            let mut n = || p.next().map(|x| x.parse().unwrap_or(0));
+            let (added, removed) = (n()?, n()?);
+            Some(FileChange { path: p.next()?.to_owned(), added, removed })
+        })
+        .collect();
+    for path in untracked(folder)? {
+        let added = read_file(folder, &path).map(|t| t.lines().count() as u32).unwrap_or(0);
+        v.push(FileChange { path, added, removed: 0 });
+    }
+    v.sort_by(|a, b| a.path.cmp(&b.path));
+    Ok(v)
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct DiffLine {
+    /// "+", "-", " " or "@" where another part of the file starts.
+    pub sign: char,
+    pub n: Option<u32>,
+    pub text: String,
+}
+
+pub fn diff(folder: &Path, base: &str, path: &str) -> Res<Vec<DiffLine>> {
+    if untracked(folder)?.iter().any(|r| r == path) {
+        let t = read_file(folder, path)?;
+        return Ok(t
+            .lines()
+            .zip(1..)
+            .map(|(l, n)| DiffLine { sign: '+', n: Some(n), text: l.to_owned() })
+            .collect());
+    }
+    let s =
+        git(folder, &["diff", "--no-color", "--no-ext-diff", "--no-renames", base, "--", path])?;
+    let (mut n, mut inside, mut v) = (0u32, false, Vec::new());
+    for l in s.lines() {
+        if let Some(h) = l.strip_prefix("@@") {
+            n = h
+                .split('+')
+                .nth(1)
+                .and_then(|x| x.split([',', ' ']).next()?.parse().ok())
+                .unwrap_or(1);
+            inside = true;
+            v.push(DiffLine { sign: '@', n: None, text: String::new() });
+        } else if inside && !l.starts_with('\\') {
+            let mut c = l.chars();
+            let sign = c.next().unwrap_or(' ');
+            v.push(DiffLine { sign, n: (sign != '-').then_some(n), text: c.as_str().to_owned() });
+            n += u32::from(sign != '-');
+        }
+    }
+    if v.is_empty() && s.contains("Binary files") {
+        return Err("Es un archivo binario: no se puede mostrar línea por línea.".into());
+    }
+    Ok(v)
+}
+
+pub fn files(folder: &Path) -> Res<Vec<String>> {
+    let s = git(folder, &["ls-files", "--cached", "--others", "--exclude-standard", "-z"])?;
+    let v: BTreeSet<&str> = s.split('\0').filter(|r| !r.is_empty()).collect();
+    Ok(v.into_iter().filter(|r| folder.join(r).is_file()).take(20_000).map(str::to_owned).collect())
+}
+
+pub fn read_file(folder: &Path, path: &str) -> Res<String> {
+    let failed = |_| "No se pudo leer el archivo.".to_string();
+    let p = folder.join(path).canonicalize().map_err(failed)?;
+    if !p.starts_with(folder.canonicalize().map_err(failed)?) {
+        return Err("Ese archivo está fuera del proyecto.".into());
+    }
+    if p.metadata().map_err(failed)?.len() > MAX_LINES {
+        return Err("El archivo pesa más de 1 MB. Ábrelo en tu editor.".into());
+    }
+    String::from_utf8(fs::read(p).map_err(failed)?)
+        .map_err(|_| "Es un archivo binario: no se puede mostrar como texto.".into())
+}

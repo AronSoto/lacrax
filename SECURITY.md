@@ -1,0 +1,31 @@
+# Security Policy
+
+## Supported versions
+
+Lacrax is pre-1.0: only the latest published `0.x` release receives security fixes.
+
+## Reporting a vulnerability
+
+Please do **not** open a public issue. Use [GitHub private vulnerability reporting](https://github.com/AronSoto/lacrax/security/advisories/new) and include the version, the steps and the impact as you understand it.
+
+## What counts as a vulnerability
+
+Lacrax's promise in one line: **an agent does nothing that asks for permission until you allow it**. Whatever breaks it is a vulnerability:
+
+- An action that runs with no answer, after a denial or after an error.
+- A permission granted for something other than what was shown.
+- Text from an agent that manages to run code in the Lacrax window.
+- Another program that can answer a permission from outside your Windows account.
+
+What Claude Code allows through its own settings, without asking, does not go through Lacrax.
+
+## Your data
+
+- Lacrax never asks for, reads or stores your credentials. It uses the Claude Code you already have installed.
+- Tasks, conversations and images stay on your machine, in `~/.lacrax`. There are no accounts, no telemetry and no server of ours.
+
+## Downloads
+
+- Installers are built by GitHub Actions from the tagged commit, and published only in [Releases](https://github.com/AronSoto/lacrax/releases).
+- Each one carries signed build provenance. Check it with `gh attestation verify Lacrax_X.Y.Z_x64-setup.exe --repo AronSoto/lacrax`.
+- They are not signed for Windows yet, so you will see the unknown publisher warning.

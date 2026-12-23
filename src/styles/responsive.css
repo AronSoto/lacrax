@@ -1,0 +1,16 @@
+@media (max-width: 1000px) {
+  .tree {
+    flex-basis: 210px;
+  }
+  .wide-only {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+  .spin {
+    animation-duration: 4s;
+  }
+}

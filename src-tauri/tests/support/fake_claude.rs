@@ -1,0 +1,107 @@
+//! Stands in for Claude Code, offline and free: the first word of the prompt says what it does.
+
+use serde_json::{Value, json};
+use std::{
+    env, fs,
+    io::{Read, Write},
+    process::{Command, Stdio, exit},
+    thread::sleep,
+    time::Duration,
+};
+
+fn say(v: Value) {
+    println!("{v}");
+}
+
+fn text(t: &str) {
+    say(
+        json!({"type": "assistant", "parent_tool_use_id": null, "message": {"content": [{"type": "text", "text": t}]}}),
+    );
+}
+
+fn finish(t: &str, error: bool) {
+    say(json!({"type": "rate_limit_event", "rate_limit_info": {"unifiedWindows": {
+        "five_hour": {"utilization": 0.55, "resetsAt": 1797978000}, "seven_day": {"utilization": 0.29, "resetsAt": 1798434000}}}}));
+    say(json!({"type": "result", "subtype": "success", "is_error": error, "result": t,
+        "usage": {"input_tokens": 10, "cache_creation_input_tokens": 80, "cache_read_input_tokens": 5000, "output_tokens": 10}}));
+}
+
+/// Runs the hook as Claude does: the request on stdin, the decision on stdout.
+fn ask_permission(settings: &str, command: &str) -> Value {
+    let a: Value = serde_json::from_str(&fs::read_to_string(settings).unwrap()).unwrap();
+    let hook = a["hooks"]["PermissionRequest"][0]["hooks"][0]["command"].as_str().unwrap();
+    let p: Vec<&str> = hook.split('"').collect(); // "exe" permission "run" seconds
+    let mut h = Command::new(p[1])
+        .args([p[2].trim(), p[3], p[4].trim()])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let e = json!({"tool_name": "Bash", "tool_input": {"command": command, "description": "Test"}});
+    h.stdin.take().unwrap().write_all(e.to_string().as_bytes()).unwrap();
+    let s: Value = serde_json::from_slice(&h.wait_with_output().unwrap().stdout).unwrap();
+    s["hookSpecificOutput"]["decision"].clone()
+}
+
+fn main() {
+    let args: Vec<String> = env::args().collect();
+    if args.iter().any(|a| a == "--version") {
+        return println!("0.0.0 (fake Claude)");
+    }
+    if args.get(1).is_some_and(|a| a == "agents") {
+        return println!("[]");
+    }
+    let after_flag =
+        |f: &str| args.iter().position(|a| a == f).and_then(|i| args.get(i + 1)).cloned();
+    let mut prompt = String::new();
+    std::io::stdin().read_to_string(&mut prompt).unwrap();
+    if prompt.starts_with("silent") {
+        eprintln!("Invalid API key");
+        exit(1);
+    }
+    say(
+        json!({"type": "system", "subtype": "init", "model": "fake-claude-1", "session_id": after_flag("--session-id").or(after_flag("--resume"))}),
+    );
+    let word = prompt.split_whitespace().next().unwrap_or_default();
+    match word {
+        "permission" => {
+            let command =
+                prompt.split_once(' ').map_or("", |p| p.1).lines().next().unwrap_or_default();
+            say(
+                json!({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "t1", "name": "Bash", "input": {"command": command}}]}}),
+            );
+            let d = ask_permission(&after_flag("--settings").unwrap(), command);
+            let allowed = d["behavior"] == "allow";
+            if allowed {
+                fs::write("executed.txt", d["updatedInput"]["command"].as_str().unwrap()).unwrap();
+            }
+            let r = if allowed { "done" } else { d["message"].as_str().unwrap() };
+            say(
+                json!({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "t1", "is_error": !allowed, "content": r}]}}),
+            );
+            finish(if allowed { "Done" } else { "Could not" }, false);
+        }
+        "question" => {
+            let t = "I need to know something.\nQUESTION: {\"question\": \"Blue or green?\", \"options\": [\"Blue\", \"Green\"]}";
+            text(t);
+            finish(t, false);
+        }
+        "error" => finish("Limit reached", true),
+        "crash" => {
+            text("Started");
+            print!("{{\"type\": \"assistant\", \"mess"); // cut off in the middle of a line
+        }
+        "slow" => {
+            say(
+                json!({"type": "stream_event", "event": {"delta": {"type": "text_delta", "text": "Half wa"}}}),
+            );
+            sleep(Duration::from_secs(60));
+        }
+        _ => {
+            fs::write("new.txt", "one\ntwo\n").unwrap();
+            fs::write("README.md", "# Changed\n").unwrap();
+            text(&format!("Got: {}", prompt.trim()));
+            finish("All set", false);
+        }
+    }
+}

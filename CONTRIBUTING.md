@@ -1,0 +1,33 @@
+# Contributing to Lacrax
+
+Thanks for your interest! Lacrax is in early development (`0.x`) and maintained by one person, so anything can change between versions.
+
+## Before you start
+
+- **Bugs**: open an issue with the steps to repeat it and your versions of Lacrax, Windows and Claude Code.
+- **Features**: open an issue first. Lacrax does few things on purpose, and a quick discussion saves you from building something that won't be merged.
+- **Code**: for now, only after talking about it in an issue.
+- **Security issues**: please do **not** open a public issue; see [SECURITY.md](SECURITY.md).
+
+## Development setup
+
+You need Windows 11, [Node](https://nodejs.org) 22.12 or newer, [pnpm](https://pnpm.io), [Rust](https://rustup.rs) and the [Visual Studio Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/) with the C++ desktop workload.
+
+```bash
+git clone https://github.com/AronSoto/lacrax
+cd lacrax
+pnpm install
+pnpm tauri dev
+```
+
+The first build takes several minutes.
+
+## Pull requests
+
+- Target the `develop` branch.
+- `pnpm check` passes: it is exactly what CI runs.
+- **Every behavior change needs a test.**
+- **Don't bump the version or edit the changelog**: that happens at release.
+- Using a coding agent? [AGENTS.md](AGENTS.md) holds the commands, the layout and the rules a change keeps.
+
+By contributing you agree that your code is published under the project's [GPL-3.0](LICENSE) license.

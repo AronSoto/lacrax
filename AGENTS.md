@@ -1,0 +1,66 @@
+# Lacrax
+
+A desktop app to run coding agents from one decision inbox: the agent works, and the person only sees what needs an answer. Tauri 2 and Rust behind, React and TypeScript in front, SQLite for the history. Windows only for now. Human contributors: [CONTRIBUTING.md](CONTRIBUTING.md) says the same in fewer words.
+
+## Commands
+
+```bash
+pnpm install
+pnpm tauri dev                 # the app, in development
+pnpm check                     # everything CI asks for
+pnpm check --fast              # the same without compiling Rust, in seconds
+pnpm typecheck                 # TypeScript 7 native (tsc)
+pnpm lint                      # eslint
+pnpm lint:rust                 # clippy, warnings are errors
+pnpm format                    # prettier and cargo fmt; CI runs pnpm format:check
+pnpm test                      # the Rust suite
+pnpm test many_at_once         # one test
+pnpm tauri build               # the installer, in src-tauri/target/release/bundle/nsis
+node scripts/version.mjs       # the version, and whether every file agrees
+```
+
+- The suite runs against a fake Claude (`src-tauri/tests/support`): no network and no plan spent.
+- `LACRAX_HOME` moves the data folder (`~/.lacrax` by default). Always set it when trying the app, so the real tasks stay out of it.
+- `pnpm tauri dev` kills running agents when it restarts the app. That they outlive the window is checked with `lacrax.exe` opened on its own.
+
+## Layout
+
+- `src/`: the interface.
+  - `app/`: the shell of the window, its state (`useAppState`) and the context every screen reads (`useApp`).
+  - `features/`: one folder per part of the product (`inbox`, `task`, `settings`, `shell`). `components/`: pieces that more than one feature uses.
+  - `lib/`: `api.ts` (the only door to the backend), hooks, and how tasks and dates read. `styles/`: `tokens.css` and one file per area.
+- `src-tauri/src/`: the backend.
+  - `engine.rs` creates tasks, watches their processes and decides their status. It knows nothing of the window.
+  - `claude/` is the only place that knows Claude Code: `cli.rs` launches it, `events.rs` reads what it says.
+  - `permissions.rs` is the permission hook, which is the program itself: `lacrax.exe permission ...`.
+  - `git.rs` and `db.rs`: worktrees, changes, files and history. `commands.rs`: what the window can ask for, the other half of `src/lib/api.ts`.
+- `src-tauri/tests/`: end-to-end runs of the engine with real processes.
+- `scripts/`: the check, the version, the release notes, the icons and screenshots. `assets/`: the logo and the images of the README.
+- `changelog/CHANGELOG.md`: one entry per version, newest first.
+
+## Rules every change keeps
+
+- **Permissions fail closed.** No answer, an error or data that cannot be read ends in a denial. No agent is ever launched with permissions turned off.
+- **Lacrax uses the official `claude` installed on the machine.** It never reads, stores or copies credentials, nor the internal files of `~/.claude`: what it needs, it asks the CLI.
+- **Status is rebuilt from disk** (`Engine::tick`). Nothing that closing the app would lose lives only in memory.
+- **Each task works in its own worktree**, on its own `lacrax/<name>` branch. The person's checkout is never touched.
+- **One path per job.** All git goes through `git.rs`, every call to Claude through `claude/`, every call from the window through `api.ts`. Extend the path; never add a second one.
+- **What an agent sends is untrusted**: texts, paths and commands are shown, never rendered as HTML nor run.
+- **Every behavior change has a test, and a test that guards a fix was seen failing** without it before it is trusted.
+
+## Writing
+
+- **Code, comments and documents in English. The interface in Spanish**, in plain words: "tarea" and not "run", "copia" and not "worktree".
+- **A comment is one line of at most 100 characters**, and only for a constraint the code cannot show. The longer why goes to the changelog.
+- **No em dash and no en dash** anywhere: use a comma, a colon, parentheses or a new sentence.
+- **An error says what happened and what to do.** A button says what it does.
+- **Counts live in one place**: the changelog entry of their version.
+- The orange of the brand means "your turn" and is used for nothing else.
+
+## Commits and pull requests
+
+- Target `develop`. Messages start with `feat:`, `fix:`, `docs:`, `test:` or `chore:`; a release is `release: Implement vX.Y.Z`.
+- **A person signs the commits**: no co-author trailers and no "generated with" lines.
+- Whoever cuts the release changes the version and the changelog, never a pull request.
+- TypeScript runs side by side on purpose: `tsc` is TypeScript 7 native, and the `typescript` package is the TypeScript 6 API that eslint needs.
+- [REVIEW.md](REVIEW.md) says what a review looks for.

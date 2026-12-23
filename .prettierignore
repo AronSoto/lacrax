@@ -1,0 +1,6 @@
+dist/
+src-tauri/
+.claude/
+pnpm-lock.yaml
+LICENSE
+assets/*.svg

@@ -1,0 +1,322 @@
+//! End-to-end runs with real processes and a fake Claude.
+#![cfg(feature = "test-support")]
+
+use lacrax_lib::{
+    db::{Settings, Status, Task},
+    engine::{Engine, Event, ImageAttachment, Prompt},
+    git,
+};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    process::Command,
+    sync::{Arc, Mutex},
+    thread::sleep,
+    time::{Duration, Instant},
+};
+
+struct TempFolder(PathBuf);
+
+impl std::ops::Deref for TempFolder {
+    type Target = Path;
+    fn deref(&self) -> &Path {
+        &self.0
+    }
+}
+
+impl Drop for TempFolder {
+    fn drop(&mut self) {
+        // Windows takes a moment to let go of the files of a stopped process.
+        let removed_dir = (0..50).any(|_| {
+            sleep(Duration::from_millis(100));
+            fs::remove_dir_all(&self.0).is_ok() || !self.0.exists()
+        });
+        assert!(
+            removed_dir || std::thread::panicking(),
+            "the test left {} behind",
+            self.0.display()
+        );
+    }
+}
+
+struct Bench {
+    engine: Engine,
+    project: String,
+    events: Arc<Mutex<Vec<Event>>>,
+    // Last: the folder is removed once the database is closed.
+    dir: TempFolder,
+}
+
+fn git_in(d: &Path, args: &[&str]) {
+    let s = Command::new("git")
+        .args(["-c", "user.name=p", "-c", "user.email=p@example.invalid"])
+        .args(args)
+        .current_dir(d)
+        .output()
+        .unwrap();
+    assert!(s.status.success(), "{}", String::from_utf8_lossy(&s.stderr));
+}
+
+fn open_engine(dir: &Path, events: &Arc<Mutex<Vec<Event>>>) -> Engine {
+    let e = events.clone();
+    Engine::new(dir.join("home"), env!("CARGO_BIN_EXE_lacrax").into(), move |x| {
+        e.lock().unwrap().push(x)
+    })
+    .unwrap()
+}
+
+fn bench(max_running: usize) -> Bench {
+    let dir = std::env::temp_dir().join(format!("lacrax-{}", uuid::Uuid::new_v4()));
+    let repo = dir.join("shop");
+    fs::create_dir_all(&repo).unwrap();
+    git_in(&repo, &["init", "-q"]);
+    fs::write(repo.join("README.md"), "# Shop\n").unwrap();
+    git_in(&repo, &["add", "."]);
+    git_in(&repo, &["commit", "-qm", "start"]);
+    let events = Arc::default();
+    let engine = open_engine(&dir, &events);
+    engine
+        .db()
+        .set_data(
+            "settings",
+            &Settings {
+                claude: env!("CARGO_BIN_EXE_fake-claude").into(),
+                max_running,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    let project = engine.add_project(&repo).unwrap().id;
+    Bench { engine, project, events, dir: TempFolder(dir) }
+}
+
+impl Drop for Bench {
+    fn drop(&mut self) {
+        let tasks = self.engine.db().tasks().unwrap_or_default();
+        for t in tasks {
+            let turns = self.engine.db().turns(&t.id).unwrap_or_default();
+            turns.iter().for_each(|x| lacrax_lib::claude::stop(x.pid, x.started_at));
+        }
+    }
+}
+
+impl Bench {
+    fn create(&self, text: &str) -> Task {
+        self.engine
+            .create(&self.project, Prompt { text: text.into(), ..Default::default() })
+            .unwrap()
+    }
+    fn wait_for(&self, id: &str, e: Status) -> Task {
+        let t0 = Instant::now();
+        loop {
+            self.engine.tick();
+            let t = self.engine.db().task(id).unwrap();
+            if t.status == e {
+                return t;
+            }
+            assert!(
+                t0.elapsed() < Duration::from_secs(20),
+                "expected {e:?}, got {:?}: {}",
+                t.status,
+                t.decision
+            );
+            sleep(Duration::from_millis(50));
+        }
+    }
+    fn id(t: &Task) -> String {
+        t.decision["id"].as_str().unwrap().into()
+    }
+}
+
+#[test]
+fn finishes_and_shows_changes() {
+    let m = bench(4);
+    let t = m.create("arregla el título\ncon detalle");
+    let t = m.wait_for(&t.id, Status::Review);
+    assert_eq!(
+        (t.title.as_str(), t.branch.as_str(), t.actual_model.as_str()),
+        ("arregla el título", "lacrax/arregla-el-titulo", "fake-claude-1")
+    );
+    assert_eq!((t.added, t.removed, t.tokens), (3, 1, 100));
+    let c = Path::new(&t.folder);
+    let paths: Vec<_> = git::changes(c, &t.base)
+        .unwrap()
+        .into_iter()
+        .map(|c| (c.path, c.added, c.removed))
+        .collect();
+    assert_eq!(paths, [("README.md".to_string(), 1, 1), ("new.txt".to_string(), 2, 0)]);
+    let d = git::diff(c, &t.base, "README.md").unwrap();
+    assert_eq!(
+        d.iter().map(|l| (l.sign, l.n)).collect::<Vec<_>>(),
+        [('@', None), ('-', None), ('+', Some(1))]
+    );
+    assert_eq!(git::diff(c, &t.base, "new.txt").unwrap().len(), 2);
+    assert_eq!(git::files(c).unwrap(), ["README.md", "new.txt"]);
+    // The original repo is left alone.
+    assert_eq!(fs::read_to_string(m.dir.join("shop/README.md")).unwrap().trim(), "# Shop");
+    let thread = m.engine.conversation(&t.id).unwrap();
+    assert_eq!(thread.iter().map(|x| x.kind).collect::<Vec<_>>(), ["user", "text"]);
+    m.engine.close(&t.id, true).unwrap();
+    assert_eq!(m.engine.db().task(&t.id).unwrap().status, Status::Done);
+}
+
+#[test]
+fn allowing_runs_and_denying_does_not() {
+    let m = bench(4);
+    let (a, b) = (m.create("permission npm test"), m.create("permission rm all"));
+    assert_ne!(a.branch, b.branch);
+    let (a, b) = (m.wait_for(&a.id, Status::Permission), m.wait_for(&b.id, Status::Permission));
+    assert_eq!(a.decision["code"], "npm test");
+    // Nothing runs while there is no answer.
+    assert!(!Path::new(&a.folder).join("executed.txt").exists());
+    m.engine.answer(&a.id, &Bench::id(&a), true, None, false).unwrap();
+    m.engine.answer(&b.id, &Bench::id(&b), false, Some("use something else"), false).unwrap();
+    m.wait_for(&a.id, Status::Review);
+    m.wait_for(&b.id, Status::Review);
+    assert_eq!(fs::read_to_string(Path::new(&a.folder).join("executed.txt")).unwrap(), "npm test");
+    assert!(!Path::new(&b.folder).join("executed.txt").exists());
+    let action = &m.engine.conversation(&b.id).unwrap()[1];
+    assert!(action.error && action.result.contains("use something else"), "{action:?}");
+    // Answering twice does not count.
+    assert!(m.engine.answer(&b.id, &Bench::id(&b), true, None, false).is_err());
+}
+
+#[test]
+fn always_allow_matches_the_exact_command() {
+    let m = bench(4);
+    let a = m.create("permission npm test");
+    let a = m.wait_for(&a.id, Status::Permission);
+    m.engine.answer(&a.id, &Bench::id(&a), true, None, true).unwrap();
+    m.wait_for(&a.id, Status::Review);
+    let normalize = m.create("permission npm test");
+    m.wait_for(&normalize.id, Status::Review);
+    assert!(Path::new(&normalize.folder).join("executed.txt").exists());
+    let other = m.create("permission npm test && rm all");
+    m.wait_for(&other.id, Status::Permission);
+}
+
+#[test]
+fn question_and_answer_share_the_session() {
+    let m = bench(4);
+    let t = m.create("question color");
+    let t = m.wait_for(&t.id, Status::Question);
+    assert_eq!(t.decision["options"][1], "Green");
+    assert_eq!(m.engine.conversation(&t.id).unwrap()[1].text, "I need to know something.");
+    m.engine.send(&t.id, Prompt { text: "Green".into(), ..Default::default() }).unwrap();
+    m.wait_for(&t.id, Status::Review);
+    let c = m.engine.conversation(&t.id).unwrap();
+    assert_eq!(c.last().unwrap().text, "Got: Green");
+}
+
+#[test]
+fn errors_and_crashes_end_stopped() {
+    let m = bench(4);
+    let (e, c, engine) = (m.create("error"), m.create("crash"), m.create("silent"));
+    assert_eq!(m.wait_for(&e.id, Status::Stopped).decision["reason"], "Limit reached");
+    assert!(
+        m.wait_for(&c.id, Status::Stopped).decision["reason"]
+            .as_str()
+            .unwrap()
+            .contains("a mitad del trabajo")
+    );
+    assert_eq!(m.wait_for(&engine.id, Status::Stopped).decision["reason"], "Invalid API key");
+    m.engine.resume(&c.id).unwrap();
+    m.wait_for(&c.id, Status::Review);
+}
+
+#[test]
+fn limit_queue_and_stop() {
+    let m = bench(1);
+    let (a, b) = (m.create("slow"), m.create("anything else"));
+    m.engine.tick();
+    assert_eq!(m.engine.db().task(&b.id).unwrap().status, Status::Queued);
+    let t0 = Instant::now();
+    while m.engine.conversation(&a.id).unwrap().len() < 2 {
+        assert!(t0.elapsed() < Duration::from_secs(10));
+        sleep(Duration::from_millis(50));
+    }
+    let live = m.engine.conversation(&a.id).unwrap().pop().unwrap();
+    assert!(live.live && live.text == "Half wa");
+    assert!(m.engine.send(&a.id, Prompt { text: "hello".into(), ..Default::default() }).is_err());
+    m.engine.stop(&a.id).unwrap();
+    assert_eq!(m.engine.db().task(&a.id).unwrap().status, Status::Stopped);
+    let rest_message = m.engine.conversation(&a.id).unwrap().pop().unwrap();
+    assert!(!rest_message.live && rest_message.text == "Half wa");
+    m.wait_for(&b.id, Status::Review);
+}
+
+#[test]
+fn catches_up_when_reopened() {
+    let m = bench(4);
+    let t = m.create("permission npm run build");
+    m.wait_for(&t.id, Status::Permission);
+    // A second instance, as if Lacrax had been closed and opened.
+    let second = open_engine(&m.dir, &m.events);
+    let t = second.db().task(&t.id).unwrap();
+    assert_eq!(t.status, Status::Permission);
+    second.answer(&t.id, &Bench::id(&t), true, None, false).unwrap();
+    m.wait_for(&t.id, Status::Review);
+    let notices =
+        m.events.lock().unwrap().iter().filter(|e| matches!(e, Event::Notice { .. })).count();
+    assert_eq!(notices, 2, "one for the permission and one at the end");
+}
+
+#[test]
+fn many_at_once() {
+    let m = bench(3);
+    let finished = std::sync::atomic::AtomicBool::new(false);
+    let created: Vec<Task> = std::thread::scope(|s| {
+        s.spawn(|| {
+            while !finished.load(std::sync::atomic::Ordering::Relaxed) {
+                m.engine.tick()
+            }
+        });
+        let threads: Vec<_> = (0..8).map(|_| s.spawn(|| m.create("same name"))).collect();
+        let v = threads.into_iter().map(|h| h.join().unwrap()).collect();
+        finished.store(true, std::sync::atomic::Ordering::Relaxed);
+        v
+    });
+    let branches: std::collections::HashSet<_> = created.iter().map(|t| &t.branch).collect();
+    assert_eq!(branches.len(), 8);
+    for t in &created {
+        m.wait_for(&t.id, Status::Review);
+        assert_eq!(m.engine.db().turns(&t.id).unwrap().len(), 1);
+    }
+}
+
+#[test]
+fn hostile_input_is_refused() {
+    let m = bench(4);
+    let img = |mime: &str| Prompt {
+        text: "look".into(),
+        images: vec![ImageAttachment { mime: mime.into(), data: "aG9sYQ==".into() }],
+        ..Default::default()
+    };
+    assert!(m.engine.create(&m.project, img("image/svg+xml")).is_err());
+    let t = m.engine.create(&m.project, img("image/png")).unwrap();
+    let t = m.wait_for(&t.id, Status::Review);
+    assert!(m.engine.conversation(&t.id).unwrap()[1].text.contains("1.png"));
+    assert!(git::read_file(Path::new(&t.folder), "../../../lacrax.db").is_err());
+    assert!(m.engine.add_project(&std::env::temp_dir()).is_err());
+    assert!(
+        m.engine
+            .create(
+                &m.project,
+                Prompt {
+                    text: "x".into(),
+                    permissions: "bypassPermissions".into(),
+                    ..Default::default()
+                }
+            )
+            .is_err()
+    );
+}
+
+#[test]
+fn asking_claude_writes_nothing() {
+    let fake = Path::new(env!("CARGO_BIN_EXE_fake-claude"));
+    let before = fs::read_dir(".").unwrap().count();
+    assert_eq!(lacrax_lib::claude::version(fake).unwrap(), "0.0.0");
+    assert!(lacrax_lib::claude::external_sessions(fake).unwrap().is_empty());
+    assert_eq!(fs::read_dir(".").unwrap().count(), before);
+}
