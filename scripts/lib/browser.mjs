@@ -18,7 +18,10 @@ export async function connect(port, attempts = 1) {
   }
   if (!page) throw new Error(`nothing answers on port ${port}`);
   const socket = new WebSocket(page.webSocketDebuggerUrl);
-  await new Promise((done) => (socket.onopen = done));
+  await new Promise((done, fail) => {
+    socket.onopen = done;
+    socket.onerror = () => fail(new Error(`the page on port ${port} is closing`));
+  });
   const waiting = new Map();
   const listeners = new Map();
   let id = 0;

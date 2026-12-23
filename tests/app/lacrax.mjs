@@ -11,6 +11,8 @@ const RELEASE = fileURLToPath(new URL('../../src-tauri/target/release/', import.
 const PROGRAM = process.env.LACRAX_APP ?? join(RELEASE, 'lacrax.exe');
 const FAKE_CLAUDE = join(RELEASE, 'fake-claude.exe');
 const PATIENCE = Number(process.env.LACRAX_PATIENCE ?? 20000);
+// As administrator WebView2 ignores its variables: there, a policy of the machine opens this port
+const PORT = Number(process.env.LACRAX_PORT ?? 0);
 
 const git = (folder, ...args) => {
   const who = ['-c', 'user.name=p', '-c', 'user.email=p@example.invalid'];
@@ -26,6 +28,12 @@ const freePort = () =>
       server.close(() => done(port));
     });
   });
+
+const answers = async (port) => {
+  const page = await connect(port).catch(() => null);
+  page?.close();
+  return page !== null;
+};
 
 // A folder for its data and a repository to work on, both thrown away at the end
 export function workplace() {
@@ -44,12 +52,18 @@ export function workplace() {
   return { folder, repo, home: join(folder, 'home'), picture, complaints: [] };
 }
 
-// The processes that carry this folder in their command line: agents and pending permissions
-export function processesOf(folder) {
-  const query = `Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*${folder.split(/[\\/]/).at(-1)}*' -and $_.ProcessId -ne $PID } | ForEach-Object { "$($_.ProcessId) $($_.Name)" }`;
+const processes = (which, show) => {
+  const query = `Get-CimInstance Win32_Process | Where-Object { ${which} } | ForEach-Object { ${show} }`;
   const list = execFileSync('powershell', ['-NoProfile', '-Command', query], { encoding: 'utf8' });
   return list.split(/\r?\n/).filter(Boolean);
-}
+};
+
+// The processes that carry this folder in their command line: agents and pending permissions
+export const processesOf = (folder) =>
+  processes(
+    `$_.CommandLine -like '*${folder.split(/[\\/]/).at(-1)}*' -and $_.ProcessId -ne $PID`,
+    '"$($_.ProcessId) $($_.Name)"',
+  );
 
 export async function clean({ folder }) {
   for (const line of processesOf(folder)) {
@@ -75,13 +89,15 @@ export async function open({ home, complaints }, size) {
   for (const program of [PROGRAM, FAKE_CLAUDE]) {
     if (!existsSync(program)) throw new Error(`${program} is missing: run pnpm test:app`);
   }
-  const port = await freePort();
+  const port = PORT || (await freePort());
+  // With a port that is always the same, the window closed before may still be answering
+  while (await answers(port)) await sleep(100);
   const started = Date.now();
   const program = spawn(PROGRAM, {
     env: {
       ...process.env,
       LACRAX_HOME: home,
-      WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}`,
+      ...(PORT ? {} : { WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}` }),
     },
     stdio: 'ignore',
   });
@@ -89,7 +105,13 @@ export async function open({ home, complaints }, size) {
   let page;
   while (!page) {
     if (program.exitCode !== null) throw new Error('it closed on its own: is Lacrax already open?');
-    if (Date.now() - started > PATIENCE) throw new Error('the window never opened');
+    // The first window of a machine that was never used takes much longer
+    if (Date.now() - started > 3 * PATIENCE) {
+      const [web = 'none'] = processes(`$_.ParentProcessId -eq ${program.pid}`, '$_.CommandLine');
+      program.kill();
+      await closed;
+      throw new Error(`the window never answered on port ${port}. Its web view: ${web}`);
+    }
     page = await connect(port).catch(() => null);
     if (!page) await sleep(100);
   }

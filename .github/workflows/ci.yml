@@ -110,7 +110,18 @@ jobs:
 
       - run: pnpm build:fake
 
+      # Everything runs as administrator here, and then WebView2 only obeys the policies of the machine:
+      # https://learn.microsoft.com/microsoft-edge/webview2/concepts/security. This one is thrown away
+      - name: Let the tests reach the window
+        shell: pwsh
+        run: |
+          $policy = 'HKLM:\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments'
+          New-Item $policy -Force | Out-Null
+          Set-ItemProperty $policy -Name lacrax.exe -Value '--remote-debugging-port=9333'
+
       - name: Use it from start to end
+        env:
+          LACRAX_PORT: 9333
         run: LACRAX_APP="$LOCALAPPDATA/Lacrax/lacrax.exe" pnpm exec vitest run --project app
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
