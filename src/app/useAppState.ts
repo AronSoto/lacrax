@@ -1,11 +1,16 @@
+import { useT } from '@verbaly/react';
 import { open } from '@tauri-apps/plugin-dialog';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { api, type AppState, type ClaudeInfo, type ExternalSession } from '../lib/api';
+import { api, type AppState, type ClaudeInfo, type ExternalSession, type Notice } from '../lib/api';
 import { useBackendEvent, useMedia } from '../lib/hooks';
+import { applyLanguage } from '../lib/i18n';
+import { type Problem, toProblem } from '../lib/problems';
+import { noticeText } from '../lib/tasks';
 import type { AppValue, DialogName, TabName, ViewName } from './context';
 
 // Everything the window knows: the backend's data, what is on screen and the last notice.
 export function useAppState() {
+  const t = useT();
   const [data, setData] = useState<AppState>();
   const [claude, setClaude] = useState<ClaudeInfo | null>(null);
   const [externalSessions, setExternalSessions] = useState<ExternalSession[]>([]);
@@ -15,7 +20,7 @@ export function useAppState() {
   const [openTab, setOpenTab] = useState<{ id: string; tab: TabName } | null>(null);
   const [dialog, setDialog] = useState<DialogName>('');
   const [notice, setNotice] = useState('');
-  const [error, setError] = useState('');
+  const [error, setError] = useState<Problem | null>(null);
   const systemIsLight = useMedia('(prefers-color-scheme: light)');
 
   const busy = useRef<Promise<void> | null>(null);
@@ -23,19 +28,32 @@ export function useAppState() {
     // Several notices in a row share one pending query.
     const pendingReload = (busy.current ?? Promise.resolve())
       .then(() => api.loadState())
-      .then(setData, (e) => setError(String(e)));
+      .then(async (state) => {
+        await applyLanguage(state.settings.language);
+        setData(state);
+      })
+      .catch((e) => setError(toProblem(e)));
     busy.current ??= pendingReload.finally(() => {
       busy.current = null;
     });
     return pendingReload;
   }, []);
-  const reloadClaude = useCallback(() => void api.claude().then(setClaude), []);
+  const reloadClaude = useCallback(() => void api.claude().then(setClaude, () => undefined), []);
   useEffect(() => {
     void reload();
     reloadClaude();
   }, [reload, reloadClaude]);
   useBackendEvent('tasks', reload);
   useBackendEvent('usage', reload);
+  // The backend says what happened, and here it gets its words.
+  useBackendEvent<Notice>('notice', (n) =>
+    api.notify(n.task, n.title, noticeText(t, n.status, n.decision ?? {})),
+  );
+  // A click on a Windows notice.
+  useBackendEvent<string>('open-task', (id) => {
+    select(id);
+    setOpenTab({ id, tab: 'conversation' });
+  });
 
   // Listing external sessions starts a process: only while the window is visible.
   useEffect(() => {
@@ -58,9 +76,11 @@ export function useAppState() {
   const preference = data?.settings.theme ?? 'dark';
   const theme =
     preference === 'light' || (preference === 'system' && systemIsLight) ? 'light' : 'dark';
+  // Until the settings arrive, the page keeps the theme the backend opened it with.
+  const isLoaded = !!data;
   useEffect(() => {
-    document.documentElement.dataset.theme = theme;
-  }, [theme]);
+    if (isLoaded) document.documentElement.dataset.theme = theme;
+  }, [isLoaded, theme]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -91,11 +111,11 @@ export function useAppState() {
   const run = useCallback(async (action: () => Promise<unknown>, success = '') => {
     try {
       await action();
-      setError('');
+      setError(null);
       if (success) setNotice(success);
       return true;
     } catch (e) {
-      setError(String(e));
+      setError(toProblem(e));
       return false;
     }
   }, []);
@@ -128,14 +148,16 @@ export function useAppState() {
       updateSettings: (change) => {
         const settings = { ...data.settings, ...change };
         setData({ ...data, settings });
+        if (change.language) void applyLanguage(change.language);
         void run(() => api.saveSettings(settings));
       },
       addProject: async () => {
-        const path = await open({ directory: true, title: 'Elige la carpeta del repo' });
-        if (path && (await run(() => api.addProject(path), 'Proyecto agregado.'))) await reload();
+        const path = await open({ directory: true, title: t`Choose the folder of the repository` });
+        if (path && (await run(() => api.addProject(path), t`Project added.`))) await reload();
       },
     };
   }, [
+    t,
     data,
     claude,
     externalSessions,

@@ -23,9 +23,11 @@ What Claude Code allows through its own settings, without asking, does not go th
 
 - Lacrax never asks for, reads or stores your credentials. It uses the Claude Code you already have installed.
 - Tasks, conversations and images stay on your machine, in `~/.lacrax`. There are no accounts, no telemetry and no server of ours.
+- To know if there is a new version, Lacrax reads a file from GitHub Releases when it opens and every six hours. It sends nothing about you or your tasks, and it can be turned off in Settings, General.
 
 ## Downloads
 
 - Installers are built by GitHub Actions from the tagged commit, and published only in [Releases](https://github.com/AronSoto/lacrax/releases).
+- An update is installed only if it carries our signature for that exact version. A changed file, or an old one announced as new, is refused.
 - Each one carries signed build provenance. Check it with `gh attestation verify Lacrax_X.Y.Z_x64-setup.exe --repo AronSoto/lacrax`.
 - They are not signed for Windows yet, so you will see the unknown publisher warning.

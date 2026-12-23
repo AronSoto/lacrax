@@ -1,6 +1,6 @@
 //! Finds, launches and stops the `claude` installed on this machine.
 
-use crate::{Res, no_window};
+use crate::{Res, no_window, problem::Reason};
 use serde::Serialize;
 use serde_json::{Value, json};
 use std::{
@@ -31,20 +31,14 @@ pub struct Launch<'a> {
 pub fn locate(chosen: &str) -> Res<PathBuf> {
     if !chosen.is_empty() {
         let p = PathBuf::from(chosen);
-        return if p.is_file() {
-            Ok(p)
-        } else {
-            Err("Claude Code no está en la ubicación elegida. Cámbiala en Configuración.".into())
-        };
+        return if p.is_file() { Ok(p) } else { Err(Reason::ClaudeMoved.into()) };
     }
     let path = std::env::var_os("PATH").unwrap_or_default();
     std::env::split_paths(&path)
         .chain(std::env::home_dir().map(|h| h.join(".local/bin")))
         .flat_map(|d| ["claude.exe", "claude.cmd"].map(|n| d.join(n)))
         .find(|p| p.is_file())
-        .ok_or_else(|| {
-            "Claude Code no está en este PC. Instálalo o indica dónde está en Configuración.".into()
-        })
+        .ok_or(Reason::ClaudeMissing.into())
 }
 
 pub fn command(claude: &Path) -> Command {
@@ -76,7 +70,7 @@ pub fn launch(claude: &Path, program: &Path, l: &Launch) -> Res<(u32, u64)> {
         // Leaves room for Lacrax to deny before Claude cuts the hook off.
         {"type": "command", "command": hook, "timeout": l.seconds + 60}
     ]}]}});
-    let failed = |e: std::io::Error| format!("No se pudo preparar la tarea: {e}");
+    let failed = |e: std::io::Error| Reason::TaskNotPrepared.with(e);
     fs::create_dir_all(l.run.join("permissions")).map_err(failed)?;
     fs::write(&settings, contents.to_string()).map_err(failed)?;
     let append_to =
@@ -104,7 +98,7 @@ pub fn launch(claude: &Path, program: &Path, l: &Launch) -> Res<(u32, u64)> {
         .stdout(Stdio::from(append_to("events.jsonl")?))
         .stderr(Stdio::from(append_to("err.log")?))
         .spawn()
-        .map_err(|e| format!("No se pudo abrir Claude Code: {e}"))?;
+        .map_err(|e| Reason::ClaudeNotOpened.with(e))?;
     let pid = child.id();
     Ok((pid, started_at(pid).unwrap_or(0)))
 }
@@ -141,8 +135,9 @@ pub fn external_sessions(claude: &Path) -> Res<Vec<ExternalSession>> {
         .args(["agents", "--json"])
         .stdin(Stdio::null())
         .output()
-        .map_err(|e| e.to_string())?;
-    let v: Vec<Value> = serde_json::from_slice(&s.stdout).map_err(|e| e.to_string())?;
+        .map_err(|e| Reason::ClaudeNotOpened.with(e))?;
+    let v: Vec<Value> =
+        serde_json::from_slice(&s.stdout).map_err(|e| Reason::ClaudeSilent.with(e))?;
     let t = |v: &Value, k: &str| v[k].as_str().unwrap_or_default().to_owned();
     Ok(v.iter()
         .map(|v| ExternalSession {
@@ -158,10 +153,7 @@ pub fn version(claude: &Path) -> Res<String> {
         .arg("--version")
         .stdin(Stdio::null())
         .output()
-        .map_err(|e| format!("No se pudo abrir Claude Code: {e}"))?;
+        .map_err(|e| Reason::ClaudeNotOpened.with(e))?;
     let t = String::from_utf8_lossy(&s.stdout);
-    t.split_whitespace()
-        .next()
-        .map(str::to_owned)
-        .ok_or_else(|| "Claude Code no respondió con su versión.".into())
+    t.split_whitespace().next().map(str::to_owned).ok_or(Reason::ClaudeSilent.into())
 }

@@ -1,3 +1,4 @@
+import { useT } from '@verbaly/react';
 import hljs from 'highlight.js/lib/common';
 import { useMemo } from 'react';
 import type { DiffLine } from '../../lib/api';
@@ -33,6 +34,7 @@ export function CodeLines({
   path: string;
   diff?: boolean;
 }) {
+  const t = useT();
   const rows = useMemo(
     () => lines.slice(0, MAX_LINES).map((l) => ({ ...l, html: highlightCode(l.text, path) })),
     [lines, path],
@@ -42,7 +44,7 @@ export function CodeLines({
       className="code-lines code selectable"
       tabIndex={0}
       role="region"
-      aria-label={`Contenido de ${path}`}
+      aria-label={t`Contents of ${path}`}
     >
       {rows.map((l, i) =>
         l.sign === '@' ? (
@@ -63,8 +65,7 @@ export function CodeLines({
       )}
       {lines.length > MAX_LINES && (
         <p className="muted" style={{ padding: '10px 52px' }}>
-          Se muestran {MAX_LINES.toLocaleString('es')} líneas de {lines.length.toLocaleString('es')}
-          . Abre el resto en tu editor.
+          {t`Showing ${MAX_LINES} lines of ${lines.length}. Open the rest in your editor.`}
         </p>
       )}
     </div>

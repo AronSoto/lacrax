@@ -1,0 +1,75 @@
+//! What went wrong, by its name: the window says it in the person's language.
+
+use serde::Serialize;
+use std::fmt::Display;
+
+/// Each one has its text in `src/lib/problems.ts`; `scripts/check-text.mjs` compares both lists.
+#[derive(Serialize, Clone, Copy, Debug, PartialEq)]
+#[serde(rename_all = "snake_case")]
+pub enum Reason {
+    HomeUnavailable,
+    HistoryError,
+    HistoryUnreadable,
+    HistoryDamaged,
+    HistoryNewer,
+    HistoryBackup,
+    HistoryMigration,
+    ProjectMissing,
+    ProjectNotSaved,
+    TaskMissing,
+    TaskEmpty,
+    TaskBusy,
+    TaskOpen,
+    TaskNotPrepared,
+    PromptEmpty,
+    PromptNotSaved,
+    ImageType,
+    ImageDamaged,
+    PermissionMode,
+    RequestGone,
+    FileNotSaved,
+    FileUnreadable,
+    FileOutside,
+    FileTooBig,
+    FileBinary,
+    GitMissing,
+    GitFailed,
+    NotARepo,
+    RepoWithoutCommits,
+    WorktreeFailed,
+    ClaudeMissing,
+    ClaudeMoved,
+    ClaudeNotOpened,
+    ClaudeSilent,
+    ClaudeError,
+    ProcessClosed,
+    StoppedByPerson,
+    EditorMissing,
+    LinkInvalid,
+    LinkFailed,
+    NoticeFailed,
+    UpdateUnknown,
+    UpdateGone,
+    UpdateOffline,
+    UpdateUnsigned,
+    UpdateFailed,
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct Problem {
+    pub reason: Reason,
+    /// What the system or Claude Code answered, as it came.
+    pub detail: String,
+}
+
+impl Reason {
+    pub fn with(self, detail: impl Display) -> Problem {
+        Problem { reason: self, detail: detail.to_string() }
+    }
+}
+
+impl From<Reason> for Problem {
+    fn from(reason: Reason) -> Self {
+        reason.with("")
+    }
+}

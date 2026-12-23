@@ -64,7 +64,10 @@ fn main() {
     );
     let word = prompt.split_whitespace().next().unwrap_or_default();
     match word {
-        "permission" => {
+        "permission" | "draft" => {
+            if word == "draft" {
+                fs::write("new.txt", "one\ntwo\n").unwrap();
+            }
             let command =
                 prompt.split_once(' ').map_or("", |p| p.1).lines().next().unwrap_or_default();
             say(

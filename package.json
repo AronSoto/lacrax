@@ -11,10 +11,11 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "verbaly typegen && tsc --noEmit && vite build",
     "tauri": "tauri",
     "check": "node scripts/check.mjs",
-    "typecheck": "tsc --noEmit",
+    "texts": "verbaly extract --prune",
+    "typecheck": "verbaly typegen && tsc --noEmit",
     "lint": "eslint .",
     "lint:rust": "cargo clippy --manifest-path src-tauri/Cargo.toml --locked --features test-support --all-targets -- -D warnings",
     "format": "prettier --write . && cargo fmt --manifest-path src-tauri/Cargo.toml",
@@ -26,12 +27,14 @@
     "@fontsource-variable/geist-mono": "^5.3.1",
     "@tauri-apps/api": "^2.13.0",
     "@tauri-apps/plugin-dialog": "^2.9.0",
+    "@verbaly/react": "^0.100.0",
     "highlight.js": "^11.13.0",
     "lucide-react": "^1.94.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-markdown": "^10.1.0",
-    "remark-gfm": "^4.0.1"
+    "remark-gfm": "^4.0.1",
+    "verbaly": "^0.100.0"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
@@ -39,6 +42,8 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@typescript/native": "npm:typescript@^7.1.2",
+    "@verbaly/compiler": "^0.100.0",
+    "@verbaly/vite": "^0.100.0",
     "@vitejs/plugin-react": "^6.3.1",
     "eslint": "^10.17.0",
     "eslint-plugin-react-hooks": "^7.1.1",

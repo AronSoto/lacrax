@@ -1,4 +1,4 @@
-// What the backend answers in the screenshots. The texts are in Spanish, like the interface
+// What the backend answers in the screenshots, which are in English like the README
 const MINUTE = 60000;
 const now = Date.now();
 
@@ -26,18 +26,17 @@ const HAIKU = 'claude-haiku-5-5';
 
 const permission = {
   id: 's',
-  tool: 'Bash',
-  title: 'Solicita ejecutar un comando',
+  kind: 'command',
   code: 'npm run migrate -- --env local',
-  detail: 'Aplica la migración 014 en la base local',
+  detail: 'Applies migration 014 to the local database',
   command: 'npm run migrate -- --env local',
 };
 const question = {
-  question: '¿El botón de compra lleva al carrito o directo al pago?',
-  options: ['Al carrito', 'Directo al pago'],
+  question: 'Does the buy button go to the cart or straight to checkout?',
+  options: ['To the cart', 'Straight to checkout'],
 };
 const review = {
-  summary: 'El filtro ya recuerda las fechas al cambiar de página. Agregué una prueba.',
+  summary: 'The filter now remembers the dates when you change pages. I added a test.',
 };
 
 const message = (kind, text, verb = '', live = false) => ({
@@ -45,6 +44,8 @@ const message = (kind, text, verb = '', live = false) => ({
   text,
   verb,
   result: '',
+  images: 0,
+  denied: '',
   error: false,
   live,
 });
@@ -53,16 +54,16 @@ export const sampleAnswers = {
   load_state: {
     projects: [
       { id: 'l', name: 'landing', path: '' },
-      { id: 'p', name: 'panel-clientes', path: '' },
-      { id: 't', name: 'tienda-api', path: '' },
+      { id: 'p', name: 'customer-panel', path: '' },
+      { id: 't', name: 'store-api', path: '' },
     ],
     tasks: [
       task(
         'a',
         't',
-        'Guardar el estado de envío de cada pedido',
+        'Save the shipping status of each order',
         'permission',
-        'estado-de-envio',
+        'shipping-status',
         OPUS,
         22,
         [9, 0, 0],
@@ -71,9 +72,9 @@ export const sampleAnswers = {
       task(
         'b',
         'l',
-        'Rehacer la sección de precios',
+        'Rework the pricing section',
         'question',
-        'precios-nuevos',
+        'new-pricing',
         SONNET,
         9,
         [41, 27, 96000],
@@ -82,37 +83,20 @@ export const sampleAnswers = {
       task(
         'c',
         'p',
-        'El filtro de fechas se borra al cambiar de página',
+        'The date filter clears when changing pages',
         'review',
-        'filtro-de-fechas',
+        'date-filter',
         SONNET,
         4,
         [89, 12, 121000],
         review,
       ),
-      task(
-        'd',
-        'l',
-        'Comprimir las fotos de portada',
-        'running',
-        'fotos-de-portada',
-        HAIKU,
-        12,
-        [0, 0, 0],
-      ),
-      task(
-        'e',
-        'p',
-        'Exportar clientes a Excel',
-        'running',
-        'exportar-a-excel',
-        OPUS,
-        3,
-        [0, 0, 0],
-      ),
+      task('d', 'l', 'Compress the cover photos', 'running', 'cover-photos', HAIKU, 12, [0, 0, 0]),
+      task('e', 'p', 'Export customers to Excel', 'running', 'export-to-excel', OPUS, 3, [0, 0, 0]),
     ],
     settings: {
       theme: 'dark',
+      language: 'en',
       density: 'comfortable',
       model: 'opus',
       effort: '',
@@ -124,10 +108,12 @@ export const sampleAnswers = {
       notify_decision: true,
       notify_done: true,
       notify_error: true,
+      check_updates: true,
       sidebar_width: 236,
       details_width: 380,
     },
     allowed: [],
+    version: '0.1.0',
     usage: {
       five_hour: 0.34,
       five_hour_resets_at: now / 1000 + 7200,
@@ -135,19 +121,19 @@ export const sampleAnswers = {
       weekly_resets_at: now / 1000 + 260000,
     },
   },
-  claude_info: { path: '', version: '2.1.355', error: '' },
+  claude_info: { path: '', version: '2.1.355', error: null },
   external_sessions: [],
   conversation: [
-    message('user', 'Necesito guardar si un pedido está pendiente, enviado o entregado.'),
-    message('action', 'db/esquema.sql', 'Leyó'),
-    message('action', 'db/migraciones/014_estado_envio.sql', 'Escribió'),
-    message('action', 'src/pedidos/modelo.ts', 'Editó'),
-    message('action', 'npm test', 'Ejecutó'),
-    message('action', 'npm run migrate -- --env local', 'Ejecutó', true),
+    message('user', 'I need to save whether an order is pending, shipped or delivered.'),
+    message('action', 'db/schema.sql', 'read'),
+    message('action', 'db/migrations/014_shipping_status.sql', 'write'),
+    message('action', 'src/orders/model.ts', 'edit'),
+    message('action', 'npm test', 'run'),
+    message('action', 'npm run migrate -- --env local', 'run', true),
   ],
   list_changes: [
-    { path: 'db/migraciones/014_estado_envio.sql', added: 6, removed: 0 },
-    { path: 'src/pedidos/modelo.ts', added: 3, removed: 0 },
+    { path: 'db/migrations/014_shipping_status.sql', added: 6, removed: 0 },
+    { path: 'src/orders/model.ts', added: 3, removed: 0 },
   ],
   file_diff: [],
   list_files: [],

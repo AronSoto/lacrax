@@ -28,6 +28,7 @@ const run = ([name, command]) =>
 const quick = [
   ['versions', 'node scripts/version.mjs'],
   ['text', 'node scripts/check-text.mjs'],
+  ['languages', 'pnpm exec verbaly check'],
   ['scripts', 'node --test scripts/*.test.mjs'],
   ['format', 'pnpm format:check'],
   ['lint', 'pnpm lint'],

@@ -1,8 +1,10 @@
+import { useT } from '@verbaly/react';
 import { FileText, Folder } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { EmptyState } from '../../components/EmptyState';
 import { api, type DiffLine, type FileChange, type Task } from '../../lib/api';
 import { useLoad } from '../../lib/hooks';
+import { explain } from '../../lib/problems';
 import { CodeLines } from './CodeLines';
 
 interface TreeNode {
@@ -34,15 +36,16 @@ function buildTree(paths: string[]) {
   return root.children!;
 }
 
-export function Files({ task: t, changes }: { task: Task; changes: FileChange[] }) {
-  const list = useLoad(`${t.id} ${t.since} ${changes.length}`, () => api.files(t.id));
+export function Files({ task, changes }: { task: Task; changes: FileChange[] }) {
+  const t = useT();
+  const list = useLoad(`${task.id} ${task.since} ${changes.length}`, () => api.files(task.id));
   const [selected, setSelected] = useState('');
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const touched = useMemo(() => new Set(changes.map((c) => c.path)), [changes]);
   const tree = useMemo(() => buildTree(list.data ?? []), [list.data]);
   const change = changes.find((c) => c.path === selected);
-  const text = useLoad(`${t.id} ${selected} ${change?.added} ${change?.removed}`, () =>
-    selected ? api.read(t.id, selected) : Promise.resolve(''),
+  const text = useLoad(`${task.id} ${selected} ${change?.added} ${change?.removed}`, () =>
+    selected ? api.read(task.id, selected) : Promise.resolve(''),
   );
   const lines = useMemo<DiffLine[]>(
     () =>
@@ -54,8 +57,8 @@ export function Files({ task: t, changes }: { task: Task; changes: FileChange[] 
   );
   if (list.error)
     return (
-      <EmptyState title="No se pudieron leer los archivos">
-        <p>{list.error}</p>
+      <EmptyState title={t`The files could not be read`}>
+        <p>{explain(t, list.error)}</p>
       </EmptyState>
     );
 
@@ -90,8 +93,8 @@ export function Files({ task: t, changes }: { task: Task; changes: FileChange[] 
           <FileText size={16} aria-hidden />
           <span className="grow truncate">{n.name}</span>
           {touched.has(n.path) && (
-            <span className="amber" title="Modificado">
-              M<span className="visually-hidden">, modificado</span>
+            <span className="amber" title={t`Changed`} aria-label={t`Changed`}>
+              M
             </span>
           )}
         </button>
@@ -99,19 +102,19 @@ export function Files({ task: t, changes }: { task: Task; changes: FileChange[] 
     });
   return (
     <>
-      <nav className="tree" aria-label="Archivos del proyecto">
+      <nav className="tree" aria-label={t`Project files`}>
         {list.data ? (
           renderNodes(tree, 0)
         ) : (
           <p className="muted" style={{ padding: 10 }}>
-            Cargando…
+            {t`Loading…`}
           </p>
         )}
       </nav>
-      <section className="viewer" aria-label="Archivo">
+      <section className="viewer" aria-label={t`File`}>
         {!selected ? (
-          <EmptyState title="Elige un archivo">
-            <p>Se muestra tal como lo tiene el agente en su copia de trabajo.</p>
+          <EmptyState title={t`Choose a file`}>
+            <p>{t`It is shown as the agent has it in its working copy.`}</p>
           </EmptyState>
         ) : (
           <>
@@ -119,12 +122,12 @@ export function Files({ task: t, changes }: { task: Task; changes: FileChange[] 
               <span className="grow code selectable truncate" title={selected}>
                 {selected}
               </span>
-              <span className="muted">Solo lectura</span>
+              <span className="muted">{t`Read only`}</span>
             </div>
             {text.error ? (
-              <p className="empty muted">{text.error}</p>
+              <p className="empty muted">{explain(t, text.error)}</p>
             ) : text.data === undefined ? (
-              <p className="empty muted">Cargando…</p>
+              <p className="empty muted">{t`Loading…`}</p>
             ) : (
               <CodeLines lines={lines} path={selected} />
             )}

@@ -1,6 +1,7 @@
+import { useT } from '@verbaly/react';
 import { Check, ChevronDown } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { MODELS } from '../../lib/tasks';
+import { MODEL_NAMES, models } from '../../lib/tasks';
 
 export function ModelMenu({
   value,
@@ -11,6 +12,8 @@ export function ModelMenu({
   note?: string;
   onChange: (m: string) => void;
 }) {
+  const t = useT();
+  const name = MODEL_NAMES[value] ?? value;
   const [open, setOpen] = useState(false);
   const container = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -54,15 +57,15 @@ export function ModelMenu({
         className="button"
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label={`Modelo: ${MODELS.find((x) => x.id === value)?.name ?? value}`}
+        aria-label={t`Model: ${name}`}
         onClick={() => setOpen(!open)}
       >
-        {MODELS.find((x) => x.id === value)?.name ?? value}
+        {name}
         <ChevronDown size={14} aria-hidden />
       </button>
       {open && (
-        <div className="menu" role="menu" aria-label="Modelo">
-          {MODELS.map((x) => (
+        <div className="menu" role="menu" aria-label={t`Model`}>
+          {models(t).map((x) => (
             <button
               key={x.id}
               type="button"

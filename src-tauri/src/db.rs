@@ -1,6 +1,9 @@
 //! The history in SQLite: projects, tasks, turns and settings.
 
-use crate::{Res, now};
+use crate::{
+    Res, now,
+    problem::{Problem, Reason},
+};
 use rusqlite::{Connection, ErrorCode, OptionalExtension, Row, params};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::{fs, path::Path};
@@ -66,6 +69,7 @@ pub struct Turn {
 #[serde(default)]
 pub struct Settings {
     pub theme: String,
+    pub language: String,
     pub density: String,
     pub model: String,
     pub effort: String,
@@ -77,6 +81,7 @@ pub struct Settings {
     pub notify_decision: bool,
     pub notify_done: bool,
     pub notify_error: bool,
+    pub check_updates: bool,
     pub sidebar_width: u32,
     pub details_width: u32,
 }
@@ -85,6 +90,7 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             theme: "dark".into(),
+            language: "system".into(),
             density: "comfortable".into(),
             model: "opus".into(),
             effort: String::new(),
@@ -96,6 +102,7 @@ impl Default for Settings {
             notify_decision: true,
             notify_done: true,
             notify_error: true,
+            check_updates: true,
             sidebar_width: 236,
             details_width: 380,
         }
@@ -110,8 +117,6 @@ pub struct AllowedCommand {
 
 const TASK_COLUMNS: &str = "id, project, title, status, decision, branch, folder, base, session, session_started, model, actual_model, \
 effort, permissions, (select coalesce(sum(tokens), 0) from turns where task = tasks.id), added, removed, created_at, since";
-
-const REPOSITORY: &str = env!("CARGO_PKG_REPOSITORY");
 
 /// Step n takes the history to version n (`user_version`). A published step is never edited.
 const MIGRATIONS: &[&str] = &[
@@ -132,19 +137,17 @@ const MIGRATIONS: &[&str] = &[
      create table if not exists data (name text primary key, value text not null);",
 ];
 
-fn db_error(x: rusqlite::Error) -> String {
-    format!("Error del historial: {x}")
+fn db_error(x: rusqlite::Error) -> Problem {
+    Reason::HistoryError.with(x)
 }
 
-fn cannot_open(path: &Path, x: rusqlite::Error) -> String {
+fn cannot_open(path: &Path, x: rusqlite::Error) -> Problem {
     let file = path.display();
     match x.sqlite_error_code() {
-        Some(ErrorCode::NotADatabase | ErrorCode::DatabaseCorrupt) => format!(
-            "Tu historial está dañado y no se puede leer: {file}\n\nPara empezar con uno vacío, mueve a otro sitio los archivos que empiezan por lacrax.db y vuelve a abrir Lacrax. El trabajo de tus agentes no se borra: sigue en la carpeta worktrees, al lado."
-        ),
-        _ => format!(
-            "No se pudo abrir tu historial, {file}: {x}.\n\nCierra cualquier otro programa que lo esté usando y vuelve a abrir Lacrax. Si sigue igual, cuéntanoslo en {REPOSITORY}/issues"
-        ),
+        Some(ErrorCode::NotADatabase | ErrorCode::DatabaseCorrupt) => {
+            Reason::HistoryDamaged.with(file)
+        }
+        _ => Reason::HistoryUnreadable.with(format!("{file}: {x}")),
     }
 }
 
@@ -170,7 +173,7 @@ fn migrate(c: &mut Connection, steps: &[&str], version: usize) -> Outcome {
         t.execute_batch(step)?;
     }
     if t.prepare("pragma foreign_key_check")?.exists([])? {
-        return Err("quedarían datos sin su proyecto o su tarea".into());
+        return Err("some rows would lose their project or their task".into());
     }
     t.pragma_update(None, "user_version", version as u32)?;
     Ok(t.commit()?)
@@ -228,21 +231,12 @@ impl Db {
             c.pragma_query_value(None, "user_version", |r| r.get(0)).map_err(unreadable)?;
         let version = version as usize;
         if version > steps.len() {
-            return Err(format!(
-                "Tu historial es de una versión más nueva de Lacrax, y esta no sabe leerlo. No se cambió nada.\n\nInstala la última versión: {REPOSITORY}/releases"
-            ));
+            return Err(Reason::HistoryNewer.into());
         }
         if version < steps.len() {
-            back_up(&c, path, version).map_err(|x| {
-                format!(
-                    "No se pudo guardar una copia de tu historial antes de actualizarlo: {x}. No se cambió nada.\n\nComprueba que quede espacio en el disco y vuelve a abrir Lacrax."
-                )
-            })?;
-            migrate(&mut c, &steps[version..], steps.len()).map_err(|x| {
-                format!(
-                    "No se pudo actualizar tu historial a esta versión: {x}. Quedó como estaba.\n\nPara seguir trabajando, vuelve a instalar la versión anterior: {REPOSITORY}/releases"
-                )
-            })?;
+            back_up(&c, path, version).map_err(|x| Reason::HistoryBackup.with(x))?;
+            migrate(&mut c, &steps[version..], steps.len())
+                .map_err(|x| Reason::HistoryMigration.with(x))?;
         }
         c.execute_batch("pragma journal_mode = wal; pragma foreign_keys = on;")
             .map_err(unreadable)?;
@@ -256,7 +250,7 @@ impl Db {
     }
 
     pub fn set_data(&self, key: &str, value: &impl Serialize) -> Res<()> {
-        let t = serde_json::to_string(value).map_err(|x| x.to_string())?;
+        let t = serde_json::to_string(value).map_err(|x| Reason::HistoryError.with(x))?;
         self.0
             .execute("insert or replace into data values (?1, ?2)", [key, &t])
             .map_err(db_error)
@@ -301,7 +295,7 @@ impl Db {
             .query_row(&format!("select {TASK_COLUMNS} from tasks where id = ?1"), [id], read_task)
             .optional()
             .map_err(db_error)?
-            .ok_or_else(|| "Esa tarea ya no existe.".into())
+            .ok_or(Reason::TaskMissing.into())
     }
 
     pub fn create_task(&self, t: &Task) -> Res<()> {
@@ -546,7 +540,7 @@ mod tests {
     fn a_step_that_fails_leaves_the_history_as_it_was() {
         let h = History::version_1(1);
         let x = h.open(&[MIGRATIONS[0], ADD_NOTE, "alter table nowhere add column x;"]).err();
-        assert!(x.unwrap().contains("Quedó como estaba"));
+        assert_eq!(x.unwrap().reason, Reason::HistoryMigration);
         let db = h.open(&[MIGRATIONS[0]]).unwrap();
         assert_eq!((version(&db.0), has_note(&db.0)), (1, false));
         assert_nothing_lost(&db);
@@ -557,7 +551,7 @@ mod tests {
         let h = History::version_1(1);
         fs::create_dir(h.0.join("lacrax.v1.db")).unwrap();
         let x = h.open(&[MIGRATIONS[0], ADD_NOTE]).err();
-        assert!(x.unwrap().contains("copia"));
+        assert_eq!(x.unwrap().reason, Reason::HistoryBackup);
         let c = Connection::open(h.path()).unwrap();
         assert_eq!((version(&c), has_note(&c)), (1, false));
     }
@@ -567,7 +561,7 @@ mod tests {
         let h = History::version_1(9);
         let before = fs::read(h.path()).unwrap();
         let x = Db::open(&h.path()).err();
-        assert!(x.unwrap().contains("más nueva"));
+        assert_eq!(x.unwrap().reason, Reason::HistoryNewer);
         assert_eq!(h.files(), ["lacrax.db"]);
         assert!(fs::read(h.path()).unwrap() == before, "the file changed");
     }
@@ -594,9 +588,9 @@ mod tests {
         let h = History::empty();
         fs::write(h.path(), "not a database, just some text that is long enough").unwrap();
         let x = Db::open(&h.path()).err().unwrap();
-        assert!(x.contains("lacrax.db") && x.contains("está dañado"), "{x}");
+        assert!(x.reason == Reason::HistoryDamaged && x.detail.contains("lacrax.db"), "{x:?}");
 
         let x = Db::open(&h.0).err().unwrap();
-        assert!(x.contains("No se pudo abrir tu historial"), "{x}");
+        assert_eq!(x.reason, Reason::HistoryUnreadable);
     }
 }

@@ -1,3 +1,4 @@
+import { useT } from '@verbaly/react';
 import { open } from '@tauri-apps/plugin-dialog';
 import { X } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
@@ -5,19 +6,30 @@ import { useApp } from '../../app/context';
 import { Dialog } from '../../components/Dialog';
 import { UsageMeter } from '../../components/UsageMeter';
 import { api, type Settings } from '../../lib/api';
-import { EFFORTS, MODELS, PERMISSION_MODES } from '../../lib/tasks';
+import { LANGUAGES } from '../../lib/i18n';
+import { explain } from '../../lib/problems';
+import { efforts, models, permissionModes } from '../../lib/tasks';
 
-const SECTIONS = ['General', 'Apariencia', 'Modelo', 'Permisos', 'Avisos', 'Uso del plan'] as const;
+const SECTIONS = ['general', 'appearance', 'model', 'permissions', 'notices', 'usage'] as const;
 
 export function SettingsDialog({ onClose }: { onClose: () => void }) {
-  const [section, setSection] = useState<(typeof SECTIONS)[number]>('General');
+  const [section, setSection] = useState<(typeof SECTIONS)[number]>('general');
   const app = useApp();
+  const t = useT();
+  const names = {
+    general: t`General`,
+    appearance: t`Appearance`,
+    model: t`Model`,
+    permissions: t`Permissions`,
+    notices: t`Notifications`,
+    usage: t`Plan usage`,
+  };
   const a = app.settings;
   return (
-    <Dialog name="Configuración" width={860} onClose={onClose}>
+    <Dialog name={t`Settings`} width={860} onClose={onClose}>
       <div className="settings">
-        <nav aria-label="Secciones">
-          <h2>Configuración</h2>
+        <nav aria-label={t`Sections`}>
+          <h2>{t`Settings`}</h2>
           {SECTIONS.map((s) => (
             <button
               key={s}
@@ -25,28 +37,28 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
               aria-current={s === section}
               onClick={() => setSection(s)}
             >
-              {s}
+              {names[s]}
             </button>
           ))}
         </nav>
         <div className="section">
           <div className="row" style={{ justifyContent: 'space-between' }}>
-            <h3>{section}</h3>
-            <button className="icon-button" aria-label="Cerrar configuración" onClick={onClose}>
+            <h3>{names[section]}</h3>
+            <button className="icon-button" aria-label={t`Close settings`} onClick={onClose}>
               <X size={16} />
             </button>
           </div>
-          {section === 'General' && <General />}
-          {section === 'Apariencia' && (
+          {section === 'general' && <General />}
+          {section === 'appearance' && (
             <>
               <fieldset>
-                <legend className="visually-hidden">Tema</legend>
+                <legend className="visually-hidden">{t`Theme`}</legend>
                 <div className="themes">
                   {(
                     [
-                      ['system', 'Igual que Windows', 'dark', 'light'],
-                      ['light', 'Claro', 'light', 'light'],
-                      ['dark', 'Oscuro', 'dark', 'dark'],
+                      ['system', t`Same as Windows`, 'dark', 'light'],
+                      ['light', t`Light`, 'light', 'light'],
+                      ['dark', t`Dark`, 'dark', 'dark'],
                     ] as const
                   ).map(([id, name, x, y]) => (
                     <label key={id}>
@@ -73,22 +85,22 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
                   ))}
                 </div>
               </fieldset>
-              <SettingRow name="Densidad de las listas" note="Compacta muestra más tareas a la vez">
+              <SettingRow name={t`List density`} note={t`Compact shows more tasks at once`}>
                 <SettingSelect
                   setting="density"
                   options={[
-                    ['comfortable', 'Cómoda'],
-                    ['compact', 'Compacta'],
+                    ['comfortable', t`Comfortable`],
+                    ['compact', t`Compact`],
                   ]}
                 />
               </SettingRow>
             </>
           )}
-          {section === 'Modelo' && (
+          {section === 'model' && (
             <>
               <fieldset style={{ padding: '6px 0 10px', borderBottom: '1px solid var(--border)' }}>
-                <legend style={{ padding: '12px 0 2px' }}>Modelo para tareas nuevas</legend>
-                {MODELS.map((x) => (
+                <legend style={{ padding: '12px 0 2px' }}>{t`Model for new tasks`}</legend>
+                {models(t).map((x) => (
                   <label key={x.id} className="row" style={{ gap: 12, padding: '7px 0' }}>
                     <input
                       type="radio"
@@ -105,14 +117,14 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
                 ))}
               </fieldset>
               <SettingRow
-                name="Esfuerzo"
-                note="Más esfuerzo mejora el resultado y consume más plan"
+                name={t`Effort`}
+                note={t`More effort improves the result and uses more of your plan`}
               >
-                <SettingSelect setting="effort" options={EFFORTS} />
+                <SettingSelect setting="effort" options={efforts(t)} />
               </SettingRow>
               <SettingRow
-                name="Agentes a la vez"
-                note="Las tareas que pasen de este número esperan su turno"
+                name={t`Agents at once`}
+                note={t`The tasks beyond this number wait for their turn`}
               >
                 <select
                   className="field"
@@ -126,12 +138,15 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
               </SettingRow>
             </>
           )}
-          {section === 'Permisos' && (
+          {section === 'permissions' && (
             <>
-              <SettingRow name="Tareas nuevas" note="Se puede cambiar en cada tarea">
-                <SettingSelect setting="permissions" options={PERMISSION_MODES} />
+              <SettingRow name={t`New tasks`} note={t`It can be changed in each task`}>
+                <SettingSelect setting="permissions" options={permissionModes(t)} />
               </SettingRow>
-              <SettingRow name="Si no respondes" note="Al cumplirse el plazo, el permiso se niega">
+              <SettingRow
+                name={t`If you do not answer`}
+                note={t`When the time is up, the permission is denied`}
+              >
                 <select
                   className="field"
                   value={a.permission_hours}
@@ -139,16 +154,18 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
                 >
                   {[1, 8, 24, 72].map((n) => (
                     <option key={n} value={n}>
-                      {n === 1 ? '1 hora' : `${n} horas`}
+                      {t`{${n} | one: # hour | other: # hours}`}
                     </option>
                   ))}
                 </select>
               </SettingRow>
-              <h4 style={{ marginTop: 16, fontWeight: 500 }}>Comandos permitidos siempre</h4>
+              <h4
+                style={{ marginTop: 16, fontWeight: 500 }}
+              >{t`Commands that are always allowed`}</h4>
               <p className="muted">
                 {app.allowed.length
-                  ? 'Solo se permite el comando exacto, en ese proyecto.'
-                  : 'Ninguno. Se agregan con el botón “Permitir siempre” de cada solicitud.'}
+                  ? t`Only the exact command is allowed, in that project.`
+                  : t`None. They are added with the “Always allow” button of each request.`}
               </p>
               {app.allowed.map((p) => (
                 <div
@@ -162,25 +179,25 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
                   <span className="muted">{app.project(p.project)?.name}</span>
                   <button
                     className="button"
-                    aria-label={`Quitar ${p.command}`}
+                    aria-label={t`Remove ${p.command}`}
                     onClick={() => void app.run(() => api.revokeCommand(p).then(app.reload))}
                   >
-                    Quitar
+                    {t`Remove`}
                   </button>
                 </div>
               ))}
             </>
           )}
-          {section === 'Avisos' && (
+          {section === 'notices' && (
             <>
               <p className="muted" style={{ padding: '10px 0 4px' }}>
-                Avisos de Windows cuando Lacrax no está en primer plano.
+                {t`Windows notifications when Lacrax is not in the foreground.`}
               </p>
               {(
                 [
-                  ['notify_decision', 'Un agente pide permiso o hace una pregunta'],
-                  ['notify_done', 'Una tarea termina'],
-                  ['notify_error', 'Una tarea se detiene'],
+                  ['notify_decision', t`An agent asks for permission or has a question`],
+                  ['notify_done', t`A task finishes`],
+                  ['notify_error', t`A task stops`],
                 ] as const
               ).map(([k, text]) => (
                 <label key={k} className="setting-row" style={{ minHeight: 44 }}>
@@ -194,29 +211,28 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
               ))}
             </>
           )}
-          {section === 'Uso del plan' &&
+          {section === 'usage' &&
             (app.usage ? (
               <div style={{ display: 'grid', gap: 22, paddingTop: 16 }}>
                 <UsageMeter
                   detail
-                  name="Ventana de 5 horas"
+                  name={t`5-hour window`}
                   fraction={app.usage.five_hour}
                   resetsAt={app.usage.five_hour_resets_at}
                 />
                 <UsageMeter
                   detail
-                  name="Semana"
+                  name={t`Week`}
                   fraction={app.usage.weekly}
                   resetsAt={app.usage.weekly_resets_at}
                 />
                 <p className="muted">
-                  Es el último dato que dio Claude, al responder en una tarea de Lacrax. Lo que uses
-                  en otras ventanas se verá con la próxima respuesta.
+                  {t`It is the last figure Claude gave, when it answered in a task of Lacrax. What you use in other windows will show with the next answer.`}
                 </p>
               </div>
             ) : (
               <p className="muted" style={{ paddingTop: 12 }}>
-                Aparecerá cuando Claude responda en tu primera tarea.
+                {t`It will show up when Claude answers in your first task.`}
               </p>
             ))}
         </div>
@@ -227,9 +243,11 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
 
 function General() {
   const app = useApp();
+  const t = useT();
+  const { version = '', path = '' } = app.claude ?? {};
   const chooseFile = async () => {
     const path = await open({
-      title: 'Elige claude.exe',
+      title: t`Choose claude.exe`,
       filters: [{ name: 'Claude Code', extensions: ['exe', 'cmd'] }],
     });
     if (path) await applyClaude(path);
@@ -242,24 +260,32 @@ function General() {
   };
   return (
     <>
+      <SettingRow name={t`Language`} note={t`The agents answer in the language you write to them`}>
+        <SettingSelect
+          setting="language"
+          options={[['system', t`Same as Windows`], ...LANGUAGES]}
+        />
+      </SettingRow>
       <SettingRow
         name="Claude Code"
         note={
-          app.claude
-            ? app.claude.error || `Versión ${app.claude.version}, en ${app.claude.path}`
-            : 'Buscando…'
+          !app.claude
+            ? t`Looking for it…`
+            : app.claude.error
+              ? explain(t, app.claude.error)
+              : t`Version ${version}, in ${path}`
         }
       >
         {app.settings.claude && (
           <button className="button" onClick={() => void applyClaude('')}>
-            Buscar solo
+            {t`Find it automatically`}
           </button>
         )}
         <button className="button" onClick={() => void chooseFile()}>
-          Cambiar ubicación
+          {t`Change location`}
         </button>
       </SettingRow>
-      <SettingRow name="Editor externo" note="Se usa al abrir la copia de una tarea">
+      <SettingRow name={t`External editor`} note={t`Used to open the copy of a task`}>
         <SettingSelect
           setting="editor"
           options={[
@@ -269,9 +295,20 @@ function General() {
         />
       </SettingRow>
       <SettingRow
-        name="Al cerrar la ventana"
-        note="Los agentes siguen trabajando. Lacrax se pone al día cuando la vuelves a abrir, pero mientras está cerrada no avisa."
+        name={t`When you close the window`}
+        note={t`The agents keep working. Lacrax catches up when you open it again, but it sends no notifications while it is closed.`}
       />
+      <SettingRow
+        name={t`Tell me when there is a new version`}
+        note={t`You have ${app.version}. It asks GitHub when it opens, without sending your data.`}
+      >
+        <input
+          type="checkbox"
+          aria-label={t`Tell me when there is a new version`}
+          checked={app.settings.check_updates}
+          onChange={(e) => app.updateSettings({ check_updates: e.target.checked })}
+        />
+      </SettingRow>
     </>
   );
 }
@@ -302,15 +339,17 @@ function SettingSelect({
   setting,
   options,
 }: {
-  setting: 'density' | 'effort' | 'permissions' | 'editor';
+  setting: 'language' | 'density' | 'effort' | 'permissions' | 'editor';
   options: readonly (readonly [string, string])[];
 }) {
   const app = useApp();
+  const t = useT();
   const name = {
-    density: 'Densidad de las listas',
-    effort: 'Esfuerzo',
-    permissions: 'Permisos de tareas nuevas',
-    editor: 'Editor externo',
+    language: t`Language`,
+    density: t`List density`,
+    effort: t`Effort`,
+    permissions: t`Permissions of new tasks`,
+    editor: t`External editor`,
   }[setting];
   return (
     <select

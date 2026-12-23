@@ -18,6 +18,8 @@ export function Dialog({
   useEffect(() => {
     const d = ref.current!;
     if (!d.open) d.showModal();
+    // Otherwise the browser picks the first button, which is the one that closes it.
+    d.querySelector<HTMLElement>('textarea, .button.primary')?.focus();
     return () => d.close();
   }, []);
   return (

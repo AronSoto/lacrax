@@ -1,13 +1,24 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { releaseNotes } from './release-notes.mjs';
-import { planRelease, tagsOf } from './release-plan.mjs';
+import { keyProblem, planRelease, tagsOf } from './release-plan.mjs';
 
 const MISSING = 'the changelog has no entry for it';
 
 test('a new version with its entry is released', () => {
   assert.equal(planRelease('0.1.0', [], undefined).publish, true);
   assert.equal(planRelease('0.10.0', ['0.9.0', '0.2.0'], undefined).publish, true);
+});
+
+test('without its two signing keys, nothing is released', () => {
+  const plan = (...keys) => planRelease('0.1.0', [], undefined, keyProblem(...keys));
+  assert.match(plan('', true).problem, /no public key/);
+  assert.match(plan('key', false).problem, /TAURI_SIGNING_PRIVATE_KEY/);
+  assert.equal(plan('key', true).publish, true);
+  assert.equal(
+    planRelease('0.1.0', ['0.1.0'], undefined, keyProblem('', false)).problem,
+    undefined,
+  );
 });
 
 test('a push that keeps the version releases nothing', () => {

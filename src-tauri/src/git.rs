@@ -1,6 +1,6 @@
 //! Worktrees, changes and files. Everything goes through the machine's own `git`.
 
-use crate::{Res, no_window};
+use crate::{Res, no_window, problem::Reason};
 use serde::Serialize;
 use std::{collections::BTreeSet, fs, path::Path, process::Command};
 
@@ -13,22 +13,18 @@ fn git(folder: &Path, args: &[&str]) -> Res<String> {
         .args(args)
         .current_dir(folder)
         .output()
-        .map_err(|e| format!("No se pudo usar git: {e}"))?;
+        .map_err(|e| Reason::GitMissing.with(e))?;
     if s.status.success() {
         Ok(String::from_utf8_lossy(&s.stdout).into_owned())
     } else {
-        Err(String::from_utf8_lossy(&s.stderr).trim().to_owned())
+        Err(Reason::GitFailed.with(String::from_utf8_lossy(&s.stderr).trim()))
     }
 }
 
 /// The root of the repo that holds the folder.
 pub fn root(folder: &Path) -> Res<String> {
-    let r = git(folder, &["rev-parse", "--show-toplevel"]).map_err(|_| {
-        "Esa carpeta no es un repo de git. Elige la carpeta de un repo.".to_string()
-    })?;
-    git(folder, &["rev-parse", "--verify", "HEAD"]).map_err(|_| {
-        "Ese repo todavía no tiene commits. Haz el primero y vuelve a agregarlo.".to_string()
-    })?;
+    let r = git(folder, &["rev-parse", "--show-toplevel"]).map_err(|_| Reason::NotARepo)?;
+    git(folder, &["rev-parse", "--verify", "HEAD"]).map_err(|_| Reason::RepoWithoutCommits)?;
     Ok(r.trim().to_owned())
 }
 
@@ -36,7 +32,7 @@ pub fn root(folder: &Path) -> Res<String> {
 pub fn create_worktree(repo: &Path, target: &Path, branch: &str) -> Res<String> {
     let base = git(repo, &["rev-parse", "HEAD"])?.trim().to_owned();
     git(repo, &["worktree", "add", "-b", branch, &target.to_string_lossy(), &base])
-        .map_err(|e| format!("No se pudo crear la copia de trabajo: {e}"))?;
+        .map_err(|e| Reason::WorktreeFailed.with(e.detail))?;
     Ok(base)
 }
 
@@ -112,7 +108,7 @@ pub fn diff(folder: &Path, base: &str, path: &str) -> Res<Vec<DiffLine>> {
         }
     }
     if v.is_empty() && s.contains("Binary files") {
-        return Err("Es un archivo binario: no se puede mostrar línea por línea.".into());
+        return Err(Reason::FileBinary.into());
     }
     Ok(v)
 }
@@ -124,14 +120,13 @@ pub fn files(folder: &Path) -> Res<Vec<String>> {
 }
 
 pub fn read_file(folder: &Path, path: &str) -> Res<String> {
-    let failed = |_| "No se pudo leer el archivo.".to_string();
+    let failed = |e: std::io::Error| Reason::FileUnreadable.with(e);
     let p = folder.join(path).canonicalize().map_err(failed)?;
     if !p.starts_with(folder.canonicalize().map_err(failed)?) {
-        return Err("Ese archivo está fuera del proyecto.".into());
+        return Err(Reason::FileOutside.into());
     }
     if p.metadata().map_err(failed)?.len() > MAX_LINES {
-        return Err("El archivo pesa más de 1 MB. Ábrelo en tu editor.".into());
+        return Err(Reason::FileTooBig.into());
     }
-    String::from_utf8(fs::read(p).map_err(failed)?)
-        .map_err(|_| "Es un archivo binario: no se puede mostrar como texto.".into())
+    String::from_utf8(fs::read(p).map_err(failed)?).map_err(|_| Reason::FileBinary.into())
 }

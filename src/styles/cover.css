@@ -1,0 +1,50 @@
+/* The logo while Lacrax opens: its piece waits outside and goes into place at the end. */
+.cover {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  background: var(--background);
+  pointer-events: none;
+}
+/* Only transform and opacity move: the rest would stutter while the app loads. */
+.cover .mark {
+  position: relative;
+  width: 88px;
+  height: 88px;
+  color: var(--button);
+}
+.cover svg {
+  display: block;
+  animation: cover-show 160ms both;
+}
+.cover i {
+  position: absolute;
+  left: 68.27%;
+  top: 2.88%;
+  width: 28.85%;
+  height: 28.85%;
+  background: var(--brand);
+  animation:
+    cover-show 160ms both,
+    cover-wait 1300ms ease-in-out infinite alternate;
+}
+@keyframes cover-show {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes cover-wait {
+  from {
+    transform: translate(52%, -52%);
+  }
+  to {
+    transform: translate(30%, -30%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cover * {
+    animation: none !important;
+  }
+}

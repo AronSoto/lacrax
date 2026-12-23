@@ -26,6 +26,15 @@
       "csp": "default-src 'self'; connect-src ipc: http://ipc.localhost; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:"
     }
   },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEUzNEFGNDgyQzEyMTk2QTMKUldTamxpSEJndlJLNDVGYTd4Rml6UFQyU2FKZWF4d2p2cGZsRjVseSt6MkFPR2dpakF3dkdWUFQK",
+      "endpoints": [
+        "https://github.com/AronSoto/lacrax/releases/latest/download/latest.json"
+      ],
+      "requireSignedVersion": true
+    }
+  },
   "bundle": {
     "active": true,
     "targets": [
@@ -42,11 +51,12 @@
     "license": "GPL-3.0-only",
     "homepage": "https://github.com/AronSoto/lacrax",
     "category": "DeveloperTool",
-    "shortDescription": "Dirige tus agentes de código desde una bandeja de decisiones",
+    "shortDescription": "A decision inbox for your coding agents",
     "windows": {
       "nsis": {
         "installMode": "currentUser",
         "languages": [
+          "English",
           "Spanish"
         ]
       }

@@ -5,6 +5,9 @@ node_modules/
 dist/
 target/
 *.tsbuildinfo
+# Verbaly writes them: the types on every build, and the files for a translator
+src/verbaly.d.ts
+verbaly-export/
 # Tauri writes its schemas here on every build
 src-tauri/gen/schemas/
 

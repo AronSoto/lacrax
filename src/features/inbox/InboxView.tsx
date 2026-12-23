@@ -1,3 +1,4 @@
+import { useT } from '@verbaly/react';
 import { type KeyboardEvent, useRef, useState } from 'react';
 import { useApp } from '../../app/context';
 import { ChangeCount } from '../../components/ChangeCount';
@@ -6,46 +7,50 @@ import { StatusLabel } from '../../components/StatusLabel';
 import type { Status, Task } from '../../lib/api';
 import { formatDuration, formatMoment } from '../../lib/format';
 import { useNow } from '../../lib/hooks';
+import type { T } from '../../lib/i18n';
 import { isClosed, modelName, needsYou } from '../../lib/tasks';
+import { explain } from '../../lib/problems';
 
-const FILTERS: [Status | '', string][] = [
-  ['', 'Todas'],
-  ['permission', 'Permisos'],
-  ['question', 'Preguntas'],
-  ['review', 'Revisiones'],
-  ['stopped', 'Detenidas'],
+// With an id where English says one word and other languages say two: a stopped task, all of them.
+const filters = (t: T): [Status | '', string][] => [
+  ['', t.id('filter.all')`All`],
+  ['permission', t`Permissions`],
+  ['question', t`Questions`],
+  ['review', t`Reviews`],
+  ['stopped', t.id('filter.stopped')`Stopped`],
 ];
-
-const TITLES = { inbox: 'Bandeja', running: 'En curso', history: 'Historial' };
 
 export function InboxView({ withDetails }: { withDetails: boolean }) {
   const app = useApp();
+  const t = useT();
   const now = useNow();
   const [filter, setFilter] = useState<Status | ''>('');
   const container = useRef<HTMLDivElement>(null);
 
-  const mine = app.tasks.filter((t) => !app.projectFilter || t.project === app.projectFilter);
+  const mine = app.tasks.filter((x) => !app.projectFilter || x.project === app.projectFilter);
   const pending = mine.filter(needsYou).sort((a, b) => a.since - b.since);
-  const active = mine.filter((t) => t.status === 'running' || t.status === 'queued');
+  const active = mine.filter((x) => x.status === 'running' || x.status === 'queued');
   const closed = mine.filter(isClosed);
   const today = new Date().setHours(0, 0, 0, 0);
   const groups = (
     {
       inbox: [
-        ['Te necesitan', 'Espera', pending.filter((t) => !filter || t.status === filter)],
+        [t`Need you`, t`Waiting`, pending.filter((x) => !filter || x.status === filter)],
         ...(filter
           ? []
           : [
-              ['En curso', 'Lleva', active],
-              ['Cerradas hoy', 'Hora', closed.filter((t) => t.since >= today)],
+              [t`In progress`, t`Running for`, active],
+              [t`Closed today`, t`Time`, closed.filter((x) => x.since >= today)],
             ]),
       ],
-      running: [['En curso', 'Lleva', active]],
-      history: [['Cerradas', 'Fecha', closed]],
+      running: [[t`In progress`, t`Running for`, active]],
+      history: [[t`Closed`, t`Date`, closed]],
     }[app.view] as [string, string, Task[]][]
   ).filter(([, , f]) => f.length);
-  const paused = pending.reduce((n, t) => n + Math.max(0, now - t.since), 0);
-  const name = app.project(app.projectFilter)?.name;
+  const paused = pending.reduce((n, x) => n + Math.max(0, now - x.since), 0);
+  const pausedFor = formatDuration(t, paused);
+  const project = app.project(app.projectFilter)?.name;
+  const title = { inbox: t`Inbox`, running: t`In progress`, history: t`History` }[app.view];
 
   const moveSelection = (e: KeyboardEvent) => {
     const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
@@ -61,23 +66,22 @@ export function InboxView({ withDetails }: { withDetails: boolean }) {
   return (
     <main className="main-area">
       <header className="page-header">
-        <h1>
-          {TITLES[app.view]}
-          {name && ` de ${name}`}
-        </h1>
+        <h1>{project ? t`${title} of ${project}` : title}</h1>
         <span className="muted grow truncate">
           {app.view === 'inbox' &&
-            (pending.length
-              ? `${pending.length} ${pending.length === 1 ? 'pendiente' : 'pendientes'}${paused >= 60000 ? `, ${formatDuration(paused)} en pausa` : ''}`
-              : 'Nada pendiente')}
+            (!pending.length
+              ? t`Nothing pending`
+              : paused >= 60000
+                ? t`${pending.length} pending, ${pausedFor} on hold`
+                : t`${pending.length} pending`)}
         </span>
       </header>
       {app.view === 'inbox' && pending.length > 0 && (
-        <div className="filters" role="group" aria-label="Filtrar por estado">
-          {FILTERS.map(([id, text]) => {
+        <div className="filters" role="group" aria-label={t`Filter by status`}>
+          {filters(t).map(([id, text]) => {
             const n = id
-              ? pending.filter((t) => t.status === id).length
-              : mine.filter((t) => !isClosed(t)).length;
+              ? pending.filter((x) => x.status === id).length
+              : mine.filter((x) => !isClosed(x)).length;
             return (
               <button
                 key={id}
@@ -103,16 +107,16 @@ export function InboxView({ withDetails }: { withDetails: boolean }) {
               <thead>
                 <tr>
                   <th scope="col" style={{ width: '46%' }}>
-                    Tarea
+                    {t`Task`}
                   </th>
                   <th scope="col" style={{ width: '16%' }}>
-                    Estado
+                    {t`Status`}
                   </th>
                   <th scope="col" style={{ width: '14%' }}>
-                    Modelo
+                    {t`Model`}
                   </th>
                   <th scope="col" style={{ width: '11%' }}>
-                    Cambios
+                    {t`Changes`}
                   </th>
                   <th scope="col" style={{ width: '13%' }} className="right">
                     {timeLabel}
@@ -120,40 +124,42 @@ export function InboxView({ withDetails }: { withDetails: boolean }) {
                 </tr>
               </thead>
               <tbody>
-                {rows.map((t) => (
+                {rows.map((task) => (
                   <tr
-                    key={t.id}
-                    className={app.selected?.id === t.id ? 'selected' : ''}
-                    onClick={() => (withDetails ? app.select(t.id) : app.openTask(t.id))}
-                    onDoubleClick={() => app.openTask(t.id)}
+                    key={task.id}
+                    className={app.selected?.id === task.id ? 'selected' : ''}
+                    onClick={() => (withDetails ? app.select(task.id) : app.openTask(task.id))}
+                    onDoubleClick={() => app.openTask(task.id)}
                   >
                     <th scope="row">
                       <button
-                        data-id={t.id}
-                        aria-current={app.selected?.id === t.id}
-                        title={t.title}
+                        data-id={task.id}
+                        aria-current={app.selected?.id === task.id}
+                        title={task.title}
                         onKeyDown={(e) => {
                           if (e.key === 'Enter') {
                             e.preventDefault();
-                            app.openTask(t.id);
+                            app.openTask(task.id);
                           }
                         }}
                       >
-                        <b className="truncate">{t.title}</b>
+                        <b className="truncate">{task.title}</b>
                         <span className="truncate">
-                          {app.project(t.project)?.name}, {t.branch}
+                          {app.project(task.project)?.name}, {task.branch}
                         </span>
                       </button>
                     </th>
                     <td>
-                      <StatusLabel status={t.status} />
+                      <StatusLabel status={task.status} />
                     </td>
-                    <td className="truncate">{modelName(t)}</td>
+                    <td className="truncate">{modelName(t, task)}</td>
                     <td>
-                      <ChangeCount added={t.added} removed={t.removed} />
+                      <ChangeCount added={task.added} removed={task.removed} />
                     </td>
                     <td className="right muted truncate">
-                      {isClosed(t) ? formatMoment(t.since) : formatDuration(now - t.since)}
+                      {isClosed(task)
+                        ? formatMoment(task.since)
+                        : formatDuration(t, now - task.since)}
                     </td>
                   </tr>
                 ))}
@@ -168,50 +174,49 @@ export function InboxView({ withDetails }: { withDetails: boolean }) {
 
 function NothingHere({ filter, onClear }: { filter: boolean; onClear: () => void }) {
   const app = useApp();
+  const t = useT();
   if (app.claude?.error)
     return (
-      <EmptyState title="Falta Claude Code">
-        <p>{app.claude.error}</p>
+      <EmptyState title={t`Claude Code is missing`}>
+        <p>{explain(t, app.claude.error)}</p>
         <button className="button primary" onClick={() => app.openDialog('settings')}>
-          Abrir configuración
+          {t`Open settings`}
         </button>
       </EmptyState>
     );
   if (!app.projects.length)
     return (
-      <EmptyState logo title="Agrega tu primer proyecto">
+      <EmptyState logo title={t`Add your first project`}>
         <p>
-          Elige la carpeta de un repo de git. Los agentes trabajan en copias aparte, sin tocar tus
-          archivos.
+          {t`Choose the folder of a git repository. Agents work on separate copies and never touch your files.`}
         </p>
         <button className="button primary" onClick={() => void app.addProject()}>
-          Elegir carpeta
+          {t`Choose folder`}
         </button>
       </EmptyState>
     );
   if (filter)
     return (
-      <EmptyState title="Nada con este filtro">
-        <p>No hay tareas pendientes de este tipo.</p>
+      <EmptyState title={t`Nothing with this filter`}>
+        <p>{t`There are no pending tasks of this kind.`}</p>
         <button className="button" onClick={onClear}>
-          Ver todas
+          {t`See all`}
         </button>
       </EmptyState>
     );
   if (app.view === 'history')
     return (
-      <EmptyState title="El historial está vacío">
-        <p>Aquí quedan las tareas que marques como terminadas o canceles.</p>
+      <EmptyState title={t`The history is empty`}>
+        <p>{t`The tasks you mark as done or cancel stay here.`}</p>
       </EmptyState>
     );
   return (
-    <EmptyState title={app.view === 'running' ? 'Ningún agente trabajando' : 'Nada pendiente'}>
+    <EmptyState title={app.view === 'running' ? t`No agent is working` : t`Nothing pending`}>
       <p>
-        Crea una tarea y sigue con lo tuyo. Si el agente necesita algo, aparecerá aquí y recibirás
-        un aviso de Windows.
+        {t`Create a task and get on with your own work. If the agent needs something, it will show up here and Windows will notify you.`}
       </p>
       <button className="button primary" onClick={() => app.openDialog('new-task')}>
-        Nueva tarea
+        {t`New task`}
       </button>
     </EmptyState>
   );

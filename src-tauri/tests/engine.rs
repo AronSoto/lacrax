@@ -176,7 +176,7 @@ fn allowing_runs_and_denying_does_not() {
     assert_eq!(fs::read_to_string(Path::new(&a.folder).join("executed.txt")).unwrap(), "npm test");
     assert!(!Path::new(&b.folder).join("executed.txt").exists());
     let action = &m.engine.conversation(&b.id).unwrap()[1];
-    assert!(action.error && action.result.contains("use something else"), "{action:?}");
+    assert_eq!((action.denied, action.result.as_str()), ("person", "use something else"));
     // Answering twice does not count.
     assert!(m.engine.answer(&b.id, &Bench::id(&b), true, None, false).is_err());
 }
@@ -212,15 +212,10 @@ fn question_and_answer_share_the_session() {
 fn errors_and_crashes_end_stopped() {
     let m = bench(4);
     let (e, c, engine) = (m.create("error"), m.create("crash"), m.create("silent"));
-    assert_eq!(m.wait_for(&e.id, Status::Stopped).decision["reason"], "Limit reached");
-    assert!(
-        m.wait_for(&c.id, Status::Stopped).decision["reason"]
-            .as_str()
-            .unwrap()
-            .contains("a mitad del trabajo")
-    );
-    assert_eq!(m.wait_for(&engine.id, Status::Stopped).decision["reason"], "Invalid API key");
-    m.engine.resume(&c.id).unwrap();
+    assert_eq!(m.wait_for(&e.id, Status::Stopped).decision["detail"], "Limit reached");
+    assert_eq!(m.wait_for(&c.id, Status::Stopped).decision["reason"], "process_closed");
+    assert_eq!(m.wait_for(&engine.id, Status::Stopped).decision["detail"], "Invalid API key");
+    m.engine.resume(&c.id, "Go on").unwrap();
     m.wait_for(&c.id, Status::Review);
 }
 
@@ -259,6 +254,14 @@ fn catches_up_when_reopened() {
     let notices =
         m.events.lock().unwrap().iter().filter(|e| matches!(e, Event::Notice { .. })).count();
     assert_eq!(notices, 2, "one for the permission and one at the end");
+}
+
+#[test]
+fn counts_the_changes_while_it_waits_for_a_permission() {
+    let m = bench(4);
+    let t = m.create("draft npm test");
+    let t = m.wait_for(&t.id, Status::Permission);
+    assert_eq!((t.added, t.removed), (2, 0));
 }
 
 #[test]

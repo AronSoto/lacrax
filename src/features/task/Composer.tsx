@@ -1,19 +1,23 @@
+import { useT } from '@verbaly/react';
 import { Paperclip, X } from 'lucide-react';
 import { type ClipboardEvent, type RefObject, useRef } from 'react';
 import { useApp } from '../../app/context';
 import type { ImageAttachment, Prompt } from '../../lib/api';
-import { EFFORTS, PERMISSION_MODES } from '../../lib/tasks';
+import type { Problem } from '../../lib/problems';
+import { efforts, permissionModes } from '../../lib/tasks';
 import { ModelMenu } from './ModelMenu';
 
 const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];
 
 const MAX_BYTES = 10 * 1024 * 1024;
 
+const problem = (reason: Problem['reason']): Problem => ({ reason, detail: '' });
+
 const readImage = (f: File) =>
   new Promise<ImageAttachment>((resolve, reject) => {
     const r = new FileReader();
     r.onload = () => resolve({ mime: f.type, data: String(r.result).split(',')[1] ?? '' });
-    r.onerror = () => reject('No se pudo leer la imagen.');
+    r.onerror = () => reject(problem('image_damaged'));
     r.readAsDataURL(f);
   });
 
@@ -39,13 +43,13 @@ export function Composer({
   blocked?: { text: string; button: string; action: () => void };
 }) {
   const app = useApp();
+  const t = useT();
   const fileInput = useRef<HTMLInputElement>(null);
   const attach = (files: Iterable<File>) =>
     void app.run(async () => {
       const f = [...files];
-      if (f.some((x) => !IMAGE_TYPES.includes(x.type)))
-        throw 'Solo se pueden adjuntar imágenes PNG, JPG, GIF o WebP.';
-      if (f.some((x) => x.size > MAX_BYTES)) throw 'Cada imagen puede pesar hasta 10 MB.';
+      if (f.some((x) => !IMAGE_TYPES.includes(x.type))) throw problem('image_type');
+      if (f.some((x) => x.size > MAX_BYTES)) throw problem('image_too_big');
       onChange({ ...prompt, images: [...prompt.images, ...(await Promise.all(f.map(readImage)))] });
     });
   const onPaste = (e: ClipboardEvent) => {
@@ -65,29 +69,29 @@ export function Composer({
     >
       {prompt.images.length > 0 && (
         <div className="attachments">
-          {prompt.images.map((image, i) => (
-            <div key={i}>
-              <img
-                src={`data:${image.mime};base64,${image.data}`}
-                alt={`Imagen adjunta ${i + 1}`}
-              />
-              <button
-                type="button"
-                className="icon-button"
-                aria-label={`Quitar imagen ${i + 1}`}
-                onClick={() =>
-                  onChange({ ...prompt, images: prompt.images.filter((_, j) => j !== i) })
-                }
-              >
-                <X size={12} />
-              </button>
-            </div>
-          ))}
+          {prompt.images.map((image, i) => {
+            const n = i + 1;
+            return (
+              <div key={i}>
+                <img src={`data:${image.mime};base64,${image.data}`} alt={t`Attached image ${n}`} />
+                <button
+                  type="button"
+                  className="icon-button"
+                  aria-label={t`Remove image ${n}`}
+                  onClick={() =>
+                    onChange({ ...prompt, images: prompt.images.filter((_, j) => j !== i) })
+                  }
+                >
+                  <X size={12} />
+                </button>
+              </div>
+            );
+          })}
         </div>
       )}
       <textarea
         ref={field}
-        aria-label="Instrucción para el agente"
+        aria-label={t`Instruction for the agent`}
         placeholder={placeholder}
         value={prompt.text}
         onPaste={onPaste}
@@ -114,8 +118,8 @@ export function Composer({
         <button
           type="button"
           className="icon-button"
-          aria-label="Adjuntar imagen"
-          title="Adjuntar imagen"
+          aria-label={t`Attach an image`}
+          title={t`Attach an image`}
           onClick={() => fileInput.current?.click()}
         >
           <Paperclip size={16} />
@@ -127,11 +131,11 @@ export function Composer({
         />
         <select
           className="field quiet"
-          aria-label="Esfuerzo"
+          aria-label={t`Effort`}
           value={prompt.effort}
           onChange={(e) => onChange({ ...prompt, effort: e.target.value })}
         >
-          {EFFORTS.map(([v, n]) => (
+          {efforts(t).map(([v, n]) => (
             <option key={v} value={v}>
               {n}
             </option>
@@ -139,11 +143,11 @@ export function Composer({
         </select>
         <select
           className="field quiet"
-          aria-label="Permisos"
+          aria-label={t`Permissions`}
           value={prompt.permissions}
           onChange={(e) => onChange({ ...prompt, permissions: e.target.value })}
         >
-          {PERMISSION_MODES.map(([v, n]) => (
+          {permissionModes(t).map(([v, n]) => (
             <option key={v} value={v}>
               {n}
             </option>

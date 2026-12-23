@@ -11,14 +11,14 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/AronSoto/lacrax/releases"><img src="https://img.shields.io/github/v/release/AronSoto/lacrax?color=1a1c22" alt="Latest release" /></a>
   <a href="https://github.com/AronSoto/lacrax/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/AronSoto/lacrax/ci.yml?logo=github&label=CI" alt="CI" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-1a1c22" alt="GPL-3.0" /></a>
+  <img src="https://img.shields.io/badge/Windows-11-1a1c22" alt="Windows 11" />
 </p>
 
 <p align="center">
-  <img src="assets/screenshots/inbox-dark.webp#gh-dark-mode-only" alt="The Lacrax inbox: three tasks that need an answer, two in progress and, on the right, a permission with the whole command and the buttons Permitir, Negar and Permitir siempre." />
-  <img src="assets/screenshots/inbox-light.webp#gh-light-mode-only" alt="The Lacrax inbox in its light theme: three tasks that need an answer, two in progress and, on the right, a permission with the whole command and the buttons Permitir, Negar and Permitir siempre." />
+  <img src="assets/screenshots/inbox-dark.webp#gh-dark-mode-only" alt="The Lacrax inbox: three tasks that need an answer, two in progress and, on the right, a permission with the whole command and the buttons Allow, Deny and Always allow." />
+  <img src="assets/screenshots/inbox-light.webp#gh-light-mode-only" alt="The Lacrax inbox in its light theme: three tasks that need an answer, two in progress and, on the right, a permission with the whole command and the buttons Allow, Deny and Always allow." />
 </p>
 
 ## How it works
@@ -34,6 +34,7 @@
 - **Your folder is never touched.** Agents start from your last commit and work on copies.
 - **It uses the Claude Code you already have**, with your own session and your own plan. Lacrax never reads or stores your credentials.
 - **You can close the window.** Agents keep working, and the inbox catches up when you come back.
+- **It updates itself when you say so.** A new version shows up in the sidebar, and your agents keep working while it installs.
 - **Your data stays on your machine.** No accounts, no telemetry. Claude Code still sends Anthropic what it needs to answer, as always.
 
 ## Install
@@ -42,9 +43,28 @@ You need Windows 11, [Git](https://git-scm.com/downloads/win) and [Claude Code](
 
 Download the installer from the [latest release](https://github.com/AronSoto/lacrax/releases) and open it. It asks for no administrator rights. It is not signed for Windows yet, so you will see an unknown publisher warning: [SECURITY.md](SECURITY.md) says how to check that the file came from this repository.
 
-Lacrax is just getting started. The interface is in Spanish for now, and Mac and Linux come later.
+Lacrax is just getting started. It speaks English and Spanish, and Mac and Linux come later.
+
+## Light on your machine
+
+<p align="center">
+  <img src="https://img.shields.io/badge/installer-%3C%204%20MB-3fb950" alt="Installer under 4 MB" />
+  <img src="https://img.shields.io/badge/opens%20in-~1%20s-3fb950" alt="Opens in about one second" />
+  <img src="https://img.shields.io/badge/memory-~100%20MB-3fb950" alt="About 100 MB of memory" />
+  <img src="https://img.shields.io/badge/telemetry-none-3fb950" alt="No telemetry" />
+</p>
+
+Measured on a Windows 11 laptop with an Intel Core 7 240H, by `node scripts/measure-app.mjs`. The memory includes the Windows web view that draws the interface, but not the agents: each one is a Claude Code of its own and takes what Claude Code takes.
 
 ## Development
+
+<p align="center">
+  <img src="https://img.shields.io/badge/Tauri%202-1B2A2F?logo=tauri&logoColor=24C8DB" alt="Tauri 2" />
+  <img src="https://img.shields.io/badge/Rust-2B1A16?logo=rust&logoColor=F74C00" alt="Rust" />
+  <img src="https://img.shields.io/badge/React-20232A?logo=react&logoColor=61DAFB" alt="React" />
+  <img src="https://img.shields.io/badge/TypeScript-1B2733?logo=typescript&logoColor=3178C6" alt="TypeScript" />
+  <img src="https://img.shields.io/badge/SQLite-14222B?logo=sqlite&logoColor=74B9E0" alt="SQLite" />
+</p>
 
 ```bash
 pnpm install
