@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { missingReasons } from './check-text.mjs';
 
 const rust = 'pub enum Reason {\n    GitFailed,\n    NotARepo,\n}\n';

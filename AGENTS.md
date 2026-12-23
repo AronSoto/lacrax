@@ -15,13 +15,16 @@ pnpm lint                      # eslint
 pnpm lint:rust                 # clippy, warnings are errors
 pnpm texts                     # extracts the new texts of the interface into locales/
 pnpm format                    # prettier and cargo fmt; CI runs pnpm format:check
-pnpm test                      # the Rust suite
-pnpm test many_at_once         # one test
+pnpm test                      # the interface and the scripts, with Vitest
+pnpm test src/app              # one folder or file
+pnpm test:rust                 # the Rust suite
+pnpm test:rust many_at_once    # one test
 pnpm tauri build               # the installer, in src-tauri/target/release/bundle/nsis
 node scripts/version.mjs       # the version, and whether every file agrees
 ```
 
-- The suite runs against a fake Claude (`src-tauri/tests/support`): no network and no plan spent.
+- The Rust suite runs against a fake Claude (`src-tauri/tests/support`): no network and no plan spent.
+- The interface runs against a fake backend (`src/test/backend.ts`). A test sits next to its file, as `*.test.ts`, and uses the window as a person does: it looks for what is read and presses it.
 - `LACRAX_HOME` moves the data folder (`~/.lacrax` by default). Always set it when trying the app, so the real tasks stay out of it.
 - `pnpm tauri dev` kills running agents when it restarts the app. That they outlive the window is checked with `lacrax.exe` opened on its own.
 
@@ -30,7 +33,7 @@ node scripts/version.mjs       # the version, and whether every file agrees
 - `src/`: the interface.
   - `app/`: the shell of the window, the cover it opens with (`cover.ts`), its state (`useAppState`) and the context every screen reads (`useApp`).
   - `features/`: one folder per part of the product (`inbox`, `task`, `settings`, `shell`). `components/`: pieces that more than one feature uses.
-  - `lib/`: `api.ts` (the only door to the backend), hooks, the language (`i18n.ts`), and how tasks, problems and dates read. `styles/`: `tokens.css` and one file per area.
+  - `lib/`: `api.ts` (the only door to the backend), hooks, the language (`i18n.ts`), and how tasks, problems and dates read. `test/`: what the tests share. `styles/`: `tokens.css` and one file per area.
 - `src-tauri/src/`: the backend.
   - `engine.rs` creates tasks, watches their processes and decides their status. It knows nothing of the window.
   - `claude/` is the only place that knows Claude Code: `cli.rs` launches it, `events.rs` reads what it says.
@@ -66,7 +69,7 @@ node scripts/version.mjs       # the version, and whether every file agrees
 
 ## Commits and pull requests
 
-- One change, one branch, one pull request to `develop`: `feat/`, `fix/`, `docs/`, `test/` or `chore/`, and a short name.
+- One subject, one branch, one pull request to `develop`: `feat/`, `fix/`, `docs/`, `test/` or `chore/`, and a short name.
 - **The title is short and says one thing**, with its kind first: `[Feat]: Close to the tray`, `[Fix]: Agents lose permissions after an update`. The detail goes in the description. Merged, it is the commit that stays in `develop`.
 - **Only a `release/X.Y.Z` branch publishes.** Its pull request, `[Release]: vX.Y.Z`, brings the version and the changelog, and its merge becomes a tag and a GitHub Release with the installer. CI refuses both in any other branch (`scripts/check-pr.mjs`).
 - **A person answers for every commit** and merges every pull request: no co-author trailers and no "generated with" lines.

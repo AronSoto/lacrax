@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash, generateKeyPairSync, sign } from 'node:crypto';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { manifest, signatureProblem } from './update-manifest.mjs';
 
 const base64 = (data) => Buffer.from(data).toString('base64');
