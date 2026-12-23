@@ -43,6 +43,10 @@ sysinfo = { version = "0.40", default-features = false, features = ["system"] }
 uuid = { version = "1", features = ["v4"] }
 tauri-plugin-updater = { version = "2", default-features = false, features = ["native-tls"] }
 
+# Writes the types of the window: src/contract.rs. Nothing of it reaches the program
+[dev-dependencies]
+ts-rs = "12"
+
 [profile.release]
 strip = true
 lto = "thin"

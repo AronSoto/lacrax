@@ -122,6 +122,7 @@ pub fn stop(pid: u32, since: u64) {
 }
 
 #[derive(Serialize, Clone, Debug)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct ExternalSession {
     pub folder: String,
     pub status: String,

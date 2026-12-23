@@ -2,7 +2,7 @@
 
 use crate::{
     Res,
-    claude::{self, EventReader, Launch, Message, Usage},
+    claude::{self, EventReader, Launch, Message, MessageKind, Usage},
     db::{Db, Project, Settings, Status, Task, Turn},
     git, now, permissions,
     problem::{Problem, Reason},
@@ -25,21 +25,36 @@ pub enum Event {
     /// There is something new in this task's conversation.
     Conversation(String),
     Usage,
-    Notice {
-        task: String,
-        title: String,
-        status: Status,
-        decision: Value,
-    },
+    Notice(Notice),
+}
+
+/// Something the person should know, for the window to put in words.
+#[derive(Serialize, Clone, Debug, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct Notice {
+    pub task: String,
+    pub title: String,
+    pub status: Status,
+    #[cfg_attr(test, ts(type = "Decision | null"))]
+    pub decision: Value,
+}
+
+/// What a finished task shows until the person closes it.
+#[derive(Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct Review {
+    pub summary: String,
 }
 
 #[derive(Deserialize, Clone, Debug)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct ImageAttachment {
     pub mime: String,
     pub data: String,
 }
 
 #[derive(Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(default)]
 pub struct Prompt {
     pub text: String,
@@ -50,6 +65,7 @@ pub struct Prompt {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct AppState {
     pub projects: Vec<Project>,
     pub tasks: Vec<Task>,
@@ -325,7 +341,7 @@ impl Engine {
         let mut v = Vec::new();
         for turn in turns {
             v.push(Message {
-                kind: "user",
+                kind: MessageKind::User,
                 text: turn.instruction.clone(),
                 images: turn.images,
                 ..Default::default()
@@ -333,22 +349,17 @@ impl Engine {
             self.with_reader(&t, &turn.id, |l| {
                 l.read(&self.run(&turn.id).join("events.jsonl"));
                 v.extend(l.messages.iter().cloned().filter_map(|mut m| {
-                    if m.kind == "text" {
+                    if m.kind == MessageKind::Text {
                         m.text = claude::split_question(&m.text).0;
                     }
                     m.live &= !turn.closed;
-                    (m.kind != "text" || !m.text.is_empty()).then_some(m)
+                    (m.kind != MessageKind::Text || !m.text.is_empty()).then_some(m)
                 }));
                 // What it managed to write stays, even if it is stopped halfway.
                 if !l.partial.is_empty() {
                     let text = l.partial.split("QUESTION:").next().unwrap_or_default();
                     let text = text.trim_end_matches(['*', '`']).to_owned();
-                    v.push(Message {
-                        kind: "text",
-                        text,
-                        live: !turn.closed,
-                        ..Default::default()
-                    });
+                    v.push(Message { text, live: !turn.closed, ..Default::default() });
                 }
             });
         }
@@ -410,7 +421,8 @@ impl Engine {
                 Some(f) => match claude::split_question(&f.text) {
                     (_, Some(p)) => (Status::Question, json!(p)),
                     (text, None) => {
-                        (Status::Review, json!({"summary": claude::truncate_text(&text, 600)}))
+                        let summary = claude::truncate_text(&text, 600);
+                        (Status::Review, json!(Review { summary }))
                     }
                 },
                 None => {
@@ -488,7 +500,7 @@ impl Engine {
         };
         if wanted {
             let (task, title) = (t.id.clone(), t.title.clone());
-            (self.notify)(Event::Notice { task, title, status, decision });
+            (self.notify)(Event::Notice(Notice { task, title, status, decision }));
         }
         Ok(())
     }

@@ -3,8 +3,9 @@
 use serde::Serialize;
 use std::fmt::Display;
 
-/// Each one has its text in `src/lib/problems.ts`; `scripts/check-text.mjs` compares both lists.
+/// Each one has its text in `src/lib/problems.ts`: without it, the window does not compile.
 #[derive(Serialize, Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "snake_case")]
 pub enum Reason {
     HomeUnavailable,
@@ -56,6 +57,7 @@ pub enum Reason {
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Problem {
     pub reason: Reason,
     /// What the system or Claude Code answered, as it came.

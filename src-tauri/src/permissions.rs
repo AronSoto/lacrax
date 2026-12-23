@@ -16,11 +16,35 @@ use std::{
 };
 use uuid::Uuid;
 
+/// What it wants to do. The window has a title for each.
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Debug)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[serde(rename_all = "snake_case")]
+pub enum RequestKind {
+    Command,
+    Edit,
+    Write,
+    Read,
+    WebPage,
+    WebSearch,
+    Plan,
+    Tool,
+}
+
+/// Who left an action undone.
+#[derive(Serialize, Clone, Copy, PartialEq, Debug)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[serde(rename_all = "snake_case")]
+pub enum Denier {
+    Person,
+    Time,
+}
+
 #[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct PermissionRequest {
     pub id: String,
-    /// "command", "edit", "write", "read", "web_page", "web_search", "plan" or "tool"
-    pub kind: String,
+    pub kind: RequestKind,
     /// What is being approved, whole: a command, a change or an address.
     pub code: String,
     pub detail: String,
@@ -47,13 +71,13 @@ const DENIED: &str = "The person denied this permission.";
 const ASKS: &str = " They ask you to do this instead: ";
 const EXPIRED: &str = "Nobody answered in time, so the permission was denied.";
 
-/// Who denied an action, "person" or "time", and what the person asked for instead.
-pub fn denial(result: &str) -> Option<(&'static str, &str)> {
+/// Who denied an action, and what the person asked for instead.
+pub fn denial(result: &str) -> Option<(Denier, &str)> {
     if result.starts_with(EXPIRED) {
-        return Some(("time", ""));
+        return Some((Denier::Time, ""));
     }
     let rest = result.strip_prefix(DENIED)?;
-    Some(("person", rest.strip_prefix(ASKS).unwrap_or_default()))
+    Some((Denier::Person, rest.strip_prefix(ASKS).unwrap_or_default()))
 }
 
 /// Entry point of the hook. Writes the decision to stdout.
@@ -177,24 +201,31 @@ fn describe(id: String, tool: &str, e: &Value, worktree: &Path) -> PermissionReq
     let t = |k: &str| e[k].as_str().unwrap_or_default().to_owned();
     let path = || relative_path(&worktree.to_string_lossy(), &t("file_path"));
     let (kind, code, detail) = match tool {
-        "Bash" | "PowerShell" => ("command", t("command"), t("description")),
-        "Edit" => ("edit", diff_lines(&t("old_string"), &t("new_string")), path()),
-        "Write" => ("write", diff_lines("", &t("content")), path()),
-        "Read" => ("read", path(), String::new()),
-        "WebFetch" => ("web_page", t("url"), t("prompt")),
-        "WebSearch" => ("web_search", t("query"), String::new()),
-        "ExitPlanMode" => ("plan", t("plan"), String::new()),
-        _ => ("tool", serde_json::to_string_pretty(e).unwrap_or_default(), tool.to_owned()),
+        "Bash" | "PowerShell" => (RequestKind::Command, t("command"), t("description")),
+        "Edit" => (RequestKind::Edit, diff_lines(&t("old_string"), &t("new_string")), path()),
+        "Write" => (RequestKind::Write, diff_lines("", &t("content")), path()),
+        "Read" => (RequestKind::Read, path(), String::new()),
+        "WebFetch" => (RequestKind::WebPage, t("url"), t("prompt")),
+        "WebSearch" => (RequestKind::WebSearch, t("query"), String::new()),
+        "ExitPlanMode" => (RequestKind::Plan, t("plan"), String::new()),
+        _ => (
+            RequestKind::Tool,
+            serde_json::to_string_pretty(e).unwrap_or_default(),
+            tool.to_owned(),
+        ),
     };
-    let command = (kind == "command").then(|| code.clone());
+    let command = (kind == RequestKind::Command).then(|| code.clone());
     // The lines of an edit say nothing in a notice: there, its file.
-    let subject = if matches!(kind, "edit" | "write") { &detail } else { &code };
+    let subject =
+        if matches!(kind, RequestKind::Edit | RequestKind::Write) { &detail } else { &code };
     let subject = truncate_text(subject, 180);
-    PermissionRequest { id, kind: kind.into(), code, detail, subject, command }
+    PermissionRequest { id, kind, code, detail, subject, command }
 }
 
 #[cfg(test)]
 mod tests {
+    use super::Denier;
+
     #[test]
     fn marks_only_what_changed() {
         assert_eq!(super::diff_lines("a\nb\nc", "a\nX\nY\nc"), "  a\n- b\n+ X\n+ Y\n  c");
@@ -225,9 +256,9 @@ mod tests {
     #[test]
     fn a_denial_is_recognized_when_it_comes_back() {
         let asked = format!("{}{}No", super::DENIED, super::ASKS);
-        assert_eq!(super::denial(&asked), Some(("person", "No")));
-        assert_eq!(super::denial(super::DENIED), Some(("person", "")));
-        assert_eq!(super::denial(super::EXPIRED), Some(("time", "")));
+        assert_eq!(super::denial(&asked), Some((Denier::Person, "No")));
+        assert_eq!(super::denial(super::DENIED), Some((Denier::Person, "")));
+        assert_eq!(super::denial(super::EXPIRED), Some((Denier::Time, "")));
         assert_eq!(super::denial("Exit code 1"), None);
     }
 }

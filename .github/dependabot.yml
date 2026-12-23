@@ -1,11 +1,12 @@
-# Small updates come together once a week; a big one comes alone, to be read on its own.
+# One pull request a month for each kind of package, with everything in it, instead of one for each.
 # A version waits a week before it is proposed: a bad one is usually pulled within days.
+# A security hole does not wait for this: it gets its own pull request the day it is known.
 version: 2
 updates:
   - package-ecosystem: npm
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
     cooldown:
       default-days: 7
     assignees: [AronSoto]
@@ -16,30 +17,26 @@ updates:
       - dependency-name: typescript
         update-types: ['version-update:semver-major']
     groups:
-      verbaly:
-        patterns: ['verbaly', '@verbaly/*']
-      small:
-        update-types: [minor, patch]
+      npm:
+        patterns: ['*']
 
   - package-ecosystem: cargo
     directory: /src-tauri
     schedule:
-      interval: weekly
+      interval: monthly
     cooldown:
       default-days: 7
     assignees: [AronSoto]
     commit-message:
       prefix: '[Chore]'
     groups:
-      small:
-        update-types: [minor, patch]
-        # in 0.x, a minor can break what we use
-        exclude-patterns: [base64, rusqlite, sysinfo]
+      rust:
+        patterns: ['*']
 
   - package-ecosystem: github-actions
     directories: ['/', '/.github/actions/*']
     schedule:
-      interval: weekly
+      interval: monthly
     cooldown:
       default-days: 7
     assignees: [AronSoto]

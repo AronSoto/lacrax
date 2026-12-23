@@ -43,9 +43,9 @@ test('a model is named as people know it', () => {
   expect(name('', '')).toBe('Default');
 });
 
-test('a request nobody foresaw is still announced', () => {
+test('a request is announced by what it wants to do', () => {
   expect(requestTitle(t, { kind: 'command' })).toBe('Wants to run a command');
-  expect(requestTitle(t, { kind: 'teleport' })).toBe('Wants to use a tool');
+  expect(requestTitle(t, { kind: 'web_page' })).toBe('Wants to open a web page');
   expect(requestTitle(t, {})).toBe('Wants to use a tool');
 });
 
@@ -56,7 +56,7 @@ test('an action that was denied is never told as done', () => {
     verb: 'run',
     result: '',
     images: 0,
-    denied: '',
+    denied: null,
     error: false,
     live: false,
     ...change,

@@ -1,6 +1,6 @@
 //! What the events of a turn mean.
 
-use crate::permissions;
+use crate::permissions::{self, Denier};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::{
@@ -9,18 +9,44 @@ use std::{
     path::Path,
 };
 
+#[derive(Serialize, Clone, Copy, Default, Debug, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[serde(rename_all = "snake_case")]
+pub enum MessageKind {
+    User,
+    #[default]
+    Text,
+    Action,
+}
+
+/// What an action does. The window says it in the present or in the past.
+#[derive(Serialize, Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[serde(rename_all = "snake_case")]
+pub enum Verb {
+    Read,
+    Edit,
+    Write,
+    Run,
+    Search,
+    Open,
+    Delegate,
+    Use,
+    Propose,
+}
+
 #[derive(Serialize, Clone, Default, Debug, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Message {
-    /// "user", "text" or "action"
-    pub kind: &'static str,
+    pub kind: MessageKind,
     pub text: String,
-    /// "read", "edit", "write", "run", "search", "open", "delegate", "use" or "propose"
-    pub verb: &'static str,
+    /// Only for an action.
+    pub verb: Option<Verb>,
     pub result: String,
     /// How many images the person attached.
     pub images: u32,
-    /// "person" or "time" when it was not allowed. What the person asked for is in `result`.
-    pub denied: &'static str,
+    /// Who did not allow it. What the person asked for is in `result`.
+    pub denied: Option<Denier>,
     pub error: bool,
     pub live: bool,
     #[serde(skip)]
@@ -28,6 +54,7 @@ pub struct Message {
 }
 
 #[derive(Serialize, Deserialize, Clone, Default, Debug, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Usage {
     pub five_hour: f64,
     pub five_hour_resets_at: i64,
@@ -36,6 +63,7 @@ pub struct Usage {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Question {
     pub question: String,
     #[serde(default)]
@@ -113,11 +141,7 @@ impl EventReader {
                             self.partial.clear();
                             let text = c["text"].as_str().unwrap_or_default().trim().to_owned();
                             if !text.is_empty() {
-                                self.messages.push(Message {
-                                    kind: "text",
-                                    text,
-                                    ..Default::default()
-                                });
+                                self.messages.push(Message { text, ..Default::default() });
                             }
                         }
                         Some("tool_use") => {
@@ -127,9 +151,9 @@ impl EventReader {
                             );
                             let id = c["id"].as_str().unwrap_or_default().into();
                             self.messages.push(Message {
-                                kind: "action",
+                                kind: MessageKind::Action,
                                 text,
-                                verb,
+                                verb: Some(verb),
                                 id,
                                 live: true,
                                 ..Default::default()
@@ -153,8 +177,8 @@ impl EventReader {
                         m.error = c["is_error"] == true;
                         let result = text_of(&c["content"]);
                         let denial = permissions::denial(&result).filter(|_| m.error);
-                        let (denied, text) = denial.unwrap_or(("", &result));
-                        m.denied = denied;
+                        m.denied = denial.map(|(who, _)| who);
+                        let text = denial.map_or(result.as_str(), |(_, asked)| asked);
                         m.result = truncate_text(text, 4000);
                     }
                 }
@@ -195,20 +219,20 @@ impl EventReader {
         relative_path(&self.folder, path)
     }
 
-    fn describe_action(&self, name: &str, e: &Value) -> (&'static str, String) {
+    fn describe_action(&self, name: &str, e: &Value) -> (Verb, String) {
         let t = |k: &str| e[k].as_str().unwrap_or_default().to_owned();
         match name {
-            "Read" => ("read", self.short_path(&t("file_path"))),
-            "Edit" | "MultiEdit" | "NotebookEdit" => ("edit", self.short_path(&t("file_path"))),
-            "Write" => ("write", self.short_path(&t("file_path"))),
-            "Bash" | "PowerShell" => ("run", t("command")),
-            "Glob" | "Grep" => ("search", t("pattern")),
-            "WebFetch" => ("open", t("url")),
-            "WebSearch" => ("search", t("query")),
-            "Agent" | "Task" => ("delegate", t("description")),
-            "Skill" => ("use", t("skill")),
-            "ExitPlanMode" => ("propose", String::new()),
-            _ => ("use", name.replace("mcp__", "").replace("__", " ")),
+            "Read" => (Verb::Read, self.short_path(&t("file_path"))),
+            "Edit" | "MultiEdit" | "NotebookEdit" => (Verb::Edit, self.short_path(&t("file_path"))),
+            "Write" => (Verb::Write, self.short_path(&t("file_path"))),
+            "Bash" | "PowerShell" => (Verb::Run, t("command")),
+            "Glob" | "Grep" => (Verb::Search, t("pattern")),
+            "WebFetch" => (Verb::Open, t("url")),
+            "WebSearch" => (Verb::Search, t("query")),
+            "Agent" | "Task" => (Verb::Delegate, t("description")),
+            "Skill" => (Verb::Use, t("skill")),
+            "ExitPlanMode" => (Verb::Propose, String::new()),
+            _ => (Verb::Use, name.replace("mcp__", "").replace("__", " ")),
         }
     }
 }

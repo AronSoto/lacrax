@@ -1,125 +1,19 @@
 import { invoke } from '@tauri-apps/api/core';
-import type { Problem, Reason } from './problems';
+import type {
+  AllowedCommand,
+  AppState,
+  ClaudeInfo,
+  DiffLine,
+  ExternalSession,
+  FileChange,
+  Message,
+  Project,
+  Prompt,
+  Settings,
+  Task,
+} from './backend';
 
-export type Status =
-  'queued' | 'running' | 'permission' | 'question' | 'review' | 'stopped' | 'done' | 'cancelled';
-export interface Project {
-  id: string;
-  name: string;
-  path: string;
-}
-export interface Decision {
-  id?: string;
-  kind?: string;
-  code?: string;
-  detail?: string;
-  subject?: string;
-  command?: string | null;
-  question?: string;
-  options?: string[];
-  summary?: string;
-  reason?: Reason;
-}
-export interface Task {
-  id: string;
-  project: string;
-  title: string;
-  status: Status;
-  decision: Decision | null;
-  branch: string;
-  folder: string;
-  model: string;
-  actual_model: string;
-  effort: string;
-  permissions: string;
-  tokens: number;
-  added: number;
-  removed: number;
-  created_at: number;
-  since: number;
-}
-export interface Settings {
-  theme: string;
-  language: string;
-  density: string;
-  model: string;
-  effort: string;
-  permissions: string;
-  max_running: number;
-  permission_hours: number;
-  editor: string;
-  claude: string;
-  notify_decision: boolean;
-  notify_done: boolean;
-  notify_error: boolean;
-  check_updates: boolean;
-  sidebar_width: number;
-  details_width: number;
-}
-export interface Usage {
-  five_hour: number;
-  five_hour_resets_at: number;
-  weekly: number;
-  weekly_resets_at: number;
-}
-export interface AllowedCommand {
-  project: string;
-  command: string;
-}
-export interface AppState {
-  projects: Project[];
-  tasks: Task[];
-  settings: Settings;
-  allowed: AllowedCommand[];
-  usage: Usage | null;
-  version: string;
-}
-export interface Message {
-  kind: 'user' | 'text' | 'action';
-  text: string;
-  verb: string;
-  result: string;
-  images: number;
-  denied: '' | 'person' | 'time';
-  error: boolean;
-  live: boolean;
-}
-export interface FileChange {
-  path: string;
-  added: number;
-  removed: number;
-}
-export interface DiffLine {
-  sign: '+' | '-' | ' ' | '@';
-  n: number | null;
-  text: string;
-}
-export interface ImageAttachment {
-  mime: string;
-  data: string;
-}
-export interface Prompt {
-  text: string;
-  images: ImageAttachment[];
-  model: string;
-  effort: string;
-  permissions: string;
-}
-export interface ClaudeInfo {
-  path: string;
-  version: string;
-  error: Problem | null;
-}
-export interface Notice {
-  task: string;
-  title: string;
-  status: Status;
-  decision: Decision | null;
-}
-export interface ExternalSession {
-  folder: string;
-  status: string;
-}
+export type * from './backend';
 
 export const api = {
   loadState: () => invoke<AppState>('load_state'),

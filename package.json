@@ -15,6 +15,7 @@
     "tauri": "tauri",
     "check": "node scripts/check.mjs",
     "texts": "verbaly extract --prune",
+    "types": "cargo test --manifest-path src-tauri/Cargo.toml --locked --features test-support --lib -- --ignored write_the_types && prettier --write src/lib/backend.ts",
     "typecheck": "verbaly typegen && tsc --noEmit",
     "lint": "eslint .",
     "lint:rust": "cargo clippy --manifest-path src-tauri/Cargo.toml --locked --features test-support --all-targets -- -D warnings",

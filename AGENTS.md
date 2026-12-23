@@ -14,6 +14,7 @@ pnpm typecheck                 # TypeScript 7 native (tsc)
 pnpm lint                      # eslint
 pnpm lint:rust                 # clippy, warnings are errors
 pnpm texts                     # extracts the new texts of the interface into locales/
+pnpm types                     # writes src/lib/backend.ts from the types of Rust
 pnpm format                    # prettier and cargo fmt; CI runs pnpm format:check
 pnpm test                      # the interface and the scripts, with Vitest
 pnpm test src/app              # one folder or file
@@ -33,12 +34,12 @@ node scripts/version.mjs       # the version, and whether every file agrees
 - `src/`: the interface.
   - `app/`: the shell of the window, the cover it opens with (`cover.ts`), its state (`useAppState`) and the context every screen reads (`useApp`).
   - `features/`: one folder per part of the product (`inbox`, `task`, `settings`, `shell`). `components/`: pieces that more than one feature uses.
-  - `lib/`: `api.ts` (the only door to the backend), hooks, the language (`i18n.ts`), and how tasks, problems and dates read. `test/`: what the tests share. `styles/`: `tokens.css` and one file per area.
+  - `lib/`: `api.ts` (the only door to the backend), `backend.ts` (what crosses it, written by `pnpm types`), hooks, the language (`i18n.ts`), and how tasks, problems and dates read. `test/`: what the tests share. `styles/`: `tokens.css` and one file per area.
 - `src-tauri/src/`: the backend.
   - `engine.rs` creates tasks, watches their processes and decides their status. It knows nothing of the window.
   - `claude/` is the only place that knows Claude Code: `cli.rs` launches it, `events.rs` reads what it says.
   - `permissions.rs` is the permission hook, which is the program itself: `lacrax.exe permission ...`.
-  - `problem.rs`: everything that can go wrong, by its name. `update.rs`: finds a new version of Lacrax and installs it.
+  - `contract.rs`: the types the window shares, only for the tests. `problem.rs`: everything that can go wrong, by its name. `update.rs`: finds a new version of Lacrax and installs it.
   - `git.rs` and `db.rs`: worktrees, changes, files and history. `commands.rs`: what the window can ask for, the other half of `src/lib/api.ts`.
 - `src-tauri/tests/`: end-to-end runs of the engine with real processes.
 - `scripts/`: the check, what a pull request must keep, the version, what a release says, when it goes out and what the installed ones read to update, the icons and screenshots, and the start time and memory the README promises. `assets/`: the logo and the images of the README.
@@ -54,6 +55,7 @@ node scripts/version.mjs       # the version, and whether every file agrees
 - **A change to a table is a new step at the end of `MIGRATIONS`** (`db.rs`), with its test. A published step is never edited: someone already ran it.
 - **One path per job.** All git goes through `git.rs`, every call to Claude through `claude/`, every call from the window through `api.ts`. Extend the path; never add a second one.
 - **What an agent sends is untrusted**: texts, paths and commands are shown, never rendered as HTML nor run.
+- **What crosses between the window and Rust has its type in Rust**, listed in `contract.rs`. After changing one, `pnpm types`; a kind the window has no words for does not compile.
 - **Every behavior change has a test, and a test that guards a fix was seen failing** without it before it is trusted.
 
 ## Writing
