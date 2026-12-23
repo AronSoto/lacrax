@@ -4,7 +4,9 @@ use crate::{
     Res,
     claude::{self, EventReader, Launch, Message, MessageKind, Usage},
     db::{Db, Project, Settings, Status, Task, Turn},
-    git, now, permissions,
+    git,
+    log::Log,
+    now, permissions,
     problem::{Problem, Reason},
 };
 use base64::{Engine as _, prelude::BASE64_STANDARD};
@@ -13,6 +15,7 @@ use serde_json::{Value, json};
 use std::{
     collections::HashMap,
     fs,
+    panic::{AssertUnwindSafe, catch_unwind},
     path::{Path, PathBuf},
     sync::{Mutex, MutexGuard},
 };
@@ -26,6 +29,8 @@ pub enum Event {
     Conversation(String),
     Usage,
     Notice(Notice),
+    /// Something failed behind the window, where nobody was waiting for an answer.
+    Trouble(Problem),
 }
 
 /// Something the person should know, for the window to put in words.
@@ -75,12 +80,21 @@ pub struct AppState {
     pub version: &'static str,
 }
 
+/// What each agent has said so far, by task and by turn.
+#[derive(Default)]
+struct Readers {
+    /// The task on the window. The others are forgotten when they end.
+    shown: String,
+    tasks: HashMap<String, HashMap<String, EventReader>>,
+}
+
 pub struct Engine {
     home: PathBuf,
     program: PathBuf,
     db: Mutex<Db>,
-    readers: Mutex<HashMap<String, EventReader>>,
-    /// Launching, stopping and watching never overlap: a task with no pid yet would look dead.
+    log: Log,
+    readers: Mutex<Readers>,
+    /// Whatever changes a task holds it, and reads the task after taking it: never before.
     step: Mutex<()>,
     /// Two tasks with the same name never pick the same branch.
     creating: Mutex<()>,
@@ -95,12 +109,14 @@ impl Engine {
     ) -> Res<Self> {
         fs::create_dir_all(&home)
             .map_err(|e| Reason::HomeUnavailable.with(format!("{}: {e}", home.display())))?;
-        let db = Mutex::new(Db::open(&home.join("lacrax.db"))?);
-        let program = permission_helper(&home, &program).unwrap_or(program);
+        let db = Db::open(&home.join("lacrax.db"))?;
+        let in_use = helpers_in_use(&home, &db);
+        let program = permission_helper(&home, &program, in_use.as_deref()).unwrap_or(program);
         Ok(Self {
+            log: Log::new(&home),
             home,
             program,
-            db,
+            db: Mutex::new(db),
             readers: Mutex::default(),
             step: Mutex::default(),
             creating: Mutex::default(),
@@ -201,8 +217,8 @@ impl Engine {
 
     /// Continues a task that waits for the person or has already ended.
     pub fn send(&self, id: &str, p: Prompt) -> Res<()> {
-        let t = self.db().task(id)?;
-        if matches!(t.status, Status::Queued | Status::Running | Status::Permission) {
+        let _step = self.lock_step();
+        if self.db().task(id)?.status.is_open() {
             return Err(Reason::TaskBusy.into());
         }
         let text = p.text.trim();
@@ -216,7 +232,7 @@ impl Engine {
             db.create_turn(id, &turn)?;
             db.set_status(id, Status::Queued, &Value::Null)?;
         }
-        self.dispatch();
+        self.dispatch_now();
         (self.notify)(Event::Tasks);
         (self.notify)(Event::Conversation(id.into()));
         Ok(())
@@ -289,6 +305,7 @@ impl Engine {
         message: Option<&str>,
         always: bool,
     ) -> Res<()> {
+        let _step = self.lock_step();
         let t = self.db().task(id)?;
         if t.status != Status::Permission || t.decision["id"] != request {
             return Err(Reason::RequestGone.into());
@@ -304,11 +321,11 @@ impl Engine {
     }
 
     pub fn stop(&self, id: &str) -> Res<()> {
+        let _step = self.lock_step();
         let t = self.db().task(id)?;
-        if !matches!(t.status, Status::Queued | Status::Running | Status::Permission) {
+        if !t.status.is_open() {
             return Ok(());
         }
-        let _step = self.lock_step();
         let turn = self.last_turn(id)?;
         claude::stop(turn.pid, turn.started_at);
         self.finish_turn(&t, &turn, Status::Stopped, json!(Problem::from(Reason::StoppedByPerson)))
@@ -316,8 +333,8 @@ impl Engine {
 
     /// Closes a task that needs nothing else: done or cancelled.
     pub fn close(&self, id: &str, done: bool) -> Res<()> {
-        let t = self.db().task(id)?;
-        if matches!(t.status, Status::Queued | Status::Running | Status::Permission) {
+        let _step = self.lock_step();
+        if self.db().task(id)?.status.is_open() {
             return Err(Reason::TaskOpen.into());
         }
         self.db().set_status(
@@ -338,6 +355,7 @@ impl Engine {
             let db = self.db();
             (db.task(id)?, db.turns(id)?)
         };
+        self.show(id);
         let mut v = Vec::new();
         for turn in turns {
             v.push(Message {
@@ -366,21 +384,52 @@ impl Engine {
         Ok(v)
     }
 
+    fn readers(&self) -> MutexGuard<'_, Readers> {
+        self.readers.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
     fn with_reader<T>(&self, t: &Task, turn: &str, f: impl FnOnce(&mut EventReader) -> T) -> T {
-        let mut l = self.readers.lock().unwrap_or_else(|e| e.into_inner());
-        f(l.entry(turn.into()).or_insert_with(|| EventReader::new(&t.folder)))
+        let mut r = self.readers();
+        let turns = r.tasks.entry(t.id.clone()).or_default();
+        f(turns.entry(turn.into()).or_insert_with(|| EventReader::new(&t.folder)))
+    }
+
+    /// The window moves to another task: the one it leaves is forgotten if it had ended.
+    fn show(&self, id: &str) {
+        let before = std::mem::replace(&mut self.readers().shown, id.into());
+        if before != id && !self.db().task(&before).is_ok_and(|t| t.status.is_open()) {
+            self.readers().tasks.remove(&before);
+        }
     }
 
     /// One round of the watcher: rebuilds every status from disk, also after reopening.
     pub fn tick(&self) {
         let _step = self.lock_step();
-        let tasks = self.db().tasks().unwrap_or_default();
-        for t in tasks.iter().filter(|t| matches!(t.status, Status::Running | Status::Permission)) {
-            if let Err(e) = self.check(t) {
-                eprintln!("task {}: {e:?}", t.id);
+        self.guard("watching", || {
+            let tasks = self.db().open_tasks()?;
+            for t in tasks.iter().filter(|t| t.status != Status::Queued) {
+                self.guard(&format!("task {}", t.id), || self.check(t));
             }
-        }
+            Ok(())
+        });
         self.dispatch_now();
+    }
+
+    /// Nobody waits for the answer of what runs here: a failure is written down and shown.
+    fn guard(&self, what: &str, f: impl FnOnce() -> Res<()>) {
+        // One task that breaks leaves the others, and the watcher, as they were.
+        let problem = match catch_unwind(AssertUnwindSafe(f)) {
+            Ok(Ok(())) => return,
+            Ok(Err(problem)) => problem,
+            Err(panic) => {
+                let text = panic.downcast_ref::<String>().map(String::as_str);
+                let text = text.or(panic.downcast_ref::<&str>().copied());
+                Reason::Unexpected.with(text.unwrap_or_default())
+            }
+        };
+        if self.log.write(&format!("{what}: {:?}, {}", problem.reason, problem.detail)) {
+            (self.notify)(Event::Trouble(problem));
+        }
     }
 
     fn lock_step(&self) -> MutexGuard<'_, ()> {
@@ -467,6 +516,12 @@ impl Engine {
         self.db().close_turn(&turn.id, tokens)?;
         self.count_changes(t)?;
         self.change_status(t, status, decision)?;
+        {
+            let mut r = self.readers();
+            if r.shown != t.id {
+                r.tasks.remove(&t.id);
+            }
+        }
         (self.notify)(Event::Conversation(t.id.clone()));
         (self.notify)(Event::Tasks);
         Ok(())
@@ -505,24 +560,22 @@ impl Engine {
         Ok(())
     }
 
-    /// Starts queued tasks while there is room.
+    /// Starts queued tasks while there is room. One that waits for the person takes none.
     fn dispatch_now(&self) {
-        let (tasks, max_running) = {
-            let db = self.db();
-            (db.tasks().unwrap_or_default(), db.settings().max_running.max(1))
-        };
-        let active = tasks
-            .iter()
-            .filter(|t| matches!(t.status, Status::Running | Status::Permission))
-            .count();
-        let mut queue: Vec<_> = tasks.into_iter().filter(|t| t.status == Status::Queued).collect();
-        queue.sort_by_key(|t| t.since);
-        for t in queue.into_iter().take(max_running.saturating_sub(active)) {
-            let r = self.start(&t);
-            if let Err(e) = r {
-                let _ = self.change_status(&t, Status::Stopped, json!(e));
+        self.guard("starting tasks", || {
+            let (tasks, max_running) = {
+                let db = self.db();
+                (db.open_tasks()?, db.settings().max_running.max(1))
+            };
+            let running = tasks.iter().filter(|t| t.status == Status::Running).count();
+            let queue = tasks.iter().filter(|t| t.status == Status::Queued);
+            for t in queue.take(max_running.saturating_sub(running)) {
+                if let Err(e) = self.start(t) {
+                    self.change_status(t, Status::Stopped, json!(e))?;
+                }
             }
-        }
+            Ok(())
+        });
     }
 
     fn start(&self, t: &Task) -> Res<()> {
@@ -543,7 +596,12 @@ impl Engine {
                 seconds,
             },
         )?;
-        self.db().set_process(&turn.id, pid, started_at)?;
+        let saved = self.db().set_process(&turn.id, pid, started_at);
+        if saved.is_err() {
+            // Nobody could watch it nor stop it later.
+            claude::stop(pid, started_at);
+        }
+        saved?;
         (self.notify)(Event::Tasks);
         Ok(())
     }
@@ -558,17 +616,41 @@ impl Engine {
     }
 }
 
+/// The settings of the turns at work: they name the program that asks for their permissions.
+fn helpers_in_use(home: &Path, db: &Db) -> Option<String> {
+    let mut settings = String::new();
+    for t in db.open_tasks().ok()?.iter().filter(|t| t.status != Status::Queued) {
+        let turn = db.turns(&t.id).ok()?.pop()?;
+        let file = home.join("runs").join(turn.id).join("settings.json");
+        settings.push_str(&fs::read_to_string(file).ok()?);
+    }
+    Some(settings)
+}
+
 /// A copy answers permissions: an installed program that is open cannot be updated.
-fn permission_helper(home: &Path, program: &Path) -> std::io::Result<PathBuf> {
+fn permission_helper(
+    home: &Path,
+    program: &Path,
+    in_use: Option<&str>,
+) -> std::io::Result<PathBuf> {
     let m = program.metadata()?;
     let stamp = m.modified()?.duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
     let dir = home.join("bin");
     let helper = dir.join(format!("permission-{stamp}-{}.exe", m.len()));
     if !helper.exists() {
         fs::create_dir_all(&dir)?;
-        // Older ones go if nobody uses them; Windows refuses to delete an open one.
-        fs::read_dir(&dir)?.flatten().for_each(|e| drop(fs::remove_file(e.path())));
-        fs::copy(program, &helper)?;
+        // An agent opens its own only to ask: closed does not mean that nobody needs it.
+        if let Some(in_use) = in_use {
+            for old in fs::read_dir(&dir)?.flatten() {
+                if !in_use.contains(&*old.file_name().to_string_lossy()) {
+                    let _ = fs::remove_file(old.path());
+                }
+            }
+        }
+        // Whole or not at all: one cut halfway would deny everything from then on.
+        let copy = helper.with_extension("tmp");
+        fs::copy(program, &copy)?;
+        fs::rename(copy, &helper)?;
     }
     Ok(helper)
 }
@@ -616,6 +698,110 @@ fn slug(title: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
+    struct Home(PathBuf);
+
+    impl Home {
+        fn new() -> Self {
+            let dir = std::env::temp_dir().join(format!("lacrax-engine-{}", Uuid::new_v4()));
+            fs::create_dir_all(&dir).unwrap();
+            Self(dir)
+        }
+    }
+
+    impl Drop for Home {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    #[test]
+    fn only_the_helpers_that_nobody_needs_are_deleted() {
+        let home = Home::new();
+        let (program, bin) = (home.0.join("new.exe"), home.0.join("bin"));
+        fs::create_dir_all(&bin).unwrap();
+        fs::write(&program, "the new one").unwrap();
+        let names = || {
+            let all = fs::read_dir(&bin).unwrap();
+            let mut v: Vec<_> =
+                all.map(|e| e.unwrap().file_name().into_string().unwrap()).collect();
+            v.sort();
+            v
+        };
+        for old in ["permission-1-1.exe", "permission-2-2.exe"] {
+            fs::write(bin.join(old), "old").unwrap();
+        }
+        // Without knowing who uses them, all stay.
+        let helper = permission_helper(&home.0, &program, None).unwrap();
+        assert_eq!(fs::read_to_string(&helper).unwrap(), "the new one");
+        assert_eq!(names().len(), 3);
+
+        fs::remove_file(&helper).unwrap();
+        let settings = r#"{"command": "\"C:/home/bin/permission-2-2.exe\" permission"}"#;
+        permission_helper(&home.0, &program, Some(settings)).unwrap();
+        assert!(helper.exists() && bin.join("permission-2-2.exe").exists());
+        assert_eq!(names().len(), 2);
+    }
+
+    #[test]
+    fn what_an_ended_task_said_is_kept_only_while_it_is_on_the_window() {
+        let home = Home::new();
+        let engine = Engine::new(home.0.clone(), "no-program".into(), |_| {}).unwrap();
+        let project = Project { id: "p".into(), name: "p".into(), path: "p".into() };
+        engine.db().add_project(&project).unwrap();
+        for id in ["a", "b", "c"] {
+            let task = Task {
+                id: id.into(),
+                project: "p".into(),
+                title: id.into(),
+                status: Status::Queued,
+                decision: Value::Null,
+                branch: String::new(),
+                folder: home.0.join("nowhere").to_string_lossy().into_owned(),
+                base: String::new(),
+                session: String::new(),
+                session_started: false,
+                model: String::new(),
+                actual_model: String::new(),
+                effort: String::new(),
+                permissions: String::new(),
+                tokens: 0,
+                added: 0,
+                removed: 0,
+                created_at: 0,
+                since: 0,
+            };
+            let turn = Turn {
+                id: format!("turn-{id}"),
+                instruction: "do it".into(),
+                images: 0,
+                pid: 0,
+                started_at: 0,
+                closed: false,
+            };
+            fs::create_dir_all(engine.run(&turn.id)).unwrap();
+            let db = engine.db();
+            db.create_task(&task).unwrap();
+            db.create_turn(id, &turn).unwrap();
+            db.set_status(id, Status::Running, &Value::Null).unwrap();
+        }
+        let kept = || {
+            let mut v: Vec<_> = engine.readers().tasks.keys().cloned().collect();
+            v.sort();
+            v
+        };
+        for id in ["a", "b", "c"] {
+            engine.conversation(id).unwrap();
+        }
+        assert_eq!(kept(), ["a", "b", "c"], "their agents go on");
+        engine.stop("a").unwrap();
+        engine.stop("c").unwrap();
+        assert_eq!(kept(), ["b", "c"], "a ended and nobody looks at it");
+        engine.conversation("a").unwrap();
+        assert_eq!(kept(), ["a", "b"], "c had ended, and the window left it");
+    }
+
     #[test]
     fn slugs() {
         assert_eq!(super::slug("Añadir envío: ¿ya?"), "anadir-envio-ya");

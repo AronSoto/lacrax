@@ -50,6 +50,8 @@ pub struct PermissionRequest {
     pub detail: String,
     /// The same in a few words, for a notice.
     pub subject: String,
+    /// An edit that changes every match in the file, and not only the one it shows.
+    pub everywhere: bool,
     /// Only for commands: lets this exact one be remembered.
     pub command: Option<String>,
 }
@@ -219,7 +221,11 @@ fn describe(id: String, tool: &str, e: &Value, worktree: &Path) -> PermissionReq
     let subject =
         if matches!(kind, RequestKind::Edit | RequestKind::Write) { &detail } else { &code };
     let subject = truncate_text(subject, 180);
-    PermissionRequest { id, kind, code, detail, subject, command }
+    // Claude may take a "true" written as text: when in doubt, the person is told.
+    let one = matches!(&e["replace_all"], Value::Null | Value::Bool(false))
+        || e["replace_all"] == "false";
+    let everywhere = kind == RequestKind::Edit && !one;
+    PermissionRequest { id, kind, code, detail, subject, everywhere, command }
 }
 
 #[cfg(test)]
@@ -251,6 +257,20 @@ mod tests {
         assert_eq!(subject("Write", edit), "src/a.rs");
         let run = serde_json::json!({"command": "npm test", "description": "Run tests"});
         assert_eq!(subject("Bash", run), "npm test");
+    }
+
+    #[test]
+    fn an_edit_of_every_match_is_told_apart() {
+        let everywhere = |tool: &str, all: serde_json::Value| {
+            let e = serde_json::json!({"file_path": "a.rs", "old_string": "a", "new_string": "b", "replace_all": all});
+            super::describe("id".into(), tool, &e, std::path::Path::new("C:/copy")).everywhere
+        };
+        assert!(everywhere("Edit", true.into()));
+        assert!(everywhere("Edit", "true".into()), "a model may write it as text");
+        assert!(!everywhere("Edit", false.into()));
+        assert!(!everywhere("Edit", "false".into()));
+        assert!(!everywhere("Edit", serde_json::Value::Null));
+        assert!(!everywhere("Write", true.into()));
     }
 
     #[test]

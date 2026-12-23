@@ -48,3 +48,18 @@ test('many refreshes at once become a single one more', async () => {
   expect(waiting).toHaveLength(2);
   expect(result.current.data).toBe('new');
 });
+
+test('a refresh is never lost, not even one asked just as the last one ends', async () => {
+  for (let steps = 0; steps < 12; steps++) {
+    const { waiting, result, unmount } = open('a');
+    await act(async () => {
+      waiting[0]!.answer('old');
+      for (let i = 0; i < steps; i++) await Promise.resolve();
+      void result.current.refresh();
+    });
+    expect(waiting, `after ${steps} steps`).toHaveLength(2);
+    await act(async () => waiting[1]!.answer('new'));
+    expect(result.current.data).toBe('new');
+    unmount();
+  }
+});

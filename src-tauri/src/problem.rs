@@ -8,6 +8,7 @@ use std::fmt::Display;
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "snake_case")]
 pub enum Reason {
+    Unexpected,
     HomeUnavailable,
     HistoryError,
     HistoryUnreadable,

@@ -40,7 +40,7 @@ node scripts/version.mjs       # the version, and whether every file agrees
   - `engine.rs` creates tasks, watches their processes and decides their status. It knows nothing of the window.
   - `claude/` is the only place that knows Claude Code: `cli.rs` launches it, `events.rs` reads what it says.
   - `permissions.rs` is the permission hook, which is the program itself: `lacrax.exe permission ...`.
-  - `contract.rs`: the types the window shares, only for the tests. `problem.rs`: everything that can go wrong, by its name. `update.rs`: finds a new version of Lacrax and installs it.
+  - `contract.rs`: the types the window shares, only for the tests. `problem.rs`: everything that can go wrong, by its name. `log.rs`: what failed with nobody waiting for the answer, in `~/.lacrax/logs`. `update.rs`: finds a new version of Lacrax and installs it.
   - `git.rs` and `db.rs`: worktrees, changes, files and history. `commands.rs`: what the window can ask for, the other half of `src/lib/api.ts`.
 - `src-tauri/tests/`: end-to-end runs of the engine with real processes. `tests/app/`: the built program, used through its window. CI does it with the installer it has just made, installed.
 - `scripts/`: the check, the commands of Rust that `package.json` runs, what a pull request must keep, the version, what a release says, when it goes out and what the installed ones read to update, the icons and screenshots, and the start time and memory the README promises. `assets/`: the logo and the images of the README.

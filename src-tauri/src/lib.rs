@@ -5,6 +5,7 @@ mod contract;
 pub mod db;
 pub mod engine;
 pub mod git;
+mod log;
 pub mod permissions;
 pub mod problem;
 mod update;
@@ -46,6 +47,7 @@ fn forward(app: &tauri::AppHandle, e: Event) {
         Event::Tasks => app.emit("tasks", ()),
         Event::Usage => app.emit("usage", ()),
         Event::Conversation(id) => app.emit("conversation", id),
+        Event::Trouble(problem) => app.emit("trouble", problem),
         Event::Notice(notice) => {
             let focused =
                 app.get_webview_window("main").is_some_and(|v| v.is_focused().unwrap_or(false));

@@ -11,33 +11,41 @@ export function useBackendEvent<T>(name: string, listener: (payload: T) => unkno
   }, [name]);
 }
 
+// One at a time: whatever is asked meanwhile becomes a single one more, with the latest version.
+export function useOneAtATime(job: () => Promise<void>) {
+  const latest = useRef(job);
+  const queue = useRef<{ running?: Promise<void>; again: boolean }>({ again: false });
+  useLayoutEffect(() => {
+    latest.current = job;
+  });
+  // It ends when nothing is left to run, so what was asked for is already there.
+  return useCallback(() => {
+    const q = queue.current;
+    q.again = true;
+    q.running ??= (async () => {
+      try {
+        while (q.again) {
+          q.again = false;
+          await latest.current();
+        }
+      } finally {
+        // In the same step the loop ends: a call in between would wait for nobody.
+        q.running = undefined;
+      }
+    })();
+    return q.running;
+  }, []);
+}
+
 // Loads a value and refreshes it with no flicker and no stale answers.
 export function useLoad<T>(key: string, load: () => Promise<T>) {
   const [loaded, setLoaded] = useState<{ key: string; data?: T; error?: Problem }>({ key });
-  const latest = useRef({ key, load });
-  const queue = useRef({ busy: false, again: false });
-  useLayoutEffect(() => {
-    latest.current = { key, load };
-  });
-  const refresh = useCallback(async () => {
-    const q = queue.current;
-    if (q.busy) {
-      q.again = true;
-      return;
-    }
-    q.busy = true;
-    do {
-      q.again = false;
-      const asked = latest.current;
-      const answer = await asked.load().then(
-        (data) => ({ key: asked.key, data }),
-        (e) => ({ key: asked.key, error: toProblem(e) }),
-      );
-      if (asked.key === latest.current.key) setLoaded(answer);
-      else q.again = true;
-    } while (q.again);
-    q.busy = false;
-  }, []);
+  const refresh = useOneAtATime(() =>
+    load().then(
+      (data) => setLoaded({ key, data }),
+      (e) => setLoaded({ key, error: toProblem(e) }),
+    ),
+  );
   useEffect(() => void refresh(), [key, refresh]);
   const current: { data?: T; error?: Problem } = loaded.key === key ? loaded : {};
   return { data: current.data, error: current.error, refresh };

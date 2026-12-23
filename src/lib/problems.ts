@@ -9,6 +9,7 @@ export interface Problem {
 }
 
 const texts = (t: T, detail: string): Record<Reason, string> => ({
+  unexpected: t`Something failed inside Lacrax, which goes on working: ${detail}`,
   home_unavailable: t`Lacrax could not create its folder. ${detail}`,
   history_error: t`There was a problem with the history: ${detail}`,
   history_unreadable: t`Your history could not be opened, ${detail}. Close any other program that is using it and open Lacrax again.`,

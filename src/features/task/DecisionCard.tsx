@@ -33,7 +33,6 @@ export function DecisionCard({
   const [busy, setBusy] = useState(false);
   const d = task.decision ?? {};
   const project = app.project(task.project)?.name;
-  const waiting = app.tasks.filter((x) => x.status === 'permission').length;
 
   const run = async (f: () => Promise<unknown>, notice: string) => {
     if (busy || tooSoon()) return;
@@ -90,6 +89,9 @@ export function DecisionCard({
 
       {task.status === 'permission' && (
         <>
+          {d.everywhere && (
+            <p className="scope">{t`It changes every match in the file, not only one.`}</p>
+          )}
           <div
             className="preview code selectable"
             tabIndex={0}
@@ -207,10 +209,7 @@ export function DecisionCard({
               className="button primary"
               disabled={busy}
               onClick={() =>
-                void run(
-                  () => api.close(task.id, true),
-                  t`Done. The changes stay on the branch ${task.branch}.`,
-                )
+                void run(() => api.close(task.id, true), t`Done. Its changes stay in its copy.`)
               }
             >
               {t`Mark as done`}
@@ -247,7 +246,10 @@ export function DecisionCard({
               className="button"
               disabled={busy}
               onClick={() =>
-                void run(() => api.close(task.id, false), t`Task cancelled. The branch is kept.`)
+                void run(
+                  () => api.close(task.id, false),
+                  t`Task cancelled. Its changes stay in its copy.`,
+                )
               }
             >
               {t`Cancel task`}
@@ -257,11 +259,7 @@ export function DecisionCard({
       )}
 
       {task.status === 'queued' && (
-        <p>
-          {waiting > 0
-            ? t`All slots are taken: {${waiting} | one: # agent waits | other: # agents wait} for your answer. It starts on its own when one finishes.`
-            : t`All slots are taken. It starts on its own when an agent finishes.`}
-        </p>
+        <p>{t`All slots are taken. It starts on its own as soon as one is free.`}</p>
       )}
     </section>
   );

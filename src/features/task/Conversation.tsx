@@ -33,6 +33,8 @@ export function Conversation({
     atBottom.current = true;
   }, [task.id]);
   const last = messages?.at(-1);
+  // Shown before the messages, the decision would jump down under the click when they arrive.
+  const isLoaded = !!messages || !!error;
   return (
     <>
       <div
@@ -50,7 +52,7 @@ export function Conversation({
               {explain(t, error)}
             </p>
           )}
-          {!messages && !error && <p className="muted">{t`Loading the conversation…`}</p>}
+          {!isLoaded && <p className="muted">{t`Loading the conversation…`}</p>}
           {messages?.map((x, i) => (
             <MessageItem key={i} message={x} lastRefresh={task.status === 'permission'} />
           ))}
@@ -60,9 +62,11 @@ export function Conversation({
               {t`Thinking…`}
             </p>
           )}
-          <div style={{ fontSize: 13 }}>
-            <DecisionCard inThread task={task} onAdjust={onAdjust} />
-          </div>
+          {isLoaded && (
+            <div style={{ fontSize: 13 }}>
+              <DecisionCard inThread task={task} onAdjust={onAdjust} />
+            </div>
+          )}
         </div>
       </div>
       {isWide && (

@@ -71,6 +71,10 @@
   color: var(--muted);
   overflow-wrap: anywhere;
 }
+.decision > .scope {
+  color: var(--text);
+  font-weight: 500;
+}
 .decision form {
   display: flex;
   gap: 8px;
