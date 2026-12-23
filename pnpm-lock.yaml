@@ -198,8 +198,8 @@ importers:
         specifier: ^2.9.0
         version: 2.9.0
       '@verbaly/react':
-        specifier: ^0.100.0
-        version: 0.100.0(react@19.3.1)(verbaly@0.100.0)
+        specifier: ^0.103.0
+        version: 0.103.0(react@19.3.1)(verbaly@0.103.0)
       highlight.js:
         specifier: ^11.13.0
         version: 11.13.0
@@ -219,8 +219,8 @@ importers:
         specifier: ^4.0.1
         version: 4.0.1
       verbaly:
-        specifier: ^0.100.0
-        version: 0.100.0
+        specifier: ^0.103.0
+        version: 0.103.0
     devDependencies:
       '@eslint/js':
         specifier: ^10.0.1
@@ -247,11 +247,11 @@ importers:
         specifier: npm:typescript@^7.1.2
         version: typescript@7.1.2
       '@verbaly/compiler':
-        specifier: ^0.100.0
-        version: 0.100.0
+        specifier: ^0.103.0
+        version: 0.103.0
       '@verbaly/vite':
-        specifier: ^0.100.0
-        version: 0.100.0(verbaly@0.100.0)(vite@8.4.5(@types/node@26.6.12)(jiti@2.7.0))
+        specifier: ^0.103.0
+        version: 0.103.0(verbaly@0.103.0)(vite@8.4.5(@types/node@26.6.12)(jiti@2.7.0))
       '@vitejs/plugin-react':
         specifier: ^6.4.0
         version: 6.4.0(vite@8.4.5(@types/node@26.6.12)(jiti@2.7.0))
@@ -935,8 +935,8 @@ packages:
   '@ungap/structured-clone@1.4.0':
     resolution: {integrity: sha512-1mEZtMKPM09vDmQt5y7YvmN2+DFTP7Tg0EWXdic8/C6VRnpb33e4ghisCIE3WZjsE2N8mf+QV1Zqh7ZFYLWInQ==}
 
-  '@verbaly/compiler@0.100.0':
-    resolution: {integrity: sha512-X2QdUaOZOXAdRBId9V7UIGPeQANxrYT4JPI429W0JFEobw4WQFhmd5RL71cRi9J4FFhMJCGkJ13Y7cMvpT2bfQ==}
+  '@verbaly/compiler@0.103.0':
+    resolution: {integrity: sha512-2Rym2tO8O7Pw6tdRmnlJ4+3B2XjFi3ahK6Z/x+KHyPIqFJOqjnGdbwdOsdSQHHkGW4A2Df20PPUSkLn/IAEDDg==}
     engines: {node: '>=22.12'}
     hasBin: true
     peerDependencies:
@@ -945,18 +945,18 @@ packages:
       '@anthropic-ai/sdk':
         optional: true
 
-  '@verbaly/react@0.100.0':
-    resolution: {integrity: sha512-DwwmXbTuormusJYgz1hSOQTvCjHwBIIoj+7oClrkJ9jcADreqbsuu4DMhHomtx8CXIH+jQWMsInvwsurobJnrw==}
+  '@verbaly/react@0.103.0':
+    resolution: {integrity: sha512-c2zhW6lGkE1HHUKUzey72aEVu3aGVenhJqm0MqJMF3baWs7E3NS5gMcqesjfrXZk21Xw15x3WLZYvD1oN5Md2g==}
     engines: {node: '>=22.12'}
     peerDependencies:
       react: ^18.0.0 || ^19.0.0
-      verbaly: ^0.100.0
+      verbaly: ^0.103.0
 
-  '@verbaly/vite@0.100.0':
-    resolution: {integrity: sha512-1j9oAV5da7qMkawfchfQx2EAsLhkdTlc8Nktq4Gr414pXHICv1mjxgdVV0zDHdBcpQc2+VdjAt5BJKFkdaFXeA==}
+  '@verbaly/vite@0.103.0':
+    resolution: {integrity: sha512-xomiH2YF/2NpwfkwiviQZU5mIYzSFUee39WJZXqsON6vvnguqQRfWum2RUiwjtbmK+oDSifrGTXgAAblQ1JX/g==}
     engines: {node: '>=22.12'}
     peerDependencies:
-      verbaly: ^0.100.0
+      verbaly: ^0.103.0
       vite: ^7.0.0 || ^8.0.0
 
   '@vitejs/plugin-react@6.4.0':
@@ -1813,8 +1813,8 @@ packages:
   uri-js@4.4.1:
     resolution: {integrity: sha512-7rKUyy33Q1yc98pQ1DAmLtwX109F7TIfWlW1Ydo8Wl1ii1SeHieeh0HHfPeL2fMXK6z0s8ecKs9frCuLJvndBg==}
 
-  verbaly@0.100.0:
-    resolution: {integrity: sha512-/vn0SLoqWDWF1r6L40KtehTTf2iZFETXyoc/tvvMirmDohs0yRzZBNTY8vNDZRK+K/MiFibJU3MXEPAZiB/Ppw==}
+  verbaly@0.103.0:
+    resolution: {integrity: sha512-6lECZtH7O46j48EZk3W5n002mhLmbSQYF93Tt5lJoEUtU/GG8X+/JYKlfC5i+5iuKqU9B9FQmRG+XsABDytjzg==}
     engines: {node: '>=22.12'}
 
   vfile-message@4.0.4:
@@ -2523,7 +2523,7 @@ snapshots:
 
   '@ungap/structured-clone@1.4.0': {}
 
-  '@verbaly/compiler@0.100.0':
+  '@verbaly/compiler@0.103.0':
     dependencies:
       '@babel/parser': 8.1.9
       jiti: 2.7.0
@@ -2531,17 +2531,17 @@ snapshots:
       magic-string: 1.5.2
       picomatch: 4.0.7
       tinyglobby: 0.2.17
-      verbaly: 0.100.0
+      verbaly: 0.103.0
 
-  '@verbaly/react@0.100.0(react@19.3.1)(verbaly@0.100.0)':
+  '@verbaly/react@0.103.0(react@19.3.1)(verbaly@0.103.0)':
     dependencies:
       react: 19.3.1
-      verbaly: 0.100.0
+      verbaly: 0.103.0
 
-  '@verbaly/vite@0.100.0(verbaly@0.100.0)(vite@8.4.5(@types/node@26.6.12)(jiti@2.7.0))':
+  '@verbaly/vite@0.103.0(verbaly@0.103.0)(vite@8.4.5(@types/node@26.6.12)(jiti@2.7.0))':
     dependencies:
-      '@verbaly/compiler': 0.100.0
-      verbaly: 0.100.0
+      '@verbaly/compiler': 0.103.0
+      verbaly: 0.103.0
       vite: 8.4.5(@types/node@26.6.12)(jiti@2.7.0)
     transitivePeerDependencies:
       - '@anthropic-ai/sdk'
@@ -3620,7 +3620,7 @@ snapshots:
     dependencies:
       punycode: 2.3.1
 
-  verbaly@0.100.0: {}
+  verbaly@0.103.0: {}
 
   vfile-message@4.0.4:
     dependencies:

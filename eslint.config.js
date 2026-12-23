@@ -4,7 +4,7 @@ import reactHooks from 'eslint-plugin-react-hooks';
 import tseslint from 'typescript-eslint';
 
 export default defineConfig([
-  globalIgnores(['dist/', 'src-tauri/', '.claude/', 'src/verbaly.d.ts']),
+  globalIgnores(['dist/', 'src-tauri/', '.claude/']),
   js.configs.recommended,
   tseslint.configs.recommended,
   {
