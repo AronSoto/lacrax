@@ -23,7 +23,9 @@ export async function connect(port, attempts = 1) {
   let id = 0;
   socket.onmessage = ({ data }) => {
     const message = JSON.parse(data);
-    waiting.get(message.id)?.(message.result ?? {});
+    const answer = waiting.get(message.id);
+    waiting.delete(message.id);
+    if (typeof answer === 'function') answer(message.result ?? {});
   };
   const send = (method, params = {}) =>
     new Promise((done) => {

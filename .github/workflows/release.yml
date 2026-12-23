@@ -1,7 +1,8 @@
 name: Release
 
-# Publishes the installer when develop gets a version with no tag and with its entry in the
-# changelog. Without either, it does nothing. After a failure, the same version goes again.
+# Every push to develop comes here. One that changes the version, with its entry in the changelog,
+# becomes a tag and a GitHub Release with the installer. The rest end in the first job.
+# After a failure the same version goes again: the tag is the last thing created.
 on:
   push:
     branches: [develop]
@@ -15,71 +16,33 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  version:
+  plan:
+    name: Is it a release?
     runs-on: ubuntu-latest
     outputs:
-      version: ${{ steps.version.outputs.version }}
-      new: ${{ steps.version.outputs.new }}
+      version: ${{ steps.plan.outputs.version }}
+      new: ${{ steps.plan.outputs.new }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - id: version
-        run: |
-          VERSION=$(node scripts/version.mjs)
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          if git ls-remote --exit-code --tags origin "refs/tags/v$VERSION" > /dev/null 2>&1; then
-            echo "::notice::v$VERSION is already released, nothing to do"
-            echo "new=false" >> "$GITHUB_OUTPUT"
-          elif ! node scripts/release-notes.mjs "$VERSION"; then
-            echo "::notice::v$VERSION is not released yet: it has no entry in the changelog"
-            echo "new=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "new=true" >> "$GITHUB_OUTPUT"
-          fi
+      - id: plan
+        shell: bash # with pipefail: if GitHub does not answer, nothing is released
+        run: git ls-remote --tags origin | node scripts/release-plan.mjs
 
-  checks:
-    needs: version
-    if: needs.version.outputs.new == 'true'
+  ci:
+    name: CI
+    needs: plan
+    if: needs.plan.outputs.new == 'true'
     uses: ./.github/workflows/ci.yml
-
-  installer:
-    needs: [version, checks]
-    runs-on: windows-latest
-    timeout-minutes: 60
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - uses: ./.github/actions/setup
-        with:
-          cache: 'false'
-
-      - run: pnpm tauri build
-
-      - name: Take the installer of this version, with its checksum
-        env:
-          VERSION: ${{ needs.version.outputs.version }}
-        run: |
-          mkdir out
-          cp "src-tauri/target/release/bundle/nsis/Lacrax_${VERSION}_x64-setup.exe" out/
-          cd out
-          sha256sum -- *.exe | tee SHA256SUMS.txt
-
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: installer
-          path: out/
-          if-no-files-found: error
+    with:
+      clean: true
 
   # on its own: what compiles third-party code never gets permission to publish
   publish:
-    needs: [version, installer]
+    name: Publish
+    needs: [plan, ci]
     runs-on: ubuntu-latest
     permissions:
       contents: write # the tag and the release
@@ -101,10 +64,10 @@ jobs:
         with:
           subject-path: out/*.exe
 
-      - name: Create the release with the notes of the changelog
+      - name: Create the tag and the release, with the notes of the changelog
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ needs.version.outputs.version }}
+          VERSION: ${{ needs.plan.outputs.version }}
         run: |
           {
             node scripts/release-notes.mjs "$VERSION"

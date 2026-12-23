@@ -8,7 +8,8 @@ A desktop app to run coding agents from one decision inbox: the agent works, and
 pnpm install
 pnpm tauri dev                 # the app, in development
 pnpm check                     # everything CI asks for
-pnpm check --fast              # the same without compiling Rust, in seconds
+pnpm check --fast              # its half without compiling Rust, in seconds
+pnpm check --rust              # its other half: clippy and the suite
 pnpm typecheck                 # TypeScript 7 native (tsc)
 pnpm lint                      # eslint
 pnpm lint:rust                 # clippy, warnings are errors
@@ -35,7 +36,7 @@ node scripts/version.mjs       # the version, and whether every file agrees
   - `permissions.rs` is the permission hook, which is the program itself: `lacrax.exe permission ...`.
   - `git.rs` and `db.rs`: worktrees, changes, files and history. `commands.rs`: what the window can ask for, the other half of `src/lib/api.ts`.
 - `src-tauri/tests/`: end-to-end runs of the engine with real processes.
-- `scripts/`: the check, the version, the release notes, the icons and screenshots. `assets/`: the logo and the images of the README.
+- `scripts/`: the check, the version, what a release says and when it goes out, the icons and screenshots. `assets/`: the logo and the images of the README.
 - `changelog/CHANGELOG.md`: one entry per version, newest first.
 
 ## Rules every change keeps
@@ -61,6 +62,6 @@ node scripts/version.mjs       # the version, and whether every file agrees
 
 - Target `develop`. Messages start with `feat:`, `fix:`, `docs:`, `test:` or `chore:`; a release is `release: Implement vX.Y.Z`.
 - **A person signs the commits**: no co-author trailers and no "generated with" lines.
-- Whoever cuts the release changes the version and the changelog, never a pull request.
+- Whoever cuts the release changes the version and the changelog, never a pull request. A push to `develop` that brings both becomes a tag and a GitHub Release with the installer.
 - TypeScript runs side by side on purpose: `tsc` is TypeScript 7 native, and the `typescript` package is the TypeScript 6 API that eslint needs.
 - [REVIEW.md](REVIEW.md) says what a review looks for.

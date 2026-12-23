@@ -64,5 +64,15 @@ const wordmark = (logo, color) => {
 };
 save('assets/wordmark-on-light.png', await wordmark('logo-on-light.svg', '#1a1c22'));
 save('assets/wordmark-on-dark.png', await wordmark('logo.svg', '#f5f5f3'));
+
+// What GitHub shows when the link is shared. It is uploaded by hand, in the settings of the repo
+const card = `<style>@font-face{font-family:G;font-weight:100 900;src:url(data:font/woff2;base64,${font})}
+  div{display:flex;align-items:center;justify-content:space-between;height:640px;padding:0 104px;
+  background:#151619;color:#f5f5f3;font-family:G}
+  b{display:block;font:680 150px/1 G;letter-spacing:-.018em;margin-left:-8px}
+  p{margin-top:34px;font:400 38px/1.35 G;color:#a6a9b0}</style>
+  <div><section><b>Lacrax</b><p>The agent does the work.<br>You place the last piece.</p></section>
+  ${svg('logo.svg').replace('viewBox="0 0 120 120"', 'viewBox="11 11 98 98"').replace('<svg ', '<svg width="340" height="340" ')}</div>`;
+save('assets/social-preview.png', await draw(card, 1280, 640));
 await edge.close();
 console.log('icons written');

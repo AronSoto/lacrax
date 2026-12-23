@@ -1,9 +1,11 @@
-// Everything CI asks for: pnpm check. With --fast it skips what compiles Rust
+// Everything CI asks for: pnpm check. In halves: --fast (no Rust compiled) and --rust
 import { spawn } from 'node:child_process';
 import { homedir } from 'node:os';
 import { delimiter, join } from 'node:path';
 
 const fast = process.argv.includes('--fast');
+const onlyRust = process.argv.includes('--rust');
+const BUILD = ['types and build', 'pnpm build'];
 const PATH = [join(homedir(), '.cargo', 'bin'), process.env.PATH].join(delimiter);
 const env = { ...process.env, PATH };
 
@@ -23,15 +25,15 @@ const run = ([name, command]) =>
   });
 
 // Independent checks at once. Tauri needs dist/ to compile, so Rust goes after the build
-const together = await Promise.all(
-  [
-    ['versions', 'node scripts/version.mjs'],
-    ['text', 'node scripts/check-text.mjs'],
-    ['format', 'pnpm format:check'],
-    ['lint', 'pnpm lint'],
-    ['types and build', 'pnpm build'],
-  ].map(run),
-);
+const quick = [
+  ['versions', 'node scripts/version.mjs'],
+  ['text', 'node scripts/check-text.mjs'],
+  ['scripts', 'node --test scripts/*.test.mjs'],
+  ['format', 'pnpm format:check'],
+  ['lint', 'pnpm lint'],
+  BUILD,
+];
+const together = await Promise.all((onlyRust ? [BUILD] : quick).map(run));
 const results = [...together];
 if (!fast && together.at(-1)) {
   results.push(await run(['clippy', 'pnpm lint:rust']));
