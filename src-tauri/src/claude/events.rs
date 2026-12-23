@@ -223,7 +223,8 @@ impl EventReader {
         let t = |k: &str| e[k].as_str().unwrap_or_default().to_owned();
         match name {
             "Read" => (Verb::Read, self.short_path(&t("file_path"))),
-            "Edit" | "MultiEdit" | "NotebookEdit" => (Verb::Edit, self.short_path(&t("file_path"))),
+            "Edit" | "MultiEdit" => (Verb::Edit, self.short_path(&t("file_path"))),
+            "NotebookEdit" => (Verb::Edit, self.short_path(&t("notebook_path"))),
             "Write" => (Verb::Write, self.short_path(&t("file_path"))),
             "Bash" | "PowerShell" => (Verb::Run, t("command")),
             "Glob" | "Grep" => (Verb::Search, t("pattern")),
@@ -309,6 +310,15 @@ mod tests {
         assert_eq!(relative_path("C:/x/copy", "C:/x/copy2/a.rs"), "C:/x/copy2/a.rs");
         assert_eq!(relative_path("C:/x/copy", "C:\\x\\copy"), ".");
         assert_eq!(relative_path("", "C:/a"), "C:/a");
+    }
+
+    #[test]
+    fn an_edit_names_its_file_also_in_a_notebook() {
+        let reader = EventReader::new("C:/copy");
+        for (tool, key) in [("Edit", "file_path"), ("NotebookEdit", "notebook_path")] {
+            let action = reader.describe_action(tool, &serde_json::json!({key: "C:/copy/a.x"}));
+            assert_eq!(action, (Verb::Edit, "a.x".to_owned()), "{tool}");
+        }
     }
 
     #[test]

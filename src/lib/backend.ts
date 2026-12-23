@@ -84,6 +84,8 @@ export type PermissionRequest = {
   detail: string;
   // The same in a few words, for a notice.
   subject: string;
+  // An edit that changes every match in the file, and not only the one it shows.
+  everywhere: boolean;
   // Only for commands: lets this exact one be remembered.
   command: string | null;
 };
@@ -130,6 +132,7 @@ export type DiffLine = {
 };
 
 export type Reason =
+  | 'unexpected'
   | 'home_unavailable'
   | 'history_error'
   | 'history_unreadable'

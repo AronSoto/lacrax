@@ -32,6 +32,13 @@ pub enum Status {
     Cancelled,
 }
 
+impl Status {
+    /// An agent has it, or is about to.
+    pub fn is_open(self) -> bool {
+        matches!(self, Self::Queued | Self::Running | Self::Permission)
+    }
+}
+
 #[derive(Serialize, Clone, Debug)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Task {
@@ -141,6 +148,8 @@ const MIGRATIONS: &[&str] = &[
      create table if not exists allowed (project text not null references projects (id), command text not null,
        primary key (project, command));
      create table if not exists data (name text primary key, value text not null);",
+    // Without it, reading the tasks goes through every turn of the history for each one.
+    "create index turns_of_a_task on turns (task);",
 ];
 
 fn db_error(x: rusqlite::Error) -> Problem {
@@ -289,9 +298,18 @@ impl Db {
     }
 
     pub fn tasks(&self) -> Res<Vec<Task>> {
+        self.read_tasks("order by since desc")
+    }
+
+    /// Those an agent has or is about to, the oldest first: all the watcher has to look at.
+    pub fn open_tasks(&self) -> Res<Vec<Task>> {
+        self.read_tasks("where status in ('queued', 'running', 'permission') order by since, rowid")
+    }
+
+    fn read_tasks(&self, which: &str) -> Res<Vec<Task>> {
         let mut q = self
             .0
-            .prepare(&format!("select {TASK_COLUMNS} from tasks order by since desc"))
+            .prepare_cached(&format!("select {TASK_COLUMNS} from tasks {which}"))
             .map_err(db_error)?;
         q.query_map([], read_task).map_err(db_error)?.collect::<Result<_, _>>().map_err(db_error)
     }
@@ -520,6 +538,35 @@ mod tests {
             let db = Db::open(&h.path()).unwrap();
             assert_eq!(version(&db.0) as usize, MIGRATIONS.len());
             assert_nothing_lost(&db);
+        }
+    }
+
+    #[test]
+    fn a_long_history_is_never_read_whole_for_each_task() {
+        let db = Db::open(&History::version_1(1).path()).unwrap();
+        let ask = format!("explain query plan select {TASK_COLUMNS} from tasks");
+        let mut q = db.0.prepare(&ask).unwrap();
+        let plan: Vec<String> =
+            q.query_map([], |r| r.get("detail")).unwrap().map(Result::unwrap).collect();
+        assert!(plan.iter().any(|x| x.contains("SEARCH turns USING INDEX")), "{plan:?}");
+    }
+
+    #[test]
+    fn the_watcher_gets_only_what_an_agent_has() {
+        let db = Db::open(&History::version_1(1).path()).unwrap();
+        let every = [
+            Status::Queued,
+            Status::Running,
+            Status::Permission,
+            Status::Question,
+            Status::Review,
+            Status::Stopped,
+            Status::Done,
+            Status::Cancelled,
+        ];
+        for status in every {
+            db.set_status("t1", status, &serde_json::Value::Null).unwrap();
+            assert_eq!(db.open_tasks().unwrap().len(), status.is_open() as usize, "{status:?}");
         }
     }
 

@@ -4,6 +4,7 @@ use serde_json::{Value, json};
 use std::{
     env, fs,
     io::{Read, Write},
+    path::Path,
     process::{Command, Stdio, exit},
     thread::sleep,
     time::Duration,
@@ -64,9 +65,13 @@ fn main() {
     );
     let word = prompt.split_whitespace().next().unwrap_or_default();
     match word {
-        "permission" | "draft" => {
+        "permission" | "draft" | "later" => {
             if word == "draft" {
                 fs::write("new.txt", "one\ntwo\n").unwrap();
+            }
+            // Works until the test says so, and only then asks
+            while word == "later" && !Path::new("go").exists() {
+                sleep(Duration::from_millis(20));
             }
             let command =
                 prompt.split_once(' ').map_or("", |p| p.1).lines().next().unwrap_or_default();

@@ -12,9 +12,9 @@ use std::{
     fs,
     path::{Path, PathBuf},
     process::Command,
-    sync::{Arc, Mutex},
+    sync::{Arc, Barrier, Mutex, mpsc},
     thread::sleep,
-    time::{Duration, Instant},
+    time::{Duration, Instant, SystemTime},
 };
 
 struct TempFolder(PathBuf);
@@ -262,6 +262,109 @@ fn catches_up_when_reopened() {
     let notices =
         m.events.lock().unwrap().iter().filter(|e| matches!(e, Event::Notice { .. })).count();
     assert_eq!(notices, 2, "one for the permission and one at the end");
+}
+
+#[test]
+fn an_update_leaves_the_working_agents_their_permissions() {
+    let m = bench(4);
+    let t = m.create("later npm test");
+    // What opens after an update is another program, with its own date.
+    let updated = m.dir.join("updated.exe");
+    fs::copy(env!("CARGO_BIN_EXE_lacrax"), &updated).unwrap();
+    let file = fs::File::options().write(true).open(&updated).unwrap();
+    file.set_modified(SystemTime::now()).unwrap();
+    drop(file);
+    let second = Engine::new(m.dir.join("home"), updated, |_| {}).unwrap();
+    fs::write(Path::new(&t.folder).join("go"), "").unwrap();
+    let t = m.wait_for(&t.id, Status::Permission);
+    second.answer(&t.id, &Bench::id(&t), true, None, false).unwrap();
+    m.wait_for(&t.id, Status::Review);
+    assert_eq!(fs::read_to_string(Path::new(&t.folder).join("executed.txt")).unwrap(), "npm test");
+}
+
+#[test]
+fn a_task_that_waits_for_the_person_takes_no_slot() {
+    let m = bench(1);
+    let a = m.create("permission npm test");
+    m.wait_for(&a.id, Status::Permission);
+    let b = m.create("anything else");
+    m.wait_for(&b.id, Status::Review);
+    assert_eq!(m.engine.db().task(&a.id).unwrap().status, Status::Permission);
+}
+
+/// How many of eight at the same time were accepted.
+fn at_once(f: impl Fn() -> bool + Sync) -> usize {
+    let start = Barrier::new(8);
+    std::thread::scope(|s| {
+        let all: Vec<_> = (0..8)
+            .map(|_| {
+                s.spawn(|| {
+                    start.wait();
+                    f()
+                })
+            })
+            .collect();
+        all.into_iter().map(|h| h.join().unwrap()).filter(|ok| *ok).count()
+    })
+}
+
+#[test]
+fn a_request_is_answered_once_and_a_message_is_sent_once() {
+    let m = bench(4);
+    let t = m.create("permission npm test");
+    let t = m.wait_for(&t.id, Status::Permission);
+    let id = Bench::id(&t);
+    assert_eq!(at_once(|| m.engine.answer(&t.id, &id, true, None, false).is_ok()), 1);
+    m.wait_for(&t.id, Status::Review);
+    let more = || Prompt { text: "one more thing".into(), ..Default::default() };
+    assert_eq!(at_once(|| m.engine.send(&t.id, more()).is_ok()), 1);
+    m.wait_for(&t.id, Status::Review);
+    assert_eq!(m.engine.db().turns(&t.id).unwrap().len(), 2);
+}
+
+#[test]
+fn stopping_a_task_that_just_ended_keeps_its_ending() {
+    let m = bench(4);
+    let t = m.create("anything");
+    let turn = m.engine.db().turns(&t.id).unwrap().remove(0);
+    let t0 = Instant::now();
+    while lacrax_lib::claude::is_alive(turn.pid, turn.started_at) {
+        assert!(t0.elapsed() < Duration::from_secs(20));
+        sleep(Duration::from_millis(20));
+    }
+    // Slow right after reading the ending, and before writing it down.
+    let (reading, heard) = mpsc::channel();
+    let slow = Engine::new(m.dir.join("home"), "no-program".into(), move |e| {
+        if matches!(e, Event::Conversation(_)) && reading.send(()).is_ok() {
+            sleep(Duration::from_millis(300));
+        }
+    })
+    .unwrap();
+    std::thread::scope(|s| {
+        s.spawn(|| slow.tick());
+        heard.recv().unwrap();
+        slow.stop(&t.id).unwrap();
+    });
+    assert_eq!(m.engine.db().task(&t.id).unwrap().status, Status::Review);
+}
+
+#[test]
+fn a_failure_with_one_task_stops_neither_the_rest_nor_the_watcher() {
+    let m = bench(4);
+    let (bad, good) = (m.create("anything"), m.create("something"));
+    let id = bad.id.clone();
+    let watcher = Engine::new(m.dir.join("home"), "no-program".into(), move |e| {
+        assert!(e != Event::Conversation(id.clone()), "this task breaks it");
+    })
+    .unwrap();
+    let t0 = Instant::now();
+    while watcher.db().task(&good.id).unwrap().status != Status::Review {
+        assert!(t0.elapsed() < Duration::from_secs(20));
+        watcher.tick();
+        sleep(Duration::from_millis(50));
+    }
+    let log = fs::read_to_string(m.dir.join("home/logs/lacrax.log")).unwrap();
+    assert!(log.contains(&bad.id) && log.contains("this task breaks it"), "{log}");
 }
 
 #[test]

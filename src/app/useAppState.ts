@@ -1,8 +1,8 @@
 import { useT } from '@verbaly/react';
 import { open } from '@tauri-apps/plugin-dialog';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, type AppState, type ClaudeInfo, type ExternalSession, type Notice } from '../lib/api';
-import { useBackendEvent, useMedia } from '../lib/hooks';
+import { useBackendEvent, useMedia, useOneAtATime } from '../lib/hooks';
 import { applyLanguage } from '../lib/i18n';
 import { type Problem, toProblem } from '../lib/problems';
 import { noticeText } from '../lib/tasks';
@@ -23,21 +23,15 @@ export function useAppState() {
   const [error, setError] = useState<Problem | null>(null);
   const systemIsLight = useMedia('(prefers-color-scheme: light)');
 
-  const busy = useRef<Promise<void> | null>(null);
-  const reload = useCallback(() => {
-    // Several notices in a row share one pending query.
-    const pendingReload = (busy.current ?? Promise.resolve())
-      .then(() => api.loadState())
-      .then(async (state) => {
-        await applyLanguage(state.settings.language);
-        setData(state);
-      })
-      .catch((e) => setError(toProblem(e)));
-    busy.current ??= pendingReload.finally(() => {
-      busy.current = null;
-    });
-    return pendingReload;
-  }, []);
+  const reload = useOneAtATime(async () => {
+    try {
+      const state = await api.loadState();
+      await applyLanguage(state.settings.language);
+      setData(state);
+    } catch (e) {
+      setError(toProblem(e));
+    }
+  });
   const reloadClaude = useCallback(() => void api.claude().then(setClaude, () => undefined), []);
   useEffect(() => {
     void reload();
@@ -45,6 +39,7 @@ export function useAppState() {
   }, [reload, reloadClaude]);
   useBackendEvent('tasks', reload);
   useBackendEvent('usage', reload);
+  useBackendEvent<Problem>('trouble', setError);
   // The backend says what happened, and here it gets its words.
   useBackendEvent<Notice>('notice', (n) =>
     api.notify(n.task, n.title, noticeText(t, n.status, n.decision ?? {})),
@@ -149,7 +144,8 @@ export function useAppState() {
         const settings = { ...data.settings, ...change };
         setData({ ...data, settings });
         if (change.language) void applyLanguage(change.language);
-        void run(() => api.saveSettings(settings));
+        // An answer that was on its way still carries the old ones.
+        void run(() => api.saveSettings(settings)).then(reload);
       },
       addProject: async () => {
         const path = await open({ directory: true, title: t`Choose the folder of the repository` });

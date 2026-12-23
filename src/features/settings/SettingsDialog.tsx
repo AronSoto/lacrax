@@ -124,7 +124,7 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
               </SettingRow>
               <SettingRow
                 name={t`Agents at once`}
-                note={t`The tasks beyond this number wait for their turn`}
+                note={t`The tasks beyond this number wait for their turn. One that waits for you does not count.`}
               >
                 <select
                   className="field"

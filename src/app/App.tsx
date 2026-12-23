@@ -13,7 +13,6 @@ import { TaskView } from '../features/task/TaskView';
 import { api } from '../lib/api';
 import { useMedia } from '../lib/hooks';
 import { explain } from '../lib/problems';
-import { isActive } from '../lib/tasks';
 import { AppContext } from './context';
 import { uncover } from './cover';
 import { useAppState } from './useAppState';
@@ -53,7 +52,7 @@ export function App() {
   }
   const { claude, settings, tasks } = value;
   const task = openTab && tasks.find((x) => x.id === openTab.id);
-  const active = tasks.filter((x) => isActive(x) && x.status !== 'queued').length;
+  const running = tasks.filter((x) => x.status === 'running').length;
   return (
     <AppContext.Provider value={value}>
       <div className={`app ${settings.density}`}>
@@ -119,7 +118,7 @@ export function App() {
                 : t`Claude Code is not available`
               : t`Looking for Claude Code…`}
           </span>
-          <span>{t`${active} of ${settings.max_running} agents running`}</span>
+          <span>{t`${running} of ${settings.max_running} agents running`}</span>
           <span role="status">{notice}</span>
         </footer>
       </div>
