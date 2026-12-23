@@ -33,7 +33,34 @@ pub fn create_worktree(repo: &Path, target: &Path, branch: &str) -> Res<String> 
     let base = git(repo, &["rev-parse", "HEAD"])?.trim().to_owned();
     git(repo, &["worktree", "add", "-b", branch, &target.to_string_lossy(), &base])
         .map_err(|e| Reason::WorktreeFailed.with(e.detail))?;
+    if let Err(e) = bring_env_files(repo, target) {
+        let _ = git(repo, &["worktree", "remove", "--force", &target.to_string_lossy()]);
+        let _ = git(repo, &["branch", "-D", branch]);
+        return Err(Reason::WorktreeFailed.with(e.detail));
+    }
     Ok(base)
+}
+
+/// Git does not keep them, and an agent without them says that the project has none.
+fn bring_env_files(repo: &Path, target: &Path) -> Res<()> {
+    // With --directory, a whole ignored folder such as node_modules is not walked.
+    let ignored = git(
+        repo,
+        &["ls-files", "--others", "--ignored", "--exclude-standard", "--directory", "-z"],
+    )?;
+    let is_env = |path: &&str| path.rsplit('/').next().is_some_and(|n| n.starts_with(".env"));
+    for path in ignored.split('\0').filter(is_env) {
+        // What git does not ignore there too, the agent could commit.
+        if git(target, &["check-ignore", "--quiet", "--", path]).is_err() {
+            continue;
+        }
+        let copy = target.join(path);
+        copy.parent()
+            .map_or(Ok(()), fs::create_dir_all)
+            .and_then(|_| fs::copy(repo.join(path), &copy))
+            .map_err(|e| Reason::FileUnreadable.with(format!("{path}: {e}")))?;
+    }
+    Ok(())
 }
 
 pub fn branch_exists(repo: &Path, branch: &str) -> bool {

@@ -14,7 +14,9 @@ const RULES: &str = "Nobody is in front of you while you work. If you need a dec
 assume it: end your turn, and write its last line as plain text, with no code block and no bold, exactly like this: \
 QUESTION: {\"question\": \"...\", \"options\": [\"...\", \"...\"]} \
 Give 2 to 4 options, in the person's language. You work in a worktree of the repo with its own branch: \
-do not switch branches or publish anything unless the person asks for it.";
+do not switch branches or publish anything unless the person asks for it. \
+It brings the .env files that git ignores, and nothing else that is not in git: install the dependencies if you \
+need them, and when another file seems to be missing, say that your copy may not have it, not that the project lacks it.";
 
 pub struct Launch<'a> {
     pub run: &'a Path,

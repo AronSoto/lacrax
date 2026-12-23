@@ -50,7 +50,7 @@ node scripts/version.mjs       # the version, and whether every file agrees
 ## Rules every change keeps
 
 - **Permissions fail closed.** No answer, an error or data that cannot be read ends in a denial. No agent is ever launched with permissions turned off.
-- **Lacrax uses the official `claude` installed on the machine.** It never reads, stores or copies credentials, nor the internal files of `~/.claude`: what it needs, it asks the CLI.
+- **Lacrax uses the official `claude` installed on the machine.** It never reads, stores or copies its credentials, nor the internal files of `~/.claude`: what it needs, it asks the CLI.
 - **Status is rebuilt from disk** (`Engine::tick`). Nothing that closing the app would lose lives only in memory.
 - **Each task works in its own worktree**, on its own `lacrax/<name>` branch. The person's checkout is never touched.
 - **A change to a table is a new step at the end of `MIGRATIONS`** (`db.rs`), with its test. A published step is never edited: someone already ran it.
@@ -72,9 +72,9 @@ node scripts/version.mjs       # the version, and whether every file agrees
 
 ## Commits and pull requests
 
-- One subject, one branch, one pull request to `develop`: `feat/`, `fix/`, `docs/`, `test/` or `chore/`, and a short name.
-- **The title is short and says one thing**, with its kind first: `[Feat]: Close to the tray`, `[Fix]: Agents lose permissions after an update`. The detail goes in the description. Merged, it is the commit that stays in `develop`.
-- **Only a `release/X.Y.Z` branch publishes.** Its pull request, `[Release]: vX.Y.Z`, brings the version and the changelog, and its merge becomes a tag and a GitHub Release with the installer. CI refuses both in any other branch (`scripts/check-pr.mjs`).
+- **The maintainer works on `develop`**, one subject per commit, and `pnpm check` passes before each one. Everyone else opens a pull request to it.
+- **The title is short and says one thing**, with its kind first: `feat: Close to the tray`, `fix: Agents lose permissions after an update`. The kinds are `feat`, `fix`, `docs`, `test` and `chore`. A merged pull request leaves its title as the commit.
+- **Only the commit `release: Implement vX.Y.Z` publishes.** It brings the version and its entry in the changelog, and once CI is green it becomes a tag and a GitHub Release with the installer (`scripts/release-plan.mjs`). No other commit changes either of them, and CI refuses both in a pull request (`scripts/check-pr.mjs`).
 - **A person answers for every commit** and merges every pull request: no co-author trailers and no "generated with" lines.
 - TypeScript runs side by side on purpose: `tsc` is TypeScript 7 native, and the `typescript` package is the TypeScript 6 API that eslint needs.
 - [REVIEW.md](REVIEW.md) says what a review looks for.

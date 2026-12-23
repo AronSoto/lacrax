@@ -1,6 +1,6 @@
 name: Release
 
-# Every push to develop comes here. The merge of a release/X.Y.Z branch, with its version and its
+# Every push to develop comes here. The commit "release: Implement vX.Y.Z", with its version and its
 # entry in the changelog, becomes a tag and a GitHub Release. The rest end in the first job.
 # After a failure the same version goes again, by hand: the tag is the last thing created.
 on:
@@ -19,9 +19,6 @@ jobs:
   plan:
     name: Is it a release?
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      pull-requests: read # which merges came from the release branch
     outputs:
       version: ${{ steps.plan.outputs.version }}
       new: ${{ steps.plan.outputs.new }}
@@ -29,21 +26,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0 # by hand, the release commit may be some commits back
 
       - id: plan
         shell: bash # with pipefail: if GitHub does not answer, nothing is released
         env:
           HAS_SIGNING_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
-          GH_TOKEN: ${{ github.token }}
-        # "head" with the owner: a branch with that name in a fork does not count
-        run: |
-          VERSION="$(node scripts/version.mjs)"
-          HEAD="$GITHUB_REPOSITORY_OWNER:release/$VERSION"
-          MERGES="$(gh api -X GET "repos/$GITHUB_REPOSITORY/pulls" \
-            -f state=closed -f base=develop -f "head=$HEAD" \
-            --jq '.[] | select(.merged_at) | .merge_commit_sha')"
-          export MERGES
-          git ls-remote --tags origin | node scripts/release-plan.mjs
+        run: git ls-remote --tags origin | node scripts/release-plan.mjs
 
   ci:
     name: CI

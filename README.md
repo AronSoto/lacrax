@@ -31,8 +31,8 @@
 ## Nothing important happens without you
 
 - **No answer, no permission.** If you don't reply in time or something fails, the permission is denied.
-- **Your folder is never touched.** Agents start from your last commit and work on copies.
-- **It uses the Claude Code you already have**, with your own session and your own plan. Lacrax never reads or stores your credentials.
+- **Your folder is never touched.** Agents work on copies, with your last commit and your `.env` files.
+- **It uses the Claude Code you already have**, with your own session and your own plan. Lacrax never reads or stores your Claude credentials.
 - **You can close the window.** Agents keep working, and the inbox catches up when you come back.
 - **It updates without getting in your way.** A new version comes while you work and goes in when you restart or close Lacrax. Your agents keep working.
 - **Your data stays on your machine.** No accounts, no telemetry. Claude Code still sends Anthropic what it needs to answer, as always.

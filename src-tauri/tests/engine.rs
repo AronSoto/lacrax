@@ -7,9 +7,11 @@ use lacrax_lib::{
     engine::{Engine, Event, ImageAttachment, Prompt},
     git,
     permissions::Denier,
+    problem::Reason,
 };
 use std::{
     fs,
+    os::windows::fs::OpenOptionsExt,
     path::{Path, PathBuf},
     process::Command,
     sync::{Arc, Barrier, Mutex, mpsc},
@@ -163,6 +165,67 @@ fn finishes_and_shows_changes() {
     );
     m.engine.close(&t.id, true).unwrap();
     assert_eq!(m.engine.db().task(&t.id).unwrap().status, Status::Done);
+}
+
+/// Commits some files in the person's repo, and leaves others without committing.
+fn fill(repo: &Path, committed: &[(&str, &str)], left: &[(&str, &str)]) {
+    let put = |files: &[(&str, &str)]| {
+        for (path, text) in files {
+            fs::create_dir_all(repo.join(path).parent().unwrap()).unwrap();
+            fs::write(repo.join(path), text).unwrap();
+        }
+    };
+    put(committed);
+    git_in(repo, &["add", "."]);
+    git_in(repo, &["commit", "-qm", "more"]);
+    put(left);
+}
+
+#[test]
+fn a_copy_brings_the_env_files_and_nothing_else_that_git_ignores() {
+    let m = bench(4);
+    let ignored = [
+        (".env", "KEY=1"),
+        ("web/.env.local", "KEY=2"),
+        ("node_modules/a/.env", "KEY=3"),
+        ("debug.log", "x"),
+    ];
+    let committed = [(".gitignore", ".env*\nnode_modules\n*.log\n"), ("web/page.ts", "")];
+    fill(&m.dir.join("shop"), &committed, &ignored);
+    let t = m.wait_for(&m.create("fix it").id, Status::Review);
+    let copy = Path::new(&t.folder);
+    assert_eq!(fs::read_to_string(copy.join(".env")).unwrap(), "KEY=1");
+    assert_eq!(fs::read_to_string(copy.join("web/.env.local")).unwrap(), "KEY=2");
+    assert!(!copy.join("node_modules").exists() && !copy.join("debug.log").exists());
+    // Nor does it look like something the agent did.
+    let changed: Vec<_> =
+        git::changes(copy, &t.base).unwrap().into_iter().map(|c| c.path).collect();
+    assert_eq!(changed, ["README.md", "new.txt"]);
+}
+
+#[test]
+fn an_env_file_that_the_copy_would_commit_stays_out_of_it() {
+    let m = bench(4);
+    // The person ignores it, but has not committed that yet: in the copy, git would take it.
+    let left = [(".gitignore", ".env\n"), (".env", "KEY=1")];
+    fill(&m.dir.join("shop"), &[("page.ts", "")], &left);
+    let t = m.wait_for(&m.create("fix it").id, Status::Review);
+    assert!(!Path::new(&t.folder).join(".env").exists());
+}
+
+#[test]
+fn without_an_env_file_that_cannot_be_read_there_is_no_task_nor_half_a_copy() {
+    let m = bench(4);
+    let repo = m.dir.join("shop");
+    fill(&repo, &[(".gitignore", ".env\n")], &[(".env", "KEY=1")]);
+    let taken = fs::OpenOptions::new().read(true).share_mode(0).open(repo.join(".env")).unwrap();
+    let prompt = || Prompt { text: "fix it".into(), ..Default::default() };
+    let e = m.engine.create(&m.project, prompt()).unwrap_err();
+    assert!(e.reason == Reason::WorktreeFailed && e.detail.starts_with(".env: "), "{e:?}");
+    assert!(m.engine.db().tasks().unwrap().is_empty());
+    drop(taken);
+    // The name is free again: nothing of the first try was left.
+    assert_eq!(m.engine.create(&m.project, prompt()).unwrap().branch, "lacrax/fix-it");
 }
 
 #[test]

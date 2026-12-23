@@ -71,7 +71,7 @@ export function NewTaskDialog({ onClose }: { onClose: () => void }) {
               </p>
             )}
             <p className="muted" style={{ marginTop: 10 }}>
-              {t`It will work on a separate copy of the repository, from your last commit. It will not see what you have not committed.`}
+              {t`It will work on a separate copy of the project: your last commit and your .env files. It will not see what you have not committed.`}
             </p>
           </>
         ) : (

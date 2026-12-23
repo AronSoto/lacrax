@@ -14,6 +14,7 @@ concurrency:
 
 jobs:
   rules:
+    # develop asks for this check by its name
     name: Title and release branch
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -28,5 +29,4 @@ jobs:
       - env:
           TITLE: ${{ github.event.pull_request.title }}
           BRANCH: ${{ github.head_ref }}
-          FROM_FORK: ${{ github.event.pull_request.head.repo.full_name != github.repository }}
         run: node scripts/check-pr.mjs
