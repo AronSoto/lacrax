@@ -1,3 +1,4 @@
+import { useT } from '@verbaly/react';
 import { useNow } from '../lib/hooks';
 import { formatMoment } from '../lib/format';
 
@@ -13,15 +14,18 @@ export function UsageMeter({
   resetsAt: number;
   detail?: boolean;
 }) {
+  const t = useT();
   const now = useNow(60000);
   const expired = resetsAt > 0 && resetsAt * 1000 < now;
-  const n = expired ? 0 : Math.round(fraction * 100);
-  const when = expired ? 'Ya se renovó' : `Se renueva: ${formatMoment(resetsAt * 1000)}`;
+  const used = expired ? 0 : fraction;
+  const n = Math.round(used * 100);
+  const moment = formatMoment(resetsAt * 1000);
+  const when = expired ? t`Already renewed` : t`Renews: ${moment}`;
   return (
     <div title={when}>
       <div className="row" style={{ justifyContent: 'space-between' }}>
         <span className="muted">{name}</span>
-        <span>{n} %</span>
+        <span>{t`{${used}:percent}`}</span>
       </div>
       <div
         role="meter"

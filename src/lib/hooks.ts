@@ -1,5 +1,6 @@
 import { listen } from '@tauri-apps/api/event';
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
+import { type Problem, toProblem } from './problems';
 
 // Listens to a backend event with the latest version of the listener.
 export function useBackendEvent<T>(name: string, listener: (payload: T) => unknown) {
@@ -12,7 +13,7 @@ export function useBackendEvent<T>(name: string, listener: (payload: T) => unkno
 
 // Loads a value and refreshes it with no flicker and no stale answers.
 export function useLoad<T>(key: string, load: () => Promise<T>) {
-  const [loaded, setLoaded] = useState<{ key: string; data?: T; error?: string }>({ key });
+  const [loaded, setLoaded] = useState<{ key: string; data?: T; error?: Problem }>({ key });
   const latest = useRef({ key, load });
   const queue = useRef({ busy: false, again: false });
   useLayoutEffect(() => {
@@ -30,7 +31,7 @@ export function useLoad<T>(key: string, load: () => Promise<T>) {
       const asked = latest.current;
       const answer = await asked.load().then(
         (data) => ({ key: asked.key, data }),
-        (e) => ({ key: asked.key, error: String(e) }),
+        (e) => ({ key: asked.key, error: toProblem(e) }),
       );
       if (asked.key === latest.current.key) setLoaded(answer);
       else q.again = true;
@@ -38,7 +39,7 @@ export function useLoad<T>(key: string, load: () => Promise<T>) {
     q.busy = false;
   }, []);
   useEffect(() => void refresh(), [key, refresh]);
-  const current: { data?: T; error?: string } = loaded.key === key ? loaded : {};
+  const current: { data?: T; error?: Problem } = loaded.key === key ? loaded : {};
   return { data: current.data, error: current.error, refresh };
 }
 

@@ -1,8 +1,11 @@
+import { useT } from '@verbaly/react';
 import { useState } from 'react';
 import { useApp } from '../../app/context';
 import { AgentText } from '../../components/AgentText';
 import { StatusIcon } from '../../components/StatusLabel';
 import { api, type Task } from '../../lib/api';
+import { explain, toProblem } from '../../lib/problems';
+import { isEdit, requestTitle } from '../../lib/tasks';
 
 let lastDecision = 0;
 
@@ -15,7 +18,7 @@ const tooSoon = () => {
 
 // What the agent needs from the person, with all it takes to settle it in place.
 export function DecisionCard({
-  task: t,
+  task,
   inThread,
   onAdjust,
 }: {
@@ -24,10 +27,12 @@ export function DecisionCard({
   onAdjust: () => void;
 }) {
   const app = useApp();
+  const t = useT();
   const [denying, setDenying] = useState(false);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
-  const d = t.decision ?? {};
+  const d = task.decision ?? {};
+  const project = app.project(task.project)?.name;
   const waiting = app.tasks.filter((x) => x.status === 'permission').length;
 
   const run = async (f: () => Promise<unknown>, notice: string) => {
@@ -42,56 +47,56 @@ export function DecisionCard({
   const reply = (response: string) =>
     run(
       () =>
-        api.send(t.id, {
+        api.send(task.id, {
           text: response,
           images: [],
-          model: t.model,
-          effort: t.effort,
-          permissions: t.permissions,
+          model: task.model,
+          effort: task.effort,
+          permissions: task.permissions,
         }),
-      'Respuesta enviada.',
+      t`Answer sent.`,
     );
   const answerPermission = (allowed: boolean, always = false) =>
     run(
       () =>
         api
-          .answer(t.id, d.id!, allowed, text, always)
+          .answer(task.id, d.id!, allowed, text, always)
           .then(() => (always ? app.reload() : undefined)),
       allowed
         ? always
-          ? 'Permitido. No volverá a preguntar por este comando.'
-          : 'Permitido. El agente continúa.'
-        : 'Negado. No se ejecutó.',
+          ? t`Allowed. It will not ask about this command again.`
+          : t`Allowed. The agent continues.`
+        : t`Denied. It did not run.`,
     );
 
   const title = {
-    permission: d.title,
+    permission: requestTitle(t, d),
     question: d.question,
-    review: 'Terminó y espera tu revisión',
-    stopped: 'La tarea se detuvo',
-    queued: 'Espera un lugar para empezar',
+    review: t`Finished and waits for your review`,
+    stopped: t`The task stopped`,
+    queued: t`Waiting for a free slot`,
     running: '',
     done: '',
     cancelled: '',
-  }[t.status];
+  }[task.status];
   if (!title) return null;
 
   return (
-    <section className="decision" aria-label="Decisión pendiente">
+    <section className="decision" aria-label={t`Pending decision`}>
       <h3 className="request" style={{ margin: 0 }}>
-        <StatusIcon status={t.status} />
+        <StatusIcon status={task.status} />
         <span className="selectable">{title}</span>
       </h3>
 
-      {t.status === 'permission' && (
+      {task.status === 'permission' && (
         <>
           <div
             className="preview code selectable"
             tabIndex={0}
             role="region"
-            aria-label="Contenido de la solicitud"
+            aria-label={t`Contents of the request`}
           >
-            {d.tool === 'Edit' || d.tool === 'Write'
+            {isEdit(d)
               ? d.code?.split('\n').map((l, i) => (
                   <div key={i} className={{ '+': 'added', '-': 'removed' }[l[0]!]}>
                     {l}
@@ -102,7 +107,7 @@ export function DecisionCard({
           {d.detail && <p className="selectable">{d.detail}</p>}
           {denying && (
             <label>
-              Qué debería hacer en su lugar (opcional)
+              {t`What it should do instead (optional)`}
               <input
                 className="field"
                 autoFocus
@@ -125,10 +130,10 @@ export function DecisionCard({
                   disabled={busy}
                   onClick={() => void answerPermission(false)}
                 >
-                  Negar
+                  {t`Deny`}
                 </button>
                 <button className="button" onClick={() => setDenying(false)}>
-                  Volver
+                  {t`Back`}
                 </button>
               </>
             ) : (
@@ -138,19 +143,19 @@ export function DecisionCard({
                   disabled={busy}
                   onClick={() => void answerPermission(true)}
                 >
-                  Permitir
+                  {t`Allow`}
                 </button>
                 <button className="button" disabled={busy} onClick={() => setDenying(true)}>
-                  Negar
+                  {t`Deny`}
                 </button>
                 {d.command && (
                   <button
                     className="button"
                     disabled={busy}
-                    title={`Solo este comando exacto, en ${app.project(t.project)?.name}`}
+                    title={t`Only this exact command, in ${project}`}
                     onClick={() => void answerPermission(true, true)}
                   >
-                    Permitir siempre
+                    {t`Always allow`}
                   </button>
                 )}
               </>
@@ -159,7 +164,7 @@ export function DecisionCard({
         </>
       )}
 
-      {t.status === 'question' && (
+      {task.status === 'question' && (
         <>
           {!!d.options?.length && (
             <div className="actions">
@@ -178,19 +183,19 @@ export function DecisionCard({
           >
             <input
               className="field grow"
-              aria-label="Otra respuesta"
-              placeholder="Otra respuesta"
+              aria-label={t`Another answer`}
+              placeholder={t`Another answer`}
               value={text}
               onChange={(e) => setText(e.target.value)}
             />
             <button className="button" disabled={busy || !text.trim()}>
-              Responder
+              {t`Answer`}
             </button>
           </form>
         </>
       )}
 
-      {t.status === 'review' && (
+      {task.status === 'review' && (
         <>
           {d.summary && !inThread && (
             <div style={{ marginTop: 10 }}>
@@ -203,55 +208,59 @@ export function DecisionCard({
               disabled={busy}
               onClick={() =>
                 void run(
-                  () => api.close(t.id, true),
-                  `Terminada. Los cambios quedan en la rama ${t.branch}.`,
+                  () => api.close(task.id, true),
+                  t`Done. The changes stay on the branch ${task.branch}.`,
                 )
               }
             >
-              Marcar como terminada
+              {t`Mark as done`}
             </button>
-            {t.added + t.removed > 0 && (
-              <button className="button" onClick={() => app.openTask(t.id, 'changes')}>
-                Ver cambios
+            {task.added + task.removed > 0 && (
+              <button className="button" onClick={() => app.openTask(task.id, 'changes')}>
+                {t`See changes`}
               </button>
             )}
             <button className="button" onClick={onAdjust}>
-              Pedir ajustes
+              {t`Ask for adjustments`}
             </button>
           </div>
         </>
       )}
 
-      {t.status === 'stopped' && (
+      {task.status === 'stopped' && (
         <>
-          <p className="selectable">{d.reason}</p>
+          <p className="selectable">{explain(t, toProblem(d))}</p>
           <div className="actions">
             <button
               className="button primary"
               disabled={busy}
-              onClick={() => void run(() => api.resume(t.id), 'Tarea reanudada.')}
+              onClick={() =>
+                void run(
+                  () => api.resume(task.id, t`Go on from where you left off.`),
+                  t`Task resumed.`,
+                )
+              }
             >
-              Reanudar
+              {t`Resume`}
             </button>
             <button
               className="button"
               disabled={busy}
               onClick={() =>
-                void run(() => api.close(t.id, false), 'Tarea cancelada. La rama se conserva.')
+                void run(() => api.close(task.id, false), t`Task cancelled. The branch is kept.`)
               }
             >
-              Cancelar tarea
+              {t`Cancel task`}
             </button>
           </div>
         </>
       )}
 
-      {t.status === 'queued' && (
+      {task.status === 'queued' && (
         <p>
-          No hay lugar libre
-          {waiting > 0 &&
-            `: ${waiting === 1 ? 'un agente espera' : `${waiting} agentes esperan`} tu respuesta`}
-          . Empieza sola cuando termine un agente.
+          {waiting > 0
+            ? t`All slots are taken: {${waiting} | one: # agent waits | other: # agents wait} for your answer. It starts on its own when one finishes.`
+            : t`All slots are taken. It starts on its own when an agent finishes.`}
         </p>
       )}
     </section>

@@ -4,9 +4,12 @@ pub mod db;
 pub mod engine;
 pub mod git;
 pub mod permissions;
+pub mod problem;
 mod update;
 
 use engine::{Engine, Event};
+use problem::{Problem, Reason};
+use serde_json::json;
 use std::{
     process::Command,
     sync::Arc,
@@ -14,10 +17,9 @@ use std::{
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 use tauri::{Emitter, Manager, WebviewWindowBuilder};
-use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 use tauri_plugin_notification::NotificationExt;
 
-pub type Res<T> = Result<T, String>;
+pub type Res<T> = Result<T, Problem>;
 
 pub fn now() -> i64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis() as i64)
@@ -43,27 +45,50 @@ fn forward(app: &tauri::AppHandle, e: Event) {
         Event::Tasks => app.emit("tasks", ()),
         Event::Usage => app.emit("usage", ()),
         Event::Conversation(id) => app.emit("conversation", id),
-        Event::Notice { task, title, body } => {
+        Event::Notice { task, title, status, decision } => {
             let focused =
                 app.get_webview_window("main").is_some_and(|v| v.is_focused().unwrap_or(false));
-            if !focused {
-                let _ =
-                    app.notification().builder().title(title).body(body).extra("task", task).show();
+            if focused {
+                return;
             }
-            Ok(())
+            // The window writes it, in its language, and asks for it with `notify`.
+            app.emit(
+                "notice",
+                json!({"task": task, "title": title, "status": status, "decision": decision}),
+            )
         }
     };
 }
 
-fn start(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
+/// Why there is no engine: the window opens all the same and explains it.
+pub struct StartupProblem(pub Problem);
+
+fn open_engine(app: &tauri::App) -> Res<Arc<Engine>> {
+    let unavailable = |e: &dyn std::fmt::Display| Reason::HomeUnavailable.with(e);
     let home = match std::env::var_os("LACRAX_HOME") {
         Some(c) => c.into(),
-        None => app.path().home_dir()?.join(".lacrax"),
+        None => app.path().home_dir().map_err(|e| unavailable(&e))?.join(".lacrax"),
     };
+    let program = std::env::current_exe().map_err(|e| unavailable(&e))?;
     let handle = app.handle().clone();
-    let engine =
-        Arc::new(Engine::new(home, std::env::current_exe()?, move |e| forward(&handle, e))?);
-    app.manage(engine.clone());
+    Ok(Arc::new(Engine::new(home, program, move |e| forward(&handle, e))?))
+}
+
+fn start(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
+    match open_engine(app) {
+        Ok(engine) => {
+            app.manage(engine.clone());
+            thread::spawn(move || {
+                loop {
+                    engine.tick();
+                    thread::sleep(Duration::from_millis(400));
+                }
+            });
+        }
+        Err(problem) => {
+            app.manage(StartupProblem(problem));
+        }
+    }
     let handle = app.handle().clone();
     app.notification().on_action(move |a| {
         bring_to_front(&handle);
@@ -71,26 +96,9 @@ fn start(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
             let _ = handle.emit("open-task", task);
         }
     })?;
-    // Here and not by Tauri ("create": false): without an engine it would be an empty window.
+    // Here and not by Tauri ("create": false): it asks for the engine as soon as it opens.
     WebviewWindowBuilder::from_config(app.handle(), &app.config().app.windows[0])?.build()?;
-    thread::spawn(move || {
-        loop {
-            engine.tick();
-            thread::sleep(Duration::from_millis(400));
-        }
-    });
     Ok(())
-}
-
-/// The program has no console: a failure that is not shown looks like nothing happened.
-fn explain_and_exit(app: &tauri::AppHandle, reason: String) {
-    let handle = app.clone();
-    app.dialog()
-        .message(reason)
-        .title("Lacrax no se pudo abrir")
-        .kind(MessageDialogKind::Error)
-        .buttons(MessageDialogButtons::OkCustom("Cerrar".into()))
-        .show(move |_| handle.exit(1));
 }
 
 pub fn run() {
@@ -101,12 +109,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(update::FoundUpdate::default())
-        .setup(|app| {
-            if let Err(reason) = start(app) {
-                explain_and_exit(app.handle(), reason.to_string());
-            }
-            Ok(())
-        })
+        .setup(|app| start(app))
         .invoke_handler(tauri::generate_handler![
             commands::load_state,
             commands::claude_info,
@@ -128,8 +131,9 @@ pub fn run() {
             commands::revoke_command,
             commands::external_sessions,
             commands::check_update,
+            commands::notify,
             commands::install_update
         ])
         .run(tauri::generate_context!())
-        .expect("no se pudo abrir Lacrax");
+        .expect("Lacrax could not open");
 }

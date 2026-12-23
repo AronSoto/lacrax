@@ -13,6 +13,7 @@ pnpm check --rust              # its other half: clippy and the suite
 pnpm typecheck                 # TypeScript 7 native (tsc)
 pnpm lint                      # eslint
 pnpm lint:rust                 # clippy, warnings are errors
+pnpm texts                     # extracts the new texts of the interface into locales/
 pnpm format                    # prettier and cargo fmt; CI runs pnpm format:check
 pnpm test                      # the Rust suite
 pnpm test many_at_once         # one test
@@ -29,15 +30,16 @@ node scripts/version.mjs       # the version, and whether every file agrees
 - `src/`: the interface.
   - `app/`: the shell of the window, its state (`useAppState`) and the context every screen reads (`useApp`).
   - `features/`: one folder per part of the product (`inbox`, `task`, `settings`, `shell`). `components/`: pieces that more than one feature uses.
-  - `lib/`: `api.ts` (the only door to the backend), hooks, and how tasks and dates read. `styles/`: `tokens.css` and one file per area.
+  - `lib/`: `api.ts` (the only door to the backend), hooks, the language (`i18n.ts`), and how tasks, problems and dates read. `styles/`: `tokens.css` and one file per area.
 - `src-tauri/src/`: the backend.
   - `engine.rs` creates tasks, watches their processes and decides their status. It knows nothing of the window.
   - `claude/` is the only place that knows Claude Code: `cli.rs` launches it, `events.rs` reads what it says.
   - `permissions.rs` is the permission hook, which is the program itself: `lacrax.exe permission ...`.
-  - `update.rs`: finds a new version of Lacrax and installs it.
+  - `problem.rs`: everything that can go wrong, by its name. `update.rs`: finds a new version of Lacrax and installs it.
   - `git.rs` and `db.rs`: worktrees, changes, files and history. `commands.rs`: what the window can ask for, the other half of `src/lib/api.ts`.
 - `src-tauri/tests/`: end-to-end runs of the engine with real processes.
 - `scripts/`: the check, the version, what a release says, when it goes out and what the installed ones read to update, the icons and screenshots, and the start time and memory the README promises. `assets/`: the logo and the images of the README.
+- `locales/`: the texts in each language, written by Verbaly. `verbaly.lock` goes with them.
 - `changelog/CHANGELOG.md`: one entry per version, newest first.
 
 ## Rules every change keeps
@@ -53,7 +55,9 @@ node scripts/version.mjs       # the version, and whether every file agrees
 
 ## Writing
 
-- **Code, comments and documents in English. The interface in Spanish**, in plain words: "tarea" and not "run", "copia" and not "worktree".
+- **Everything in English**: code, comments, documents and the texts of the interface, which are written where they are used, inside `` t`...` ``. Plain words: "task" and not "run", "copy" and not "worktree".
+- **Every text has its Spanish** in `locales/es.json`, through [Verbaly](https://verbaly.dev): `pnpm texts` extracts what is new, and `pnpm check` fails while a translation is missing. Name the function `t` and nothing else `t` next to it.
+- **The backend never writes a sentence for the person.** It sends a `Reason` (`problem.rs`) or a kind, and the window gives it its words (`src/lib/problems.ts`, `src/lib/tasks.ts`).
 - **A comment is one line of at most 100 characters**, and only for a constraint the code cannot show. The longer why goes to the changelog.
 - **No em dash and no en dash** anywhere: use a comma, a colon, parentheses or a new sentence.
 - **An error says what happened and what to do.** A button says what it does.

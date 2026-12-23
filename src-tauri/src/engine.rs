@@ -5,6 +5,7 @@ use crate::{
     claude::{self, EventReader, Launch, Message, Usage},
     db::{Db, Project, Settings, Status, Task, Turn},
     git, now, permissions,
+    problem::{Problem, Reason},
 };
 use base64::{Engine as _, prelude::BASE64_STANDARD};
 use serde::{Deserialize, Serialize};
@@ -27,7 +28,8 @@ pub enum Event {
     Notice {
         task: String,
         title: String,
-        body: String,
+        status: Status,
+        decision: Value,
     },
 }
 
@@ -76,7 +78,7 @@ impl Engine {
         notify: impl Fn(Event) + Send + Sync + 'static,
     ) -> Res<Self> {
         fs::create_dir_all(&home)
-            .map_err(|e| format!("No se pudo crear {}: {e}", home.display()))?;
+            .map_err(|e| Reason::HomeUnavailable.with(format!("{}: {e}", home.display())))?;
         let db = Mutex::new(Db::open(&home.join("lacrax.db"))?);
         let program = permission_helper(&home, &program).unwrap_or(program);
         Ok(Self {
@@ -122,23 +124,20 @@ impl Engine {
             .map_or_else(|| path.clone(), |n| n.to_string_lossy().into_owned());
         let db = self.db();
         db.add_project(&Project { id: Uuid::new_v4().to_string(), name, path: path.clone() })?;
-        db.projects()?
-            .into_iter()
-            .find(|p| p.path == path)
-            .ok_or_else(|| "No se pudo guardar el proyecto.".into())
+        db.projects()?.into_iter().find(|p| p.path == path).ok_or(Reason::ProjectNotSaved.into())
     }
 
     pub fn create(&self, project: &str, p: Prompt) -> Res<Task> {
         let text = p.text.trim();
         if text.is_empty() {
-            return Err("Escribe qué necesitas para crear la tarea.".into());
+            return Err(Reason::PromptEmpty.into());
         }
         let proj = self
             .db()
             .projects()?
             .into_iter()
             .find(|x| x.id == project)
-            .ok_or("Elige un proyecto.")?;
+            .ok_or(Reason::ProjectMissing)?;
         let repo = Path::new(&proj.path);
         let turn = self.prepare_turn(text, &p.images)?;
         let creating = self.creating.lock().unwrap_or_else(|e| e.into_inner());
@@ -188,14 +187,11 @@ impl Engine {
     pub fn send(&self, id: &str, p: Prompt) -> Res<()> {
         let t = self.db().task(id)?;
         if matches!(t.status, Status::Queued | Status::Running | Status::Permission) {
-            return Err(
-                "El agente sigue trabajando. Espera a que termine o detenlo para escribirle."
-                    .into(),
-            );
+            return Err(Reason::TaskBusy.into());
         }
         let text = p.text.trim();
         if text.is_empty() {
-            return Err("Escribe un mensaje para continuar.".into());
+            return Err(Reason::PromptEmpty.into());
         }
         let turn = self.prepare_turn(text, &p.images)?;
         {
@@ -210,10 +206,11 @@ impl Engine {
         Ok(())
     }
 
-    pub fn resume(&self, id: &str) -> Res<()> {
+    /// `text` is what the agent reads to go on, in the person's language.
+    pub fn resume(&self, id: &str, text: &str) -> Res<()> {
         let t = self.db().task(id)?;
         let text = if t.session_started {
-            "Continúa donde quedaste.".to_owned()
+            text.to_owned()
         } else {
             // It never got to start: the original instruction goes again.
             self.db().turns(id)?.first().map(|t| t.instruction.clone()).unwrap_or_default()
@@ -234,13 +231,13 @@ impl Engine {
     fn prepare_turn(&self, text: &str, images: &[ImageAttachment]) -> Res<Turn> {
         let id = Uuid::new_v4().to_string();
         let run = self.run(&id);
-        let failed = |e: std::io::Error| format!("No se pudo guardar la instrucción: {e}");
+        let failed = |e: std::io::Error| Reason::PromptNotSaved.with(e);
         fs::create_dir_all(&run).map_err(failed)?;
         let mut full = text.to_owned();
         if !images.is_empty() {
             let dir = run.join("attachments");
             fs::create_dir_all(&dir).map_err(failed)?;
-            full.push_str("\n\nImágenes adjuntas (ábrelas para verlas):");
+            full.push_str("\n\nAttached images (open them to see them):");
             for (i, image) in images.iter().enumerate() {
                 let ext = match image.mime.as_str() {
                     "image/png" => "png",
@@ -248,13 +245,11 @@ impl Engine {
                     "image/gif" => "gif",
                     "image/webp" => "webp",
                     _ => {
-                        return Err("Solo se pueden adjuntar imágenes PNG, JPG, GIF o WebP.".into());
+                        return Err(Reason::ImageType.into());
                     }
                 };
                 let path = dir.join(format!("{}.{ext}", i + 1));
-                let data = BASE64_STANDARD
-                    .decode(&image.data)
-                    .map_err(|_| "Una de las imágenes está dañada.".to_string())?;
+                let data = BASE64_STANDARD.decode(&image.data).map_err(|_| Reason::ImageDamaged)?;
                 fs::write(&path, data).map_err(failed)?;
                 full.push_str(&format!("\n- {}", path.display()));
             }
@@ -280,7 +275,7 @@ impl Engine {
     ) -> Res<()> {
         let t = self.db().task(id)?;
         if t.status != Status::Permission || t.decision["id"] != request {
-            return Err("Esa solicitud ya no está pendiente.".into());
+            return Err(Reason::RequestGone.into());
         }
         let turn = self.last_turn(id)?;
         permissions::answer(&self.run(&turn.id), request, allow, message)?;
@@ -300,19 +295,14 @@ impl Engine {
         let _step = self.lock_step();
         let turn = self.last_turn(id)?;
         claude::stop(turn.pid, turn.started_at);
-        self.finish_turn(
-            &t,
-            &turn,
-            Status::Stopped,
-            json!({"reason": "La detuviste. Lo avanzado está guardado."}),
-        )
+        self.finish_turn(&t, &turn, Status::Stopped, json!(Problem::from(Reason::StoppedByPerson)))
     }
 
     /// Closes a task that needs nothing else: done or cancelled.
     pub fn close(&self, id: &str, done: bool) -> Res<()> {
         let t = self.db().task(id)?;
         if matches!(t.status, Status::Queued | Status::Running | Status::Permission) {
-            return Err("Detén la tarea antes de cerrarla.".into());
+            return Err(Reason::TaskOpen.into());
         }
         self.db().set_status(
             id,
@@ -324,7 +314,7 @@ impl Engine {
     }
 
     fn last_turn(&self, task: &str) -> Res<Turn> {
-        self.db().turns(task)?.pop().ok_or_else(|| "La tarea no tiene mensajes.".into())
+        self.db().turns(task)?.pop().ok_or(Reason::TaskEmpty.into())
     }
 
     pub fn conversation(&self, id: &str) -> Res<Vec<Message>> {
@@ -334,15 +324,10 @@ impl Engine {
         };
         let mut v = Vec::new();
         for turn in turns {
-            let attached = match turn.images {
-                0 => String::new(),
-                1 => "1 imagen adjunta".into(),
-                n => format!("{n} imágenes adjuntas"),
-            };
             v.push(Message {
                 kind: "user",
                 text: turn.instruction.clone(),
-                result: attached,
+                images: turn.images,
                 ..Default::default()
             });
             self.with_reader(&t, &turn.id, |l| {
@@ -381,7 +366,7 @@ impl Engine {
         let tasks = self.db().tasks().unwrap_or_default();
         for t in tasks.iter().filter(|t| matches!(t.status, Status::Running | Status::Permission)) {
             if let Err(e) = self.check(t) {
-                eprintln!("task {}: {e}", t.id);
+                eprintln!("task {}: {e:?}", t.id);
             }
         }
         self.dispatch_now();
@@ -421,7 +406,7 @@ impl Engine {
         }
         if !live {
             let (status, decision) = match finish {
-                Some(f) if f.error => (Status::Stopped, json!({"reason": reason_text(&f.text)})),
+                Some(f) if f.error => (Status::Stopped, json!(claude_said(&f.text))),
                 Some(f) => match claude::split_question(&f.text) {
                     (_, Some(p)) => (Status::Question, json!(p)),
                     (text, None) => {
@@ -430,12 +415,12 @@ impl Engine {
                 },
                 None => {
                     let err = fs::read_to_string(run.join("err.log")).unwrap_or_default();
-                    let m = if initialized || err.trim().is_empty() {
-                        "El proceso se cerró a mitad del trabajo. Lo avanzado está guardado.".into()
+                    let problem = if initialized || err.trim().is_empty() {
+                        Reason::ProcessClosed.into()
                     } else {
-                        reason_text(&err)
+                        claude_said(&err)
                     };
-                    (Status::Stopped, json!({"reason": m}))
+                    (Status::Stopped, json!(problem))
                 }
             };
             return self.finish_turn(t, &turn, status, decision);
@@ -495,8 +480,15 @@ impl Engine {
             return Ok(());
         }
         (self.notify)(Event::Tasks);
-        if let Some(body) = notice_text(status, &decision, &a) {
-            (self.notify)(Event::Notice { task: t.id.clone(), title: t.title.clone(), body });
+        let wanted = match status {
+            Status::Permission | Status::Question => a.notify_decision,
+            Status::Review => a.notify_done,
+            Status::Stopped => a.notify_error,
+            _ => false,
+        };
+        if wanted {
+            let (task, title) = (t.id.clone(), t.title.clone());
+            (self.notify)(Event::Notice { task, title, status, decision });
         }
         Ok(())
     }
@@ -516,7 +508,7 @@ impl Engine {
         for t in queue.into_iter().take(max_running.saturating_sub(active)) {
             let r = self.start(&t);
             if let Err(e) = r {
-                let _ = self.change_status(&t, Status::Stopped, json!({"reason": e}));
+                let _ = self.change_status(&t, Status::Stopped, json!(e));
             }
         }
     }
@@ -569,32 +561,16 @@ fn permission_helper(home: &Path, program: &Path) -> std::io::Result<PathBuf> {
     Ok(helper)
 }
 
-fn notice_text(status: Status, decision: &Value, a: &Settings) -> Option<String> {
-    let field = |k: &str| claude::truncate_text(decision[k].as_str().unwrap_or_default(), 180);
-    let (what, body) = match status {
-        Status::Permission if a.notify_decision => {
-            let is_edit = matches!(decision["tool"].as_str(), Some("Edit" | "Write"));
-            (field("title"), field(if is_edit { "detail" } else { "code" }))
-        }
-        Status::Question if a.notify_decision => ("Tiene una pregunta".into(), field("question")),
-        Status::Review if a.notify_done => ("Terminó y espera tu revisión".into(), String::new()),
-        Status::Stopped if a.notify_error => ("Se detuvo".into(), field("reason")),
-        _ => return None,
-    };
-    Some(if body.is_empty() { what } else { format!("{what}\n{body}") })
-}
-
 fn valid_mode(p: &str) -> Res<&str> {
     match p {
         "" => Ok("default"),
         "default" | "acceptEdits" | "plan" => Ok(p),
-        _ => Err("Ese modo de permisos no está disponible en Lacrax.".into()),
+        _ => Err(Reason::PermissionMode.into()),
     }
 }
 
-fn reason_text(text: &str) -> String {
-    let t = claude::truncate_text(text.trim(), 400);
-    if t.is_empty() { "Claude Code terminó con un error.".into() } else { t }
+fn claude_said(text: &str) -> Problem {
+    Reason::ClaudeError.with(claude::truncate_text(text.trim(), 400))
 }
 
 /// A short, safe name for the branch: "Añadir envío" becomes "anadir-envio".
@@ -633,18 +609,6 @@ mod tests {
         assert_eq!(super::slug("Añadir envío: ¿ya?"), "anadir-envio-ya");
         assert_eq!(super::slug("¿¿??"), "task");
         assert_eq!(super::slug("../../etc && rm"), "etc-rm");
-    }
-
-    #[test]
-    fn a_notice_of_an_edit_names_the_file_and_not_its_code() {
-        use super::*;
-        let body = |tool: &str, code: &str, detail: &str| {
-            let d = json!({"title": "Asks", "tool": tool, "code": code, "detail": detail});
-            notice_text(Status::Permission, &d, &Settings::default()).unwrap()
-        };
-        assert_eq!(body("Edit", "- a\n+ b", "src/a.rs"), "Asks\nsrc/a.rs");
-        assert_eq!(body("Write", "+ b", "src/b.rs"), "Asks\nsrc/b.rs");
-        assert_eq!(body("Bash", "npm test", "Run tests"), "Asks\nnpm test");
     }
 
     #[test]

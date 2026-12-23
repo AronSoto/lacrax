@@ -1,3 +1,4 @@
+import { useT } from '@verbaly/react';
 import { TriangleAlert, X } from 'lucide-react';
 import { ResizeHandle } from '../components/ResizeHandle';
 import { InboxView } from '../features/inbox/InboxView';
@@ -8,12 +9,17 @@ import { Sidebar } from '../features/shell/Sidebar';
 import { TitleBar } from '../features/shell/TitleBar';
 import { NewTaskDialog } from '../features/task/NewTaskDialog';
 import { TaskView } from '../features/task/TaskView';
+import { api } from '../lib/api';
 import { useMedia } from '../lib/hooks';
+import { explain } from '../lib/problems';
 import { isActive } from '../lib/tasks';
 import { AppContext } from './context';
 import { useAppState } from './useAppState';
 
+const RELEASES = 'https://github.com/AronSoto/lacrax/releases';
+
 export function App() {
+  const t = useT();
   const { value, openTab, setOpenTab, dialog, setDialog, notice, error, setError } = useAppState();
   const isWide = useMedia('(min-width: 1001px)');
 
@@ -24,19 +30,24 @@ export function App() {
         <div className="empty" role={error ? 'alert' : 'status'}>
           {error ? (
             <>
-              <h2>Lacrax no pudo abrir tu historial</h2>
-              <p>{error}</p>
+              <h2>{t`Lacrax could not open`}</h2>
+              <p className="selectable">{explain(t, error)}</p>
+              {(error.reason === 'history_newer' || error.reason === 'history_migration') && (
+                <button className="button primary" onClick={() => void api.openLink(RELEASES)}>
+                  {t`See the versions`}
+                </button>
+              )}
             </>
           ) : (
-            'Abriendo Lacrax…'
+            t`Opening Lacrax…`
           )}
         </div>
       </div>
     );
   }
   const { claude, settings, tasks } = value;
-  const task = openTab && tasks.find((t) => t.id === openTab.id);
-  const active = tasks.filter((t) => isActive(t) && t.status !== 'queued').length;
+  const task = openTab && tasks.find((x) => x.id === openTab.id);
+  const active = tasks.filter((x) => isActive(x) && x.status !== 'queued').length;
   return (
     <AppContext.Provider value={value}>
       <div className={`app ${settings.density}`}>
@@ -44,7 +55,7 @@ export function App() {
         <div className="body">
           <Sidebar width={settings.sidebar_width} inTask={!!task} />
           <ResizeHandle
-            name="Ancho de la barra lateral"
+            name={t`Width of the sidebar`}
             value={settings.sidebar_width}
             min={190}
             max={360}
@@ -54,11 +65,11 @@ export function App() {
             {error && (
               <div className="error-banner" role="alert">
                 <TriangleAlert size={16} className="red" aria-hidden />
-                <span className="grow selectable">{error}</span>
+                <span className="grow selectable">{explain(t, error)}</span>
                 <button
                   className="icon-button"
-                  aria-label="Cerrar aviso"
-                  onClick={() => setError('')}
+                  aria-label={t`Close notice`}
+                  onClick={() => setError(null)}
                 >
                   <X size={16} />
                 </button>
@@ -79,7 +90,7 @@ export function App() {
           {!task && isWide && value.selected && (
             <>
               <ResizeHandle
-                name="Ancho del detalle"
+                name={t`Width of the details`}
                 value={settings.details_width}
                 min={320}
                 max={620}
@@ -99,12 +110,10 @@ export function App() {
             {claude
               ? claude.version
                 ? `Claude Code ${claude.version}`
-                : 'Claude Code no disponible'
-              : 'Buscando Claude Code…'}
+                : t`Claude Code is not available`
+              : t`Looking for Claude Code…`}
           </span>
-          <span>
-            {active} de {settings.max_running} agentes en curso
-          </span>
+          <span>{t`${active} of ${settings.max_running} agents running`}</span>
           <span role="status">{notice}</span>
         </footer>
       </div>

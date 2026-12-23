@@ -1,0 +1,10 @@
+{
+  "_readme": "Written by Verbaly: the source text each translation was made for, which ones are drafts, and which languages migrate converted. Commit it with your catalogs and never edit it: deleting it marks every draft as reviewed.",
+  "version": 1,
+  "fingerprints": {
+    "es": {
+      "filter.all": "pSrOQg8h.r_TRnW7k",
+      "filter.stopped": "Gk9jCsG2.r8gCPGs2"
+    }
+  }
+}

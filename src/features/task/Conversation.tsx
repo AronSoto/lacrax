@@ -1,34 +1,37 @@
+import { useT } from '@verbaly/react';
 import { LoaderCircle } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { AgentText } from '../../components/AgentText';
 import { ChangeCount } from '../../components/ChangeCount';
 import type { Message, Task } from '../../lib/api';
 import { useMedia } from '../../lib/hooks';
-import { verbFor, wasDenied } from '../../lib/tasks';
+import { explain, type Problem } from '../../lib/problems';
+import { verbFor } from '../../lib/tasks';
 import { DecisionCard } from './DecisionCard';
 import { TaskFacts } from './TaskFacts';
 
 export function Conversation({
-  task: t,
+  task,
   messages,
   error,
   onAdjust,
 }: {
   task: Task;
   messages?: Message[];
-  error?: string;
+  error?: Problem;
   onAdjust: () => void;
 }) {
+  const t = useT();
   const container = useRef<HTMLDivElement>(null);
   const atBottom = useRef(true);
   const isWide = useMedia('(min-width: 1180px)');
   // Follows live text only when the person was already at the bottom.
   useLayoutEffect(() => {
     if (atBottom.current) container.current?.scrollTo({ top: container.current.scrollHeight });
-  }, [messages, t.status]);
+  }, [messages, task.status]);
   useEffect(() => {
     atBottom.current = true;
-  }, [t.id]);
+  }, [task.id]);
   const last = messages?.at(-1);
   return (
     <>
@@ -44,27 +47,27 @@ export function Conversation({
         <div className="thread">
           {error && (
             <p className="red" role="alert">
-              {error}
+              {explain(t, error)}
             </p>
           )}
-          {!messages && !error && <p className="muted">Cargando la conversación…</p>}
+          {!messages && !error && <p className="muted">{t`Loading the conversation…`}</p>}
           {messages?.map((x, i) => (
-            <MessageItem key={i} message={x} lastRefresh={t.status === 'permission'} />
+            <MessageItem key={i} message={x} lastRefresh={task.status === 'permission'} />
           ))}
-          {t.status === 'running' && !last?.live && (
+          {task.status === 'running' && !last?.live && (
             <p className="row muted" role="status">
               <LoaderCircle size={16} className="spin" aria-hidden />
-              Pensando…
+              {t`Thinking…`}
             </p>
           )}
           <div style={{ fontSize: 13 }}>
-            <DecisionCard inThread task={t} onAdjust={onAdjust} />
+            <DecisionCard inThread task={task} onAdjust={onAdjust} />
           </div>
         </div>
       </div>
       {isWide && (
         <aside
-          aria-label="Datos de la tarea"
+          aria-label={t`Task facts`}
           style={{
             flex: '0 0 270px',
             padding: '22px 20px',
@@ -72,11 +75,11 @@ export function Conversation({
             overflow: 'auto',
           }}
         >
-          <TaskFacts task={t} />
+          <TaskFacts task={task} />
           <dl className="facts" style={{ marginTop: 7 }}>
-            <dt>Cambios</dt>
+            <dt>{t`Changes`}</dt>
             <dd>
-              <ChangeCount added={t.added} removed={t.removed} />
+              <ChangeCount added={task.added} removed={task.removed} />
             </dd>
           </dl>
         </aside>
@@ -86,33 +89,46 @@ export function Conversation({
 }
 
 function MessageItem({ message: x, lastRefresh }: { message: Message; lastRefresh: boolean }) {
+  const t = useT();
   if (x.kind === 'user')
     return (
       <div className="user selectable">
         {x.text}
-        {x.result && <small>{x.result}</small>}
+        {x.images > 0 && (
+          <small>{t`{${x.images} | one: # image attached | other: # images attached}`}</small>
+        )}
       </div>
     );
   if (x.kind === 'text') return <AgentText>{x.text}</AgentText>;
-  const denied = wasDenied(x);
+  const denial = {
+    '': '',
+    person: x.result ? t`You denied it and asked: ${x.result}` : t`You denied it.`,
+    time: t`Nobody answered in time, so it was denied.`,
+  }[x.denied];
   return (
     <details className="action">
       <summary>
-        <span>{verbFor(x)}</span>
-        <span className={`grow code truncate ${x.error && !denied ? 'red' : ''}`} title={x.text}>
+        <span>{verbFor(t, x)}</span>
+        <span className={`grow code truncate ${x.error && !denial ? 'red' : ''}`} title={x.text}>
           {x.text.split('\n')[0]}
         </span>
-        {x.live && lastRefresh && <span className="brand-text">Espera tu permiso</span>}
+        {x.live && lastRefresh && (
+          <span className="brand-text">{t`Waits for your permission`}</span>
+        )}
         {x.live && !lastRefresh && (
-          <LoaderCircle size={14} className="spin muted" aria-label="En marcha" />
+          <LoaderCircle size={14} className="spin muted" aria-label={t`Running`} />
         )}
         {x.error &&
-          (denied ? <span className="muted">Negado</span> : <span className="red">Falló</span>)}
+          (denial ? (
+            <span className="muted">{t`Denied`}</span>
+          ) : (
+            <span className="red">{t`Failed`}</span>
+          ))}
       </summary>
       <pre className="code selectable">
         {[
           x.text.includes('\n') ? x.text : '',
-          x.result || (x.live ? 'Todavía sin resultado.' : 'Sin salida.'),
+          denial || x.result || (x.live ? t`No result yet.` : t`No output.`),
         ]
           .filter(Boolean)
           .join('\n\n')}

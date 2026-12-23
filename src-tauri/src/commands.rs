@@ -1,15 +1,17 @@
 //! What the window can ask for. `src/lib/api.ts` is its other half.
 
 use crate::{
-    Res, claude,
+    Res, StartupProblem, claude,
     db::{Project, Settings, Task},
     engine::{AppState, Engine, Prompt},
     git, no_window,
+    problem::{Problem, Reason},
     update::{self, FoundUpdate},
 };
 use serde::Serialize;
 use std::{path::Path, process::Command, sync::Arc};
-use tauri::State;
+use tauri::{AppHandle, Manager, State};
+use tauri_plugin_notification::NotificationExt;
 use tauri_plugin_opener::OpenerExt;
 
 type Backend<'a> = State<'a, Arc<Engine>>;
@@ -18,20 +20,25 @@ type Backend<'a> = State<'a, Arc<Engine>>;
 pub struct ClaudeInfo {
     path: String,
     version: String,
-    error: String,
+    error: Option<Problem>,
 }
 
 #[tauri::command(async)]
-pub fn load_state(engine: Backend) -> Res<AppState> {
-    engine.load_state()
+pub fn load_state(app: AppHandle) -> Res<AppState> {
+    match app.try_state::<Arc<Engine>>() {
+        Some(engine) => engine.load_state(),
+        None => Err(app.state::<StartupProblem>().0.clone()),
+    }
 }
 
 #[tauri::command(async)]
 pub fn claude_info(engine: Backend) -> ClaudeInfo {
     let r = engine.claude().and_then(|p| Ok((p.display().to_string(), claude::version(&p)?)));
     match r {
-        Ok((path, version)) => ClaudeInfo { path, version, error: String::new() },
-        Err(error) => ClaudeInfo { path: String::new(), version: String::new(), error },
+        Ok((path, version)) => ClaudeInfo { path, version, error: None },
+        Err(error) => {
+            ClaudeInfo { path: String::new(), version: String::new(), error: Some(error) }
+        }
     }
 }
 
@@ -68,8 +75,8 @@ pub fn stop_task(engine: Backend, task: String) -> Res<()> {
 }
 
 #[tauri::command(async)]
-pub fn resume_task(engine: Backend, task: String) -> Res<()> {
-    engine.resume(&task)
+pub fn resume_task(engine: Backend, task: String, text: String) -> Res<()> {
+    engine.resume(&task, &text)
 }
 
 #[tauri::command(async)]
@@ -117,16 +124,16 @@ pub fn open_editor(engine: Backend, task: String) -> Res<()> {
         _ => "code.cmd",
     };
     no_window(&mut Command::new(program)).arg(&t.folder).spawn().map(drop).map_err(|_| {
-        format!("No encontré {} en este PC.", if editor == "cursor" { "Cursor" } else { "VS Code" })
+        Reason::EditorMissing.with(if editor == "cursor" { "Cursor" } else { "VS Code" })
     })
 }
 
 #[tauri::command(async)]
-pub fn open_link(app: tauri::AppHandle, url: String) -> Res<()> {
+pub fn open_link(app: AppHandle, url: String) -> Res<()> {
     if !url.starts_with("https://") && !url.starts_with("http://") {
-        return Err("Ese enlace no es una página web.".into());
+        return Err(Reason::LinkInvalid.into());
     }
-    app.opener().open_url(url, None::<&str>).map_err(|e| e.to_string())
+    app.opener().open_url(url, None::<&str>).map_err(|e| Reason::LinkFailed.with(e))
 }
 
 #[tauri::command(async)]
@@ -145,14 +152,18 @@ pub fn external_sessions(engine: Backend) -> Res<Vec<claude::ExternalSession>> {
 }
 
 #[tauri::command]
-pub async fn check_update(
-    app: tauri::AppHandle,
-    found: State<'_, FoundUpdate>,
-) -> Res<Option<String>> {
+pub async fn check_update(app: AppHandle, found: State<'_, FoundUpdate>) -> Res<Option<String>> {
     update::check(&app, &found).await
 }
 
 #[tauri::command]
-pub async fn install_update(app: tauri::AppHandle, found: State<'_, FoundUpdate>) -> Res<()> {
+pub async fn install_update(app: AppHandle, found: State<'_, FoundUpdate>) -> Res<()> {
     update::install(&app, &found).await
+}
+
+/// A Windows notice, already written by the window. A click on it opens its task.
+#[tauri::command(async)]
+pub fn notify(app: AppHandle, task: String, title: String, body: String) -> Res<()> {
+    let notice = app.notification().builder().title(title).body(body).extra("task", task);
+    notice.show().map_err(|e| Reason::NoticeFailed.with(e))
 }

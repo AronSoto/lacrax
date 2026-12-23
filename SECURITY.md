@@ -23,7 +23,7 @@ What Claude Code allows through its own settings, without asking, does not go th
 
 - Lacrax never asks for, reads or stores your credentials. It uses the Claude Code you already have installed.
 - Tasks, conversations and images stay on your machine, in `~/.lacrax`. There are no accounts, no telemetry and no server of ours.
-- To know if there is a new version, Lacrax reads a file from GitHub Releases when it opens and every six hours. It sends nothing about you or your tasks, and it can be turned off in Configuración, General.
+- To know if there is a new version, Lacrax reads a file from GitHub Releases when it opens and every six hours. It sends nothing about you or your tasks, and it can be turned off in Settings, General.
 
 ## Downloads
 

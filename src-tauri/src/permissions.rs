@@ -1,6 +1,10 @@
 //! The hook leaves its request on disk and waits. Any failure or silence ends in "denied".
 
-use crate::{Res, claude::relative_path};
+use crate::{
+    Res,
+    claude::{relative_path, truncate_text},
+    problem::Reason,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{
@@ -15,11 +19,13 @@ use uuid::Uuid;
 #[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
 pub struct PermissionRequest {
     pub id: String,
-    pub tool: String,
-    pub title: String,
+    /// "command", "edit", "write", "read", "web_page", "web_search", "plan" or "tool"
+    pub kind: String,
     /// What is being approved, whole: a command, a change or an address.
     pub code: String,
     pub detail: String,
+    /// The same in a few words, for a notice.
+    pub subject: String,
     /// Only for commands: lets this exact one be remembered.
     pub command: Option<String>,
 }
@@ -29,21 +35,35 @@ pub fn write_whole(path: &Path, text: &[u8]) -> Res<()> {
     let tmp = path.with_extension("tmp");
     fs::write(&tmp, text)
         .and_then(|_| fs::rename(&tmp, path))
-        .map_err(|e| format!("No se pudo guardar {}: {e}", path.display()))
+        .map_err(|e| Reason::FileNotSaved.with(format!("{}: {e}", path.display())))
 }
 
 fn folder(run: &Path) -> PathBuf {
     run.join("permissions")
 }
 
+// Claude reads them, and they come back as the result of the action.
+const DENIED: &str = "The person denied this permission.";
+const ASKS: &str = " They ask you to do this instead: ";
+const EXPIRED: &str = "Nobody answered in time, so the permission was denied.";
+
+/// Who denied an action, "person" or "time", and what the person asked for instead.
+pub fn denial(result: &str) -> Option<(&'static str, &str)> {
+    if result.starts_with(EXPIRED) {
+        return Some(("time", ""));
+    }
+    let rest = result.strip_prefix(DENIED)?;
+    Some(("person", rest.strip_prefix(ASKS).unwrap_or_default()))
+}
+
 /// Entry point of the hook. Writes the decision to stdout.
 pub fn hook(run: Option<&String>, seconds: Option<&String>) {
     let decision = match (run, seconds.and_then(|s| s.parse().ok())) {
         (Some(run), Some(secs)) => wait(Path::new(run), Duration::from_secs(secs)),
-        _ => Err("faltan datos".into()),
+        _ => Err("its data is missing".into()),
     }
     .unwrap_or_else(
-        |e| json!({"behavior": "deny", "message": format!("Lacrax no pudo pedir el permiso: {e}")}),
+        |e| json!({"behavior": "deny", "message": format!("Lacrax could not ask for the permission: {e}")}),
     );
     println!(
         "{}",
@@ -51,12 +71,12 @@ pub fn hook(run: Option<&String>, seconds: Option<&String>) {
     );
 }
 
-fn wait(run: &Path, deadline: Duration) -> Res<Value> {
+fn wait(run: &Path, deadline: Duration) -> Result<Value, String> {
     let mut text = String::new();
     std::io::stdin().read_to_string(&mut text).map_err(|e| e.to_string())?;
     let input: Value = serde_json::from_str(&text).map_err(|e| e.to_string())?;
     let (id, dir) = (Uuid::new_v4(), folder(run));
-    write_whole(&dir.join(format!("{id}.request.json")), text.as_bytes())?;
+    write_whole(&dir.join(format!("{id}.request.json")), text.as_bytes()).map_err(|e| e.detail)?;
     let response = dir.join(format!("{id}.response.json"));
     let started_at = Instant::now();
     loop {
@@ -67,16 +87,14 @@ fn wait(run: &Path, deadline: Duration) -> Res<Value> {
             return Ok(if r["allow"] == true {
                 json!({"behavior": "allow", "updatedInput": input["tool_input"]})
             } else {
-                json!({"behavior": "deny", "message": r["message"].as_str().unwrap_or("La persona negó este permiso.")})
+                json!({"behavior": "deny", "message": r["message"].as_str().unwrap_or(DENIED)})
             });
         }
         if run.join("done").exists() {
-            return Err("la tarea ya terminó".into());
+            return Err("the task already ended".into());
         }
         if started_at.elapsed() >= deadline {
-            return Ok(
-                json!({"behavior": "deny", "message": "Nadie respondió a tiempo, así que el permiso se negó."}),
-            );
+            return Ok(json!({"behavior": "deny", "message": EXPIRED}));
         }
         sleep(Duration::from_millis(200));
     }
@@ -105,13 +123,13 @@ pub fn pending(run: &Path, worktree: &Path) -> Option<PermissionRequest> {
 }
 
 pub fn answer(run: &Path, id: &str, allow: bool, message: Option<&str>) -> Res<()> {
-    let id = Uuid::parse_str(id).map_err(|_| "Esa solicitud no es válida.".to_string())?;
+    let id = Uuid::parse_str(id).map_err(|_| Reason::RequestGone)?;
     let dir = folder(run);
     if !dir.join(format!("{id}.request.json")).exists() {
-        return Err("Esa solicitud ya no existe.".into());
+        return Err(Reason::RequestGone.into());
     }
     let message = message.map(str::trim).filter(|m| !m.is_empty());
-    let text = message.map(|m| format!("La persona negó este permiso y pide: {m}"));
+    let text = message.map(|m| format!("{DENIED}{ASKS}{m}"));
     write_whole(
         &dir.join(format!("{id}.response.json")),
         json!({"allow": allow, "message": text}).to_string().as_bytes(),
@@ -158,24 +176,21 @@ fn diff_lines(before: &str, after: &str) -> String {
 fn describe(id: String, tool: &str, e: &Value, worktree: &Path) -> PermissionRequest {
     let t = |k: &str| e[k].as_str().unwrap_or_default().to_owned();
     let path = || relative_path(&worktree.to_string_lossy(), &t("file_path"));
-    let (title, code, detail) = match tool {
-        "Bash" | "PowerShell" => ("Solicita ejecutar un comando", t("command"), t("description")),
-        "Edit" => {
-            ("Solicita editar un archivo", diff_lines(&t("old_string"), &t("new_string")), path())
-        }
-        "Write" => ("Solicita escribir un archivo", diff_lines("", &t("content")), path()),
-        "Read" => ("Solicita leer un archivo", path(), String::new()),
-        "WebFetch" => ("Solicita abrir una página web", t("url"), t("prompt")),
-        "WebSearch" => ("Solicita buscar en la web", t("query"), String::new()),
-        "ExitPlanMode" => ("Propone un plan y pide empezar", t("plan"), String::new()),
-        _ => (
-            "Solicita usar una herramienta",
-            serde_json::to_string_pretty(e).unwrap_or_default(),
-            tool.to_owned(),
-        ),
+    let (kind, code, detail) = match tool {
+        "Bash" | "PowerShell" => ("command", t("command"), t("description")),
+        "Edit" => ("edit", diff_lines(&t("old_string"), &t("new_string")), path()),
+        "Write" => ("write", diff_lines("", &t("content")), path()),
+        "Read" => ("read", path(), String::new()),
+        "WebFetch" => ("web_page", t("url"), t("prompt")),
+        "WebSearch" => ("web_search", t("query"), String::new()),
+        "ExitPlanMode" => ("plan", t("plan"), String::new()),
+        _ => ("tool", serde_json::to_string_pretty(e).unwrap_or_default(), tool.to_owned()),
     };
-    let command = matches!(tool, "Bash" | "PowerShell").then(|| code.clone());
-    PermissionRequest { id, tool: tool.into(), title: title.into(), code, detail, command }
+    let command = (kind == "command").then(|| code.clone());
+    // The lines of an edit say nothing in a notice: there, its file.
+    let subject = if matches!(kind, "edit" | "write") { &detail } else { &code };
+    let subject = truncate_text(subject, 180);
+    PermissionRequest { id, kind: kind.into(), code, detail, subject, command }
 }
 
 #[cfg(test)]
@@ -193,5 +208,26 @@ mod tests {
         // Too big to compare: whole, never cut.
         let huge = super::diff_lines(&"x\n".repeat(1001), &"x\n".repeat(1000));
         assert_eq!((huge.lines().count(), huge.matches("- x").count()), (2001, 1001));
+    }
+
+    #[test]
+    fn a_notice_of_an_edit_names_the_file_and_not_its_code() {
+        let subject = |tool: &str, e: serde_json::Value| {
+            super::describe("id".into(), tool, &e, std::path::Path::new("C:/copy")).subject
+        };
+        let edit = serde_json::json!({"file_path": "C:/copy/src/a.rs", "old_string": "a", "new_string": "b", "content": "b"});
+        assert_eq!(subject("Edit", edit.clone()), "src/a.rs");
+        assert_eq!(subject("Write", edit), "src/a.rs");
+        let run = serde_json::json!({"command": "npm test", "description": "Run tests"});
+        assert_eq!(subject("Bash", run), "npm test");
+    }
+
+    #[test]
+    fn a_denial_is_recognized_when_it_comes_back() {
+        let asked = format!("{}{}No", super::DENIED, super::ASKS);
+        assert_eq!(super::denial(&asked), Some(("person", "No")));
+        assert_eq!(super::denial(super::DENIED), Some(("person", "")));
+        assert_eq!(super::denial(super::EXPIRED), Some(("time", "")));
+        assert_eq!(super::denial("Exit code 1"), None);
     }
 }

@@ -1,18 +1,21 @@
+import { useT } from '@verbaly/react';
 import { Download } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useApp } from '../../app/context';
 import { api } from '../../lib/api';
 import { useBackendEvent } from '../../lib/hooks';
+import { explain, type Problem, toProblem } from '../../lib/problems';
 
 const EVERY = 6 * 60 * 60 * 1000;
 
 // Appears when GitHub has a newer Lacrax. Not in orange: no agent is waiting for it.
 export function UpdateCard() {
   const app = useApp();
+  const t = useT();
   const enabled = app.settings.check_updates;
   const [version, setVersion] = useState<string | null>(null);
   const [progress, setProgress] = useState<number | null>(null);
-  const [error, setError] = useState('');
+  const [error, setError] = useState<Problem | null>(null);
   useBackendEvent<number>('update-progress', setProgress);
   useEffect(() => {
     if (!enabled) return;
@@ -25,33 +28,34 @@ export function UpdateCard() {
 
   if (!enabled || !version) return null;
   const busy = progress !== null;
+  const done = (progress ?? 0) / 100;
   const install = async () => {
-    setError('');
+    setError(null);
     setProgress(0);
     try {
       await api.installUpdate();
     } catch (e) {
-      setError(String(e));
+      setError(toProblem(e));
       setProgress(null);
     }
   };
   return (
-    <section className="update" aria-label="Versión nueva">
+    <section className="update" aria-label={t`New version`}>
       <h2>
         <Download size={16} aria-hidden />
         Lacrax {version}
       </h2>
       {error ? (
         <p className="red selectable" role="alert">
-          {error}
+          {explain(t, error)}
         </p>
       ) : (
         <p className="muted" role="status">
           {!busy
-            ? 'Se cierra y se abre sola. Tus agentes siguen trabajando.'
+            ? t`It closes and opens again on its own. Your agents keep working.`
             : progress < 100
-              ? `Descargando, ${progress} %`
-              : 'Instalando. Se abrirá sola.'}
+              ? t`Downloading, {${done}:percent}`
+              : t`Installing. It will open again on its own.`}
         </p>
       )}
       {busy ? (
@@ -61,7 +65,7 @@ export function UpdateCard() {
       ) : (
         <div className="row">
           <button className="button" onClick={() => void install()}>
-            {error ? 'Reintentar' : 'Actualizar'}
+            {error ? t`Try again` : t`Update`}
           </button>
           <button
             className="button quiet"
@@ -71,7 +75,7 @@ export function UpdateCard() {
               )
             }
           >
-            Qué cambia
+            {t`What changes`}
           </button>
         </div>
       )}

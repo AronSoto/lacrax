@@ -1,4 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
+import type { Problem, Reason } from './problems';
 
 export type Status =
   'queued' | 'running' | 'permission' | 'question' | 'review' | 'stopped' | 'done' | 'cancelled';
@@ -9,15 +10,15 @@ export interface Project {
 }
 export interface Decision {
   id?: string;
-  tool?: string;
-  title?: string;
+  kind?: string;
   code?: string;
   detail?: string;
+  subject?: string;
   command?: string | null;
   question?: string;
   options?: string[];
   summary?: string;
-  reason?: string;
+  reason?: Reason;
 }
 export interface Task {
   id: string;
@@ -39,6 +40,7 @@ export interface Task {
 }
 export interface Settings {
   theme: string;
+  language: string;
   density: string;
   model: string;
   effort: string;
@@ -77,6 +79,8 @@ export interface Message {
   text: string;
   verb: string;
   result: string;
+  images: number;
+  denied: '' | 'person' | 'time';
   error: boolean;
   live: boolean;
 }
@@ -104,7 +108,13 @@ export interface Prompt {
 export interface ClaudeInfo {
   path: string;
   version: string;
-  error: string;
+  error: Problem | null;
+}
+export interface Notice {
+  task: string;
+  title: string;
+  status: Status;
+  decision: Decision | null;
 }
 export interface ExternalSession {
   folder: string;
@@ -120,7 +130,7 @@ export const api = {
   answer: (task: string, request: string, allow: boolean, message = '', always = false) =>
     invoke<void>('answer_permission', { task, request, allow, message, always }),
   stop: (task: string) => invoke<void>('stop_task', { task }),
-  resume: (task: string) => invoke<void>('resume_task', { task }),
+  resume: (task: string, text: string) => invoke<void>('resume_task', { task, text }),
   close: (task: string, done: boolean) => invoke<void>('close_task', { task, done }),
   conversation: (task: string) => invoke<Message[]>('conversation', { task }),
   changes: (task: string) => invoke<FileChange[]>('list_changes', { task }),
@@ -133,5 +143,7 @@ export const api = {
   revokeCommand: (p: AllowedCommand) => invoke<void>('revoke_command', { ...p }),
   externalSessions: () => invoke<ExternalSession[]>('external_sessions'),
   checkUpdate: () => invoke<string | null>('check_update'),
+  notify: (task: string, title: string, body: string) =>
+    invoke<void>('notify', { task, title, body }),
   installUpdate: () => invoke<void>('install_update'),
 };

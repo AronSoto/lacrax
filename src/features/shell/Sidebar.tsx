@@ -1,3 +1,4 @@
+import { useT } from '@verbaly/react';
 import {
   ExternalLink,
   Folder,
@@ -14,13 +15,20 @@ import { isActive, isClosed, needsYou } from '../../lib/tasks';
 import { UpdateCard } from './UpdateCard';
 
 const VIEWS = [
-  ['inbox', 'Bandeja', Inbox],
-  ['running', 'En curso', LoaderCircle],
-  ['history', 'Historial', History],
+  ['inbox', Inbox],
+  ['running', LoaderCircle],
+  ['history', History],
 ] as const;
 
 export function Sidebar({ width, inTask }: { width: number; inTask: boolean }) {
   const app = useApp();
+  const t = useT();
+  const names = { inbox: t`Inbox`, running: t`In progress`, history: t`History` };
+  const externalStatus: Record<string, string> = {
+    busy: t`Working`,
+    waiting: t`Waits for you`,
+    idle: t`Idle`,
+  };
   const n: Record<ViewName, number> = {
     inbox: app.tasks.filter(needsYou).length,
     running: app.tasks.filter((t) => isActive(t) && t.status !== 'permission').length,
@@ -30,10 +38,10 @@ export function Sidebar({ width, inTask }: { width: number; inTask: boolean }) {
     <aside className="sidebar" style={{ width: width, flex: 'none' }}>
       <button className="button primary" title="Ctrl N" onClick={() => app.openDialog('new-task')}>
         <Plus size={16} aria-hidden />
-        Nueva tarea
+        {t`New task`}
       </button>
-      <nav aria-label="Vistas">
-        {VIEWS.map(([id, name, Icon]) => (
+      <nav aria-label={t`Views`}>
+        {VIEWS.map(([id, Icon]) => (
           <button
             key={id}
             className="option"
@@ -41,18 +49,18 @@ export function Sidebar({ width, inTask }: { width: number; inTask: boolean }) {
             onClick={() => app.showView(id)}
           >
             <Icon size={16} aria-hidden />
-            <span className="grow">{name}</span>
+            <span className="grow">{names[id]}</span>
             <span className={id === 'inbox' ? 'brand-text' : 'muted'}>{n[id] || ''}</span>
           </button>
         ))}
       </nav>
       <section aria-labelledby="sidebar-projects">
         <div className="section-title">
-          <h2 id="sidebar-projects">Proyectos</h2>
+          <h2 id="sidebar-projects">{t`Projects`}</h2>
           <button
             className="icon-button"
-            aria-label="Agregar proyecto"
-            title="Agregar proyecto"
+            aria-label={t`Add project`}
+            title={t`Add project`}
             onClick={() => void app.addProject()}
           >
             <Plus size={16} />
@@ -78,55 +86,53 @@ export function Sidebar({ width, inTask }: { width: number; inTask: boolean }) {
         ))}
         {!app.projects.length && (
           <p className="muted" style={{ padding: '0 10px' }}>
-            Todavía no hay proyectos.
+            {t`No projects yet.`}
           </p>
         )}
       </section>
       <section aria-labelledby="sidebar-machines">
         <div className="section-title">
-          <h2 id="sidebar-machines">Equipos</h2>
+          <h2 id="sidebar-machines">{t`Machines`}</h2>
         </div>
         <div className="item" title={app.claude?.path}>
           <Monitor size={16} aria-hidden />
-          <span className="grow">Este PC</span>
+          <span className="grow">{t`This PC`}</span>
           {app.claude &&
             (app.claude.version ? (
-              <span className="green">Listo</span>
+              <span className="green">{t`Ready`}</span>
             ) : (
-              <span className="red">Sin Claude</span>
+              <span className="red">{t`No Claude`}</span>
             ))}
         </div>
       </section>
       {app.externalSessions.length > 0 && (
         <section aria-labelledby="sidebar-external">
           <div className="section-title">
-            <h2 id="sidebar-external">Abiertas en otro lugar</h2>
+            <h2 id="sidebar-external">{t`Open elsewhere`}</h2>
           </div>
           {app.externalSessions.map((e, i) => (
             <div
               key={i}
               className="item"
-              title={`${e.folder}\nSe maneja en la ventana donde la abriste.`}
+              title={`${e.folder}\n${t`Manage it in the window where you opened it.`}`}
             >
               <ExternalLink size={16} aria-hidden />
               <span className="grow truncate">{e.folder.split(/[\\/]/).pop()}</span>
-              <span className="muted">
-                {{ busy: 'Trabaja', waiting: 'Te espera', idle: 'Quieta' }[e.status] ?? ''}
-              </span>
+              <span className="muted">{externalStatus[e.status] ?? ''}</span>
             </div>
           ))}
         </section>
       )}
       <div className="grow" />
       {app.usage && (
-        <section aria-label="Uso del plan" style={{ padding: '0 10px' }}>
+        <section aria-label={t`Plan usage`} style={{ padding: '0 10px' }}>
           <UsageMeter
-            name="Uso en 5 horas"
+            name={t`5-hour usage`}
             fraction={app.usage.five_hour}
             resetsAt={app.usage.five_hour_resets_at}
           />
           <UsageMeter
-            name="Uso semanal"
+            name={t`Weekly usage`}
             fraction={app.usage.weekly}
             resetsAt={app.usage.weekly_resets_at}
           />
@@ -135,7 +141,7 @@ export function Sidebar({ width, inTask }: { width: number; inTask: boolean }) {
       <UpdateCard />
       <button className="option" title="Ctrl ," onClick={() => app.openDialog('settings')}>
         <SlidersHorizontal size={16} aria-hidden />
-        Configuración
+        {t`Settings`}
       </button>
     </aside>
   );

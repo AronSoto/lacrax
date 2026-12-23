@@ -17,8 +17,8 @@
 </p>
 
 <p align="center">
-  <img src="assets/screenshots/inbox-dark.webp#gh-dark-mode-only" alt="The Lacrax inbox: three tasks that need an answer, two in progress and, on the right, a permission with the whole command and the buttons Permitir, Negar and Permitir siempre." />
-  <img src="assets/screenshots/inbox-light.webp#gh-light-mode-only" alt="The Lacrax inbox in its light theme: three tasks that need an answer, two in progress and, on the right, a permission with the whole command and the buttons Permitir, Negar and Permitir siempre." />
+  <img src="assets/screenshots/inbox-dark.webp#gh-dark-mode-only" alt="The Lacrax inbox: three tasks that need an answer, two in progress and, on the right, a permission with the whole command and the buttons Allow, Deny and Always allow." />
+  <img src="assets/screenshots/inbox-light.webp#gh-light-mode-only" alt="The Lacrax inbox in its light theme: three tasks that need an answer, two in progress and, on the right, a permission with the whole command and the buttons Allow, Deny and Always allow." />
 </p>
 
 ## How it works
@@ -43,7 +43,7 @@ You need Windows 11, [Git](https://git-scm.com/downloads/win) and [Claude Code](
 
 Download the installer from the [latest release](https://github.com/AronSoto/lacrax/releases) and open it. It asks for no administrator rights. It is not signed for Windows yet, so you will see an unknown publisher warning: [SECURITY.md](SECURITY.md) says how to check that the file came from this repository.
 
-Lacrax is just getting started. The interface is in Spanish for now, and Mac and Linux come later.
+Lacrax is just getting started. It speaks English and Spanish, and Mac and Linux come later.
 
 ## Light on your machine
 

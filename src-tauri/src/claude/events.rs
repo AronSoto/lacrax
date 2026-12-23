@@ -1,5 +1,6 @@
 //! What the events of a turn mean.
 
+use crate::permissions;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::{
@@ -13,8 +14,13 @@ pub struct Message {
     /// "user", "text" or "action"
     pub kind: &'static str,
     pub text: String,
-    pub verb: String,
+    /// "read", "edit", "write", "run", "search", "open", "delegate", "use" or "propose"
+    pub verb: &'static str,
     pub result: String,
+    /// How many images the person attached.
+    pub images: u32,
+    /// "person" or "time" when it was not allowed. What the person asked for is in `result`.
+    pub denied: &'static str,
     pub error: bool,
     pub live: bool,
     #[serde(skip)]
@@ -145,7 +151,11 @@ impl EventReader {
                     {
                         m.live = false;
                         m.error = c["is_error"] == true;
-                        m.result = truncate_text(&text_of(&c["content"]), 4000);
+                        let result = text_of(&c["content"]);
+                        let denial = permissions::denial(&result).filter(|_| m.error);
+                        let (denied, text) = denial.unwrap_or(("", &result));
+                        m.denied = denied;
+                        m.result = truncate_text(text, 4000);
                     }
                 }
             }
@@ -185,22 +195,21 @@ impl EventReader {
         relative_path(&self.folder, path)
     }
 
-    fn describe_action(&self, name: &str, e: &Value) -> (String, String) {
+    fn describe_action(&self, name: &str, e: &Value) -> (&'static str, String) {
         let t = |k: &str| e[k].as_str().unwrap_or_default().to_owned();
-        let (v, x) = match name {
-            "Read" => ("Leyó", self.short_path(&t("file_path"))),
-            "Edit" | "MultiEdit" | "NotebookEdit" => ("Editó", self.short_path(&t("file_path"))),
-            "Write" => ("Escribió", self.short_path(&t("file_path"))),
-            "Bash" | "PowerShell" => ("Ejecutó", t("command")),
-            "Glob" | "Grep" => ("Buscó", t("pattern")),
-            "WebFetch" => ("Abrió", t("url")),
-            "WebSearch" => ("Buscó", t("query")),
-            "Agent" | "Task" => ("Delegó", t("description")),
-            "Skill" => ("Usó", t("skill")),
-            "ExitPlanMode" => ("Propuso", "un plan".into()),
-            _ => ("Usó", name.replace("mcp__", "").replace("__", " ")),
-        };
-        (v.into(), x)
+        match name {
+            "Read" => ("read", self.short_path(&t("file_path"))),
+            "Edit" | "MultiEdit" | "NotebookEdit" => ("edit", self.short_path(&t("file_path"))),
+            "Write" => ("write", self.short_path(&t("file_path"))),
+            "Bash" | "PowerShell" => ("run", t("command")),
+            "Glob" | "Grep" => ("search", t("pattern")),
+            "WebFetch" => ("open", t("url")),
+            "WebSearch" => ("search", t("query")),
+            "Agent" | "Task" => ("delegate", t("description")),
+            "Skill" => ("use", t("skill")),
+            "ExitPlanMode" => ("propose", String::new()),
+            _ => ("use", name.replace("mcp__", "").replace("__", " ")),
+        }
     }
 }
 
@@ -212,7 +221,7 @@ pub fn relative_path(folder: &str, path: &str) -> String {
         Some(p) if !c.is_empty() && p.eq_ignore_ascii_case(&c) => {
             match r[c.len()..].strip_prefix('/') {
                 Some(x) => x.to_owned(),
-                None if r.len() == c.len() => "la carpeta del proyecto".into(),
+                None if r.len() == c.len() => ".".into(),
                 None => r,
             }
         }
@@ -274,7 +283,7 @@ mod tests {
     fn paths() {
         assert_eq!(relative_path("C:\\x\\copy", "c:/X/copy/src/a.rs"), "src/a.rs");
         assert_eq!(relative_path("C:/x/copy", "C:/x/copy2/a.rs"), "C:/x/copy2/a.rs");
-        assert_eq!(relative_path("C:/x/copy", "C:\\x\\copy"), "la carpeta del proyecto");
+        assert_eq!(relative_path("C:/x/copy", "C:\\x\\copy"), ".");
         assert_eq!(relative_path("", "C:/a"), "C:/a");
     }
 
