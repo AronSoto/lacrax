@@ -1,19 +1,15 @@
 // Everything CI asks for: pnpm check. In halves: --fast (no Rust compiled) and --rust
 import { spawn } from 'node:child_process';
-import { homedir } from 'node:os';
-import { delimiter, join } from 'node:path';
 
 const fast = process.argv.includes('--fast');
 const onlyRust = process.argv.includes('--rust');
 const BUILD = ['types and build', 'pnpm build'];
-const PATH = [join(homedir(), '.cargo', 'bin'), process.env.PATH].join(delimiter);
-const env = { ...process.env, PATH };
 
 const run = ([name, command]) =>
   new Promise((done) => {
     const start = Date.now();
     let output = '';
-    const child = spawn(command, { shell: true, env });
+    const child = spawn(command, { shell: true });
     child.stdout.on('data', (data) => (output += data));
     child.stderr.on('data', (data) => (output += data));
     child.on('close', (code) => {

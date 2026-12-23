@@ -1,0 +1,176 @@
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { afterAll, beforeAll, describe, expect, onTestFailed, test } from 'vitest';
+import { clean, open, prepare, processesOf, workplace } from './lacrax.mjs';
+
+let place;
+let before;
+let app;
+
+// In order, and all in the same window: each one leaves nothing waiting for the next
+const walk = (name, steps) =>
+  test(name, async () => {
+    onTestFailed(async () => {
+      const image = await app.screenshot().catch(() => null);
+      if (!image) return;
+      const folder = new URL('./failures/', import.meta.url);
+      mkdirSync(folder, { recursive: true });
+      const file = expect.getState().currentTestName.replace(/\W+/g, '-');
+      writeFileSync(new URL(`${file}.png`, folder), image);
+    });
+    await steps();
+  });
+
+// The first word tells the fake Claude what to do: src-tauri/tests/support/fake_claude.rs
+async function create(text) {
+  await app.press('New task');
+  await app.write('Instruction for the agent', text);
+  await app.press('Create task');
+}
+const ran = (task) => {
+  const file = join(task.folder, 'executed.txt');
+  return existsSync(file) ? readFileSync(file, 'utf8') : null;
+};
+
+// Narrow, a click on a task opens it whole; wide, it shows on one side
+describe.for([
+  ['wide', { width: 1360, height: 860 }],
+  ['narrow', { width: 900, height: 640 }],
+])('in a %s window', ([, size]) => {
+  beforeAll(async () => {
+    place = workplace();
+    before = place.picture();
+    app = await open(place, size);
+    await prepare(app);
+  });
+  afterAll(async () => {
+    await app?.close().catch(() => {});
+    await clean(place);
+  });
+
+  walk('the first thing it asks for is a project', async () => {
+    // The dialog that chooses the folder is of Windows, and cannot be pressed from here
+    await app.ask('add_project', { path: place.repo });
+    await app.reload();
+    await app.see('Nothing pending');
+  });
+
+  walk(
+    'allowing runs the command in the copy, and the folder of the person stays the same',
+    async () => {
+      await create('permission npm test');
+      await app.see('Wants to run a command');
+      await app.decide('Allow');
+      await app.see('Finished and waits for your review');
+      expect(ran(await app.task('permission npm test', 'review'))).toBe('npm test');
+      expect(place.picture()).toEqual(before);
+      await app.decide('Mark as done');
+      await app.task('permission npm test', 'done');
+    },
+  );
+
+  walk('denying runs nothing, and the conversation tells it', async () => {
+    await create('permission rm all');
+    await app.see('Wants to run a command');
+    await app.press('Deny');
+    await app.write('What it should do instead', 'leave it as it is');
+    await app.decide('Deny');
+    await app.see('Finished and waits for your review');
+    expect(ran(await app.task('permission rm all', 'review'))).toBeNull();
+    await app.press('Asked rm all');
+    await app.see('You denied it and asked: leave it as it is');
+    await app.decide('Mark as done');
+  });
+
+  walk('a double click on Allow does not answer the next request', async () => {
+    await create('permission one');
+    await create('permission two');
+    await app.press('Inbox');
+    await app.press('permission one');
+    await app.see('Wants to run a command');
+    await app.decide('Allow', 2);
+    await app.task('permission one', 'review');
+    expect(ran(await app.task('permission two', 'permission'))).toBeNull();
+    await app.press('Inbox');
+    await app.press('permission two');
+    await app.decide('Allow');
+    expect(ran(await app.task('permission two', 'review'))).toBe('two');
+  });
+
+  walk('a question is answered, and the agent goes on with it', async () => {
+    await create('question color');
+    await app.see('Blue or green?');
+    await app.decide('Green');
+    await app.see('Got: Green');
+    await app.see('Finished and waits for your review');
+  });
+
+  walk('the review shows what changed, line by line', async () => {
+    await create('change the title');
+    await app.see('Finished and waits for your review');
+    await app.press('See changes');
+    await app.see('# Shop');
+    await app.see('# Changed');
+    await app.press('new.txt');
+    await app.see('two');
+    await app.press('Files');
+    await app.press('README.md');
+    await app.see('# Changed');
+    expect(place.picture()).toEqual(before);
+  });
+
+  walk('closing the window does not stop an agent, and its request waits for you', async () => {
+    await create('permission npm run build');
+    await app.see('Wants to run a command');
+    const { id } = (await app.task('permission npm run build', 'permission')).decision;
+    await app.close();
+    expect(processesOf(place.folder).join()).toContain('fake-claude');
+
+    app = await open(place, size);
+    await app.press('permission npm run build');
+    const after = (await app.task('permission npm run build', 'permission')).decision;
+    expect(after.id).toBe(id);
+    await app.decide('Allow');
+    expect(ran(await app.task('permission npm run build', 'review'))).toBe('npm run build');
+  });
+
+  walk('stopping an agent leaves nothing running', async () => {
+    await create('slow work');
+    await app.see('Half wa');
+    await app.press('Stop');
+    await app.see('You stopped it.');
+    await app.see('Half wa');
+    expect(processesOf(place.folder)).toEqual([]);
+  });
+
+  walk('when Claude cannot start, it says why', async () => {
+    await create('silent failure');
+    await app.see('The task stopped');
+    await app.see('Invalid API key');
+    await app.press('Cancel task');
+  });
+
+  walk('what was closed is in the history, also after opening it again', async () => {
+    await app.close();
+    app = await open(place, size);
+    await app.press('History');
+    await app.see('permission rm all');
+    await app.press('Search tasks or actions');
+    await app.write('Search tasks or actions', 'npm test');
+    await app.key('Enter');
+    await app.see('Ran');
+  });
+
+  walk('it changes to Spanish without closing', async () => {
+    await app.ctrl(',');
+    await app.choose('Language', 'es');
+    await app.see('Configuración');
+    await app.press('Cerrar configuración');
+    await app.press('Bandeja');
+    await app.see('Te necesitan');
+  });
+
+  walk('no page complained on its own', () => {
+    expect(place.complaints).toEqual([]);
+  });
+});

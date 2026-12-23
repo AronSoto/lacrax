@@ -26,7 +26,7 @@ The first build takes several minutes.
 
 - Target the `develop` branch.
 - The title says one thing, with its kind first: `[Fix]: Agents lose permissions after an update`. The kinds are `[Feat]`, `[Fix]`, `[Docs]`, `[Test]` and `[Chore]`.
-- `pnpm check` passes: it is what CI runs. CI also reads the licenses of the Rust packages (`src-tauri/deny.toml`).
+- `pnpm check` passes: it is what CI runs. CI also reads the licenses of the Rust packages (`src-tauri/deny.toml`), and installs Lacrax and uses it (`pnpm test:app`, with Lacrax closed).
 - **Every behavior change needs a test.**
 - **A new text is written in English, where it is used**: `pnpm texts` extracts it, and its Spanish goes in `locales/es.json`. If you do not speak Spanish, say so in the pull request and we translate it.
 - **Don't bump the version or edit the changelog**: that happens in a `release/` branch, and CI refuses it in any other.

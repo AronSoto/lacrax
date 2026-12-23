@@ -18,11 +18,17 @@ export async function connect(port, attempts = 1) {
   }
   if (!page) throw new Error(`nothing answers on port ${port}`);
   const socket = new WebSocket(page.webSocketDebuggerUrl);
-  await new Promise((done) => (socket.onopen = done));
+  await new Promise((done, fail) => {
+    socket.onopen = done;
+    socket.onerror = () => fail(new Error(`the page on port ${port} is closing`));
+  });
   const waiting = new Map();
+  const listeners = new Map();
   let id = 0;
   socket.onmessage = ({ data }) => {
     const message = JSON.parse(data);
+    const listener = listeners.get(message.method);
+    if (typeof listener === 'function') listener(message.params);
     const answer = waiting.get(message.id);
     waiting.delete(message.id);
     if (typeof answer === 'function') answer(message.result ?? {});
@@ -45,7 +51,8 @@ export async function connect(port, attempts = 1) {
     const { data } = await send('Page.captureScreenshot', { format: 'png', ...options });
     return Buffer.from(data, 'base64');
   };
-  return { send, run, screenshot, close: () => socket.close() };
+  const on = (event, listener) => listeners.set(event, listener);
+  return { send, run, on, screenshot, close: () => socket.close() };
 }
 
 // A headless Edge with a throwaway profile, removed on close

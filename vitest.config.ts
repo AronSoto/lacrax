@@ -20,6 +20,16 @@ export default defineConfig({
         },
       },
       { test: { ...shared, name: 'scripts', include: ['scripts/**/*.test.mjs'] } },
+      {
+        // The built program, with real processes: on its own, with pnpm test:app
+        test: {
+          ...shared,
+          name: 'app',
+          include: ['tests/app/*.test.mjs'],
+          testTimeout: 120000,
+          hookTimeout: 120000,
+        },
+      },
     ],
   },
 });

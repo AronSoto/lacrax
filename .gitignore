@@ -8,6 +8,8 @@ target/
 # Verbaly writes them: the types on every build, and the files for a translator
 src/verbaly.d.ts
 verbaly-export/
+# What was on screen when a test of the app failed
+tests/app/failures/
 # Tauri writes its schemas here on every build
 src-tauri/gen/schemas/
 
