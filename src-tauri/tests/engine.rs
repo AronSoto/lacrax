@@ -2,9 +2,11 @@
 #![cfg(feature = "test-support")]
 
 use lacrax_lib::{
+    claude::MessageKind,
     db::{Settings, Status, Task},
     engine::{Engine, Event, ImageAttachment, Prompt},
     git,
+    permissions::Denier,
 };
 use std::{
     fs,
@@ -155,7 +157,10 @@ fn finishes_and_shows_changes() {
     // The original repo is left alone.
     assert_eq!(fs::read_to_string(m.dir.join("shop/README.md")).unwrap().trim(), "# Shop");
     let thread = m.engine.conversation(&t.id).unwrap();
-    assert_eq!(thread.iter().map(|x| x.kind).collect::<Vec<_>>(), ["user", "text"]);
+    assert_eq!(
+        thread.iter().map(|x| x.kind).collect::<Vec<_>>(),
+        [MessageKind::User, MessageKind::Text]
+    );
     m.engine.close(&t.id, true).unwrap();
     assert_eq!(m.engine.db().task(&t.id).unwrap().status, Status::Done);
 }
@@ -176,7 +181,10 @@ fn allowing_runs_and_denying_does_not() {
     assert_eq!(fs::read_to_string(Path::new(&a.folder).join("executed.txt")).unwrap(), "npm test");
     assert!(!Path::new(&b.folder).join("executed.txt").exists());
     let action = &m.engine.conversation(&b.id).unwrap()[1];
-    assert_eq!((action.denied, action.result.as_str()), ("person", "use something else"));
+    assert_eq!(
+        (action.denied, action.result.as_str()),
+        (Some(Denier::Person), "use something else")
+    );
     // Answering twice does not count.
     assert!(m.engine.answer(&b.id, &Bench::id(&b), true, None, false).is_err());
 }

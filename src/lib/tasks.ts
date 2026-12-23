@@ -1,4 +1,4 @@
-import type { Decision, Message, Prompt, Status, Task } from './api';
+import type { Decision, Message, Prompt, RequestKind, Status, Task, Verb } from './api';
 import type { T } from './i18n';
 import { explain, toProblem } from './problems';
 
@@ -62,7 +62,7 @@ export function modelName(t: T, task: Task) {
   return MODEL_NAMES[task.model] ?? (task.actual_model || t`Default`);
 }
 
-const requests = (t: T): Record<string, string> => ({
+const requests = (t: T): Record<RequestKind, string> => ({
   command: t`Wants to run a command`,
   edit: t`Wants to edit a file`,
   write: t`Wants to write a file`,
@@ -72,12 +72,12 @@ const requests = (t: T): Record<string, string> => ({
   plan: t`Proposes a plan and asks to start`,
   tool: t`Wants to use a tool`,
 });
-export const requestTitle = (t: T, d: Decision) => requests(t)[d.kind ?? ''] ?? requests(t).tool!;
+export const requestTitle = (t: T, d: Decision) => requests(t)[d.kind ?? 'tool'];
 
 export const isEdit = (d: Decision) => d.kind === 'edit' || d.kind === 'write';
 
 // Present tense while it runs, past once done.
-const verbs = (t: T): Record<string, [now: string, done: string]> => ({
+const verbs = (t: T): Record<Verb, [now: string, done: string]> => ({
   read: [t`Reads`, t`Read`],
   edit: [t`Edits`, t`Edited`],
   write: [t`Writes`, t`Wrote`],
@@ -91,7 +91,7 @@ const verbs = (t: T): Record<string, [now: string, done: string]> => ({
 
 // A denied action never happened: it was asked.
 export const verbFor = (t: T, x: Message) =>
-  x.denied ? t`Asked` : (verbs(t)[x.verb]?.[x.live ? 0 : 1] ?? x.verb);
+  x.denied ? t`Asked` : verbs(t)[x.verb ?? 'use'][x.live ? 0 : 1];
 
 // The second part of a Windows notice; the first is the title of the task.
 export function noticeText(t: T, status: Status, d: Decision) {

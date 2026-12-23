@@ -17,6 +17,7 @@ use tauri_plugin_opener::OpenerExt;
 type Backend<'a> = State<'a, Arc<Engine>>;
 
 #[derive(Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct ClaudeInfo {
     path: String,
     version: String,

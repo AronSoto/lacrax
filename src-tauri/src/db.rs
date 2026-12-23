@@ -11,6 +11,7 @@ use std::{fs, path::Path};
 pub struct Db(Connection);
 
 #[derive(Serialize, Clone, Debug)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Project {
     pub id: String,
     pub name: String,
@@ -18,6 +19,7 @@ pub struct Project {
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "lowercase")]
 pub enum Status {
     Queued,
@@ -31,12 +33,14 @@ pub enum Status {
 }
 
 #[derive(Serialize, Clone, Debug)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Task {
     pub id: String,
     pub project: String,
     pub title: String,
     pub status: Status,
     /// What the person is asked for, depending on the status.
+    #[cfg_attr(test, ts(type = "Decision | null"))]
     pub decision: serde_json::Value,
     pub branch: String,
     pub folder: String,
@@ -66,6 +70,7 @@ pub struct Turn {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(default)]
 pub struct Settings {
     pub theme: String,
@@ -110,6 +115,7 @@ impl Default for Settings {
 }
 
 #[derive(Serialize, Clone, Debug)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct AllowedCommand {
     pub project: String,
     pub command: String,

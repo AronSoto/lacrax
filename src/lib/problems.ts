@@ -1,13 +1,14 @@
+import type { Reason as BackendReason } from './backend';
 import type { T } from './i18n';
 
-// What the backend says went wrong. Its other half is src-tauri/src/problem.rs.
+// What the backend says went wrong, and what fails before reaching it.
+export type Reason = BackendReason | 'image_too_big' | 'unknown';
 export interface Problem {
   reason: Reason;
   detail: string;
 }
-export type Reason = keyof ReturnType<typeof texts>;
 
-const texts = (t: T, detail: string) => ({
+const texts = (t: T, detail: string): Record<Reason, string> => ({
   home_unavailable: t`Lacrax could not create its folder. ${detail}`,
   history_error: t`There was a problem with the history: ${detail}`,
   history_unreadable: t`Your history could not be opened, ${detail}. Close any other program that is using it and open Lacrax again.`,

@@ -39,13 +39,13 @@ const review = {
   summary: 'The filter now remembers the dates when you change pages. I added a test.',
 };
 
-const message = (kind, text, verb = '', live = false) => ({
+const message = (kind, text, verb = null, live = false) => ({
   kind,
   text,
   verb,
   result: '',
   images: 0,
-  denied: '',
+  denied: null,
   error: false,
   live,
 });

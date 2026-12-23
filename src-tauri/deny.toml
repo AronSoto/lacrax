@@ -1,0 +1,32 @@
+# What the packages of Rust have to keep. CI reads it in the Packages job
+[graph]
+targets = ["x86_64-pc-windows-msvc"]
+all-features = true
+
+# Known holes, and packages that were taken back or that nobody maintains
+[advisories]
+version = 2
+yanked = "warn"
+
+# Each of these lets its code go inside a program with the GPL-3.0, which is the one of Lacrax
+[licenses]
+version = 2
+allow = [
+    "0BSD",
+    "Apache-2.0",
+    "BSD-3-Clause",
+    "GPL-3.0-only",
+    "MIT",
+    "MPL-2.0",
+    "Unicode-3.0",
+    "Zlib",
+]
+
+[bans]
+multiple-versions = "allow"
+wildcards = "deny"
+
+# Nothing from a repository or a registry that nobody chose
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

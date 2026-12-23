@@ -1,6 +1,7 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, test, vi } from 'vitest';
+import type { Decision } from '../lib/api';
 import { backend, failure, permission, settings, state, task } from '../test/backend';
 import { App } from './App';
 
@@ -87,7 +88,13 @@ test('denying can say what to do instead', async () => {
 });
 
 test('"Always allow" exists only for commands', async () => {
-  const edit = { id: 'e', kind: 'edit', code: '- a\n+ b', detail: 'src/a.ts', command: null };
+  const edit: Decision = {
+    id: 'e',
+    kind: 'edit',
+    code: '- a\n+ b',
+    detail: 'src/a.ts',
+    command: null,
+  };
   const tasks = [permission(), permission({ id: 'edit', title: 'An edit', decision: edit })];
   const { rust, person } = await open({ load_state: state(tasks) });
   await choose(person, 'An edit');

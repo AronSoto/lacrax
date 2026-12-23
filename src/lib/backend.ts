@@ -1,0 +1,188 @@
+// Written by `pnpm types` from the types of Rust: change them there (src-tauri/src/contract.rs)
+
+export type Project = { id: string; name: string; path: string };
+
+export type Status =
+  'queued' | 'running' | 'permission' | 'question' | 'review' | 'stopped' | 'done' | 'cancelled';
+
+export type Task = {
+  id: string;
+  project: string;
+  title: string;
+  status: Status;
+  // What the person is asked for, depending on the status.
+  decision: Decision | null;
+  branch: string;
+  folder: string;
+  base: string;
+  session: string;
+  session_started: boolean;
+  model: string;
+  actual_model: string;
+  effort: string;
+  permissions: string;
+  tokens: number;
+  added: number;
+  removed: number;
+  created_at: number;
+  // When it entered this status.
+  since: number;
+};
+
+export type Settings = {
+  theme: string;
+  language: string;
+  density: string;
+  model: string;
+  effort: string;
+  permissions: string;
+  max_running: number;
+  permission_hours: number;
+  editor: string;
+  claude: string;
+  notify_decision: boolean;
+  notify_done: boolean;
+  notify_error: boolean;
+  check_updates: boolean;
+  sidebar_width: number;
+  details_width: number;
+};
+
+export type AllowedCommand = { project: string; command: string };
+
+export type AppState = {
+  projects: Array<Project>;
+  tasks: Array<Task>;
+  settings: Settings;
+  allowed: Array<AllowedCommand>;
+  usage: Usage | null;
+  version: string;
+};
+
+export type ImageAttachment = { mime: string; data: string };
+
+export type Prompt = {
+  text: string;
+  images: Array<ImageAttachment>;
+  model: string;
+  effort: string;
+  permissions: string;
+};
+
+export type Review = { summary: string };
+
+export type Notice = { task: string; title: string; status: Status; decision: Decision | null };
+
+export type RequestKind =
+  'command' | 'edit' | 'write' | 'read' | 'web_page' | 'web_search' | 'plan' | 'tool';
+
+export type PermissionRequest = {
+  id: string;
+  kind: RequestKind;
+  // What is being approved, whole: a command, a change or an address.
+  code: string;
+  detail: string;
+  // The same in a few words, for a notice.
+  subject: string;
+  // Only for commands: lets this exact one be remembered.
+  command: string | null;
+};
+
+export type Denier = 'person' | 'time';
+
+export type Question = { question: string; options: Array<string> };
+
+export type Usage = {
+  five_hour: number;
+  five_hour_resets_at: number;
+  weekly: number;
+  weekly_resets_at: number;
+};
+
+export type MessageKind = 'user' | 'text' | 'action';
+
+export type Verb =
+  'read' | 'edit' | 'write' | 'run' | 'search' | 'open' | 'delegate' | 'use' | 'propose';
+
+export type Message = {
+  kind: MessageKind;
+  text: string;
+  // Only for an action.
+  verb: Verb | null;
+  result: string;
+  // How many images the person attached.
+  images: number;
+  // Who did not allow it. What the person asked for is in `result`.
+  denied: Denier | null;
+  error: boolean;
+  live: boolean;
+};
+
+export type ExternalSession = { folder: string; status: string };
+
+export type FileChange = { path: string; added: number; removed: number };
+
+export type DiffLine = {
+  // "+", "-", " " or "@" where another part of the file starts.
+  sign: '+' | '-' | ' ' | '@';
+  n: number | null;
+  text: string;
+};
+
+export type Reason =
+  | 'home_unavailable'
+  | 'history_error'
+  | 'history_unreadable'
+  | 'history_damaged'
+  | 'history_newer'
+  | 'history_backup'
+  | 'history_migration'
+  | 'project_missing'
+  | 'project_not_saved'
+  | 'task_missing'
+  | 'task_empty'
+  | 'task_busy'
+  | 'task_open'
+  | 'task_not_prepared'
+  | 'prompt_empty'
+  | 'prompt_not_saved'
+  | 'image_type'
+  | 'image_damaged'
+  | 'permission_mode'
+  | 'request_gone'
+  | 'file_not_saved'
+  | 'file_unreadable'
+  | 'file_outside'
+  | 'file_too_big'
+  | 'file_binary'
+  | 'git_missing'
+  | 'git_failed'
+  | 'not_a_repo'
+  | 'repo_without_commits'
+  | 'worktree_failed'
+  | 'claude_missing'
+  | 'claude_moved'
+  | 'claude_not_opened'
+  | 'claude_silent'
+  | 'claude_error'
+  | 'process_closed'
+  | 'stopped_by_person'
+  | 'editor_missing'
+  | 'link_invalid'
+  | 'link_failed'
+  | 'notice_failed'
+  | 'update_unknown'
+  | 'update_gone'
+  | 'update_offline'
+  | 'update_unsigned'
+  | 'update_failed';
+
+export type Problem = {
+  reason: Reason;
+  // What the system or Claude Code answered, as it came.
+  detail: string;
+};
+
+export type ClaudeInfo = { path: string; version: string; error: Problem | null };
+// What the person is asked for: which fields come depends on the status of the task
+export type Decision = Partial<PermissionRequest & Question & Review & Problem>;

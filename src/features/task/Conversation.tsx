@@ -101,10 +101,10 @@ function MessageItem({ message: x, lastRefresh }: { message: Message; lastRefres
     );
   if (x.kind === 'text') return <AgentText>{x.text}</AgentText>;
   const denial = {
-    '': '',
+    nobody: '',
     person: x.result ? t`You denied it and asked: ${x.result}` : t`You denied it.`,
     time: t`Nobody answered in time, so it was denied.`,
-  }[x.denied];
+  }[x.denied ?? 'nobody'];
   return (
     <details className="action">
       <summary>

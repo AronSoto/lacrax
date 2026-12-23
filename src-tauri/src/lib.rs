@@ -1,5 +1,7 @@
 pub mod claude;
 mod commands;
+#[cfg(test)]
+mod contract;
 pub mod db;
 pub mod engine;
 pub mod git;
@@ -9,7 +11,6 @@ mod update;
 
 use engine::{Engine, Event};
 use problem::{Problem, Reason};
-use serde_json::json;
 use std::{
     process::Command,
     sync::Arc,
@@ -45,17 +46,14 @@ fn forward(app: &tauri::AppHandle, e: Event) {
         Event::Tasks => app.emit("tasks", ()),
         Event::Usage => app.emit("usage", ()),
         Event::Conversation(id) => app.emit("conversation", id),
-        Event::Notice { task, title, status, decision } => {
+        Event::Notice(notice) => {
             let focused =
                 app.get_webview_window("main").is_some_and(|v| v.is_focused().unwrap_or(false));
             if focused {
                 return;
             }
             // The window writes it, in its language, and asks for it with `notify`.
-            app.emit(
-                "notice",
-                json!({"task": task, "title": title, "status": status, "decision": decision}),
-            )
+            app.emit("notice", notice)
         }
     };
 }

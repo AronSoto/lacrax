@@ -41,6 +41,7 @@ pub fn branch_exists(repo: &Path, branch: &str) -> bool {
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct FileChange {
     pub path: String,
     pub added: u32,
@@ -72,8 +73,10 @@ pub fn changes(folder: &Path, base: &str) -> Res<Vec<FileChange>> {
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct DiffLine {
     /// "+", "-", " " or "@" where another part of the file starts.
+    #[cfg_attr(test, ts(type = "'+' | '-' | ' ' | '@'"))]
     pub sign: char,
     pub n: Option<u32>,
     pub text: String,

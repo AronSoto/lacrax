@@ -104,7 +104,7 @@ pub fn launch(claude: &Path, program: &Path, l: &Launch) -> Res<(u32, u64)> {
 }
 
 fn started_at(pid: u32) -> Option<u64> {
-    let (mut s, pid) = (System::new(), Pid::from_u32(pid));
+    let (mut s, pid) = (System::new().ok()?, Pid::from_u32(pid));
     s.refresh_processes(ProcessesToUpdate::Some(&[pid]), true);
     s.process(pid).map(|p| p.start_time())
 }
@@ -122,6 +122,7 @@ pub fn stop(pid: u32, since: u64) {
 }
 
 #[derive(Serialize, Clone, Debug)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct ExternalSession {
     pub folder: String,
     pub status: String,
