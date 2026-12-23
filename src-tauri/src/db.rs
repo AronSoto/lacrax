@@ -1,7 +1,9 @@
 //! The history in SQLite: projects, tasks, turns and settings.
 
 use crate::{
-    Res, now,
+    Res,
+    claude::Doing,
+    now,
     problem::{Problem, Reason},
 };
 use rusqlite::{Connection, ErrorCode, OptionalExtension, Row, params};
@@ -64,6 +66,8 @@ pub struct Task {
     pub created_at: i64,
     /// When it entered this status.
     pub since: i64,
+    /// The last thing its agent did, while it works. It is not in the history.
+    pub doing: Option<Doing>,
 }
 
 #[derive(Clone, Debug)]
@@ -95,7 +99,7 @@ pub struct Settings {
     pub notify_error: bool,
     pub check_updates: bool,
     pub sidebar_width: u32,
-    pub details_width: u32,
+    pub queue_width: u32,
 }
 
 impl Default for Settings {
@@ -116,7 +120,7 @@ impl Default for Settings {
             notify_error: true,
             check_updates: true,
             sidebar_width: 236,
-            details_width: 380,
+            queue_width: 340,
         }
     }
 }
@@ -220,6 +224,7 @@ fn read_task(r: &Row) -> rusqlite::Result<Task> {
         removed: r.get(16)?,
         created_at: r.get(17)?,
         since: r.get(18)?,
+        doing: None,
     })
 }
 

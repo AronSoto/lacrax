@@ -99,6 +99,12 @@ fn main() {
             text("Started");
             print!("{{\"type\": \"assistant\", \"mess"); // cut off in the middle of a line
         }
+        "busy" => {
+            say(
+                json!({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "t1", "name": "Edit", "input": {"file_path": "src/cart.rs"}}]}}),
+            );
+            sleep(Duration::from_secs(60));
+        }
         "slow" => {
             say(
                 json!({"type": "stream_event", "event": {"delta": {"type": "text_delta", "text": "Half wa"}}}),

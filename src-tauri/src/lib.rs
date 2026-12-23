@@ -9,6 +9,7 @@ mod log;
 pub mod permissions;
 pub mod problem;
 mod update;
+mod window;
 
 use engine::{Engine, Event};
 use problem::{Problem, Reason};
@@ -18,7 +19,7 @@ use std::{
     thread,
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
-use tauri::{Emitter, Manager, Theme, WebviewWindowBuilder, window::Color};
+use tauri::{Emitter, Manager};
 use tauri_plugin_notification::NotificationExt;
 
 pub type Res<T> = Result<T, Problem>;
@@ -32,14 +33,6 @@ pub(crate) fn no_window(c: &mut Command) -> &mut Command {
     #[cfg(windows)]
     std::os::windows::process::CommandExt::creation_flags(c, 0x0800_0000);
     c
-}
-
-fn bring_to_front(app: &tauri::AppHandle) {
-    if let Some(v) = app.get_webview_window("main") {
-        let _ = v.unminimize();
-        let _ = v.show();
-        let _ = v.set_focus();
-    }
 }
 
 fn forward(app: &tauri::AppHandle, e: Event) {
@@ -74,36 +67,13 @@ fn open_engine(app: &tauri::App) -> Res<Arc<Engine>> {
     Ok(Arc::new(Engine::new(home, program, move |e| forward(&handle, e))?))
 }
 
-/// `--background` in tokens.css. Without it the window is white until the page is painted.
-const DARK: Color = Color(0x1a, 0x1b, 0x1e, 0xff);
-const LIGHT: Color = Color(0xff, 0xff, 0xff, 0xff);
-
-/// Hidden until it has the color of its theme: "dark", "light" or "system".
-fn open_window(app: &tauri::App, theme: &str) -> tauri::Result<()> {
-    // The page needs it before its first paint, and the settings take longer to arrive.
-    let script = format!(
-        "{{ const set = () => {{ const system = matchMedia('(prefers-color-scheme: light)').matches;
-            const light = {theme:?} === 'light' || ({theme:?} === 'system' && system);
-            document.documentElement.dataset.theme = light ? 'light' : 'dark'; }};
-          if (document.documentElement) set();
-          else new MutationObserver((_, o) => {{ if (document.documentElement) {{ o.disconnect(); set(); }} }})
-            .observe(document, {{ childList: true }}); }}"
-    );
-    let window = WebviewWindowBuilder::from_config(app.handle(), &app.config().app.windows[0])?
-        .initialization_script(script)
-        .visible(false)
-        .build()?;
-    let light = theme == "light" || (theme == "system" && window.theme()? == Theme::Light);
-    window.set_background_color(Some(if light { LIGHT } else { DARK }))?;
-    window.show()?;
-    window.set_focus()
-}
-
 fn start(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let mut theme = String::from("system");
+    let mut place = None;
     match open_engine(app) {
         Ok(engine) => {
             theme = engine.db().settings().theme;
+            place = engine.db().data("window");
             app.manage(engine.clone());
             thread::spawn(move || {
                 loop {
@@ -118,18 +88,21 @@ fn start(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     }
     let handle = app.handle().clone();
     app.notification().on_action(move |a| {
-        bring_to_front(&handle);
+        window::bring_to_front(&handle);
         if let Some(task) = a.notification().and_then(|n| n.extra().get("task")) {
             let _ = handle.emit("open-task", task);
         }
     })?;
     // Here and not by Tauri ("create": false): it asks for the engine as soon as it opens.
-    Ok(open_window(app, &theme)?)
+    Ok(window::open(app, &theme, place, |app| {
+        window::remember_place(app);
+        update::install_on_close(app);
+    })?)
 }
 
 pub fn run() {
     tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, _, _| bring_to_front(app)))
+        .plugin(tauri_plugin_single_instance::init(|app, _, _| window::bring_to_front(app)))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_opener::init())
@@ -157,23 +130,11 @@ pub fn run() {
             commands::revoke_command,
             commands::external_sessions,
             commands::check_update,
+            commands::download_update,
+            commands::dismiss_news,
             commands::notify,
             commands::install_update
         ])
         .run(tauri::generate_context!())
         .expect("Lacrax could not open");
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_window_is_born_with_the_color_of_the_page() {
-        let tokens = include_str!("../../src/styles/tokens.css");
-        let declared: Vec<&str> =
-            tokens.lines().filter_map(|l| l.trim().strip_prefix("--background: ")).collect();
-        let hex = |c: Color| format!("#{:02x}{:02x}{:02x};", c.0, c.1, c.2);
-        assert_eq!(declared, [hex(DARK), hex(LIGHT)]);
-    }
 }

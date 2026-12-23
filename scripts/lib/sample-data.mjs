@@ -2,6 +2,11 @@
 const MINUTE = 60000;
 const now = Date.now();
 
+const DOING = {
+  d: { verb: 'edit', text: 'src/covers/compress.ts' },
+  e: { verb: 'run', text: 'npm test export' },
+};
+
 const task = (id, project, title, status, branch, model, minutes, counts, decision = null) => ({
   id,
   project,
@@ -19,6 +24,7 @@ const task = (id, project, title, status, branch, model, minutes, counts, decisi
   folder: '',
   created_at: now - (minutes + 75) * MINUTE,
   since: now - minutes * MINUTE,
+  doing: DOING[id] ?? null,
 });
 const OPUS = 'claude-opus-5-6';
 const SONNET = 'claude-sonnet-5-6';
@@ -28,6 +34,7 @@ const permission = {
   id: 's',
   kind: 'command',
   code: 'npm run migrate -- --env local',
+  subject: 'npm run migrate -- --env local',
   detail: 'Applies migration 014 to the local database',
   command: 'npm run migrate -- --env local',
 };
@@ -110,9 +117,11 @@ export const sampleAnswers = {
       notify_error: true,
       check_updates: true,
       sidebar_width: 236,
-      details_width: 380,
+      queue_width: 340,
     },
     allowed: [],
+    news: null,
+    reopen: null,
     version: '0.1.0',
     usage: {
       five_hour: 0.34,

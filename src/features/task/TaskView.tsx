@@ -1,36 +1,25 @@
 import { useT } from '@verbaly/react';
-import { ChevronLeft } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { Info } from 'lucide-react';
+import { useRef } from 'react';
 import { type TabName, useApp } from '../../app/context';
-import { StatusIcon } from '../../components/StatusLabel';
-import { api, type Prompt, type Task } from '../../lib/api';
-import { useBackendEvent, useLoad, useMedia } from '../../lib/hooks';
-import { emptyPrompt, isActive, isClosed, statusLabels } from '../../lib/tasks';
+import { StatusIcon } from '../../components/StatusIcon';
+import { api, type Task } from '../../lib/api';
+import { useBackendEvent, useLoad } from '../../lib/hooks';
+import { modelName, statusLabels } from '../../lib/tasks';
 import { Changes } from './Changes';
-import { Composer } from './Composer';
 import { Conversation } from './Conversation';
+import { Dock } from './Dock';
 import { Files } from './Files';
+import { TaskFacts } from './TaskFacts';
 
 const TABS: TabName[] = ['conversation', 'changes', 'files'];
 
-export function TaskView({
-  task,
-  tab,
-  onChange,
-  onBack,
-}: {
-  task: Task;
-  tab: TabName;
-  onChange: (p: TabName) => void;
-  onBack: () => void;
-}) {
+export function TaskView({ task }: { task: Task }) {
   const app = useApp();
   const t = useT();
+  const { tab } = app;
   const tabNames = { conversation: t`Conversation`, changes: t`Changes`, files: t`Files` };
   const editor = app.settings.editor === 'cursor' ? 'Cursor' : 'VS Code';
-  const [prompt, setPrompt] = useState<Prompt>(() => emptyPrompt(task));
-  const field = useRef<HTMLTextAreaElement>(null);
-  const hasSidePanel = useMedia('(min-width: 1180px)') && tab === 'conversation';
   const thread = useLoad(task.id, () => api.conversation(task.id));
   const changes = useLoad(`${task.id} ${task.since}`, () => api.changes(task.id));
   const lastRefresh = useRef(0);
@@ -44,37 +33,38 @@ export function TaskView({
     }
   });
 
-  const send = async () => {
-    if (!prompt.text.trim()) return;
-    if (await app.run(() => api.send(task.id, prompt), t`Message sent.`)) {
-      setPrompt(emptyPrompt(prompt));
-      onChange('conversation');
-    }
-  };
   return (
-    <main className="main-area">
-      <header className="page-header" style={{ borderBottom: 0 }}>
-        <button
-          className="icon-button"
-          aria-label={t`Back to the inbox`}
-          title={t`Back`}
-          onClick={onBack}
-        >
-          <ChevronLeft size={18} />
-        </button>
-        <h1 className="truncate selectable" title={task.title}>
-          {task.title}
-        </h1>
-        <span className="row" style={{ flex: 'none' }}>
-          <StatusIcon status={task.status} />
-          {statusLabels(t)[task.status]}
-        </span>
-        <span className="grow muted truncate">
-          {app.project(task.project)?.name}, {task.branch}
-        </span>
-        <button className="button" onClick={() => void app.run(() => api.openEditor(task.id))}>
-          {t`Open in ${editor}`}
-        </button>
+    <main className="task">
+      <header>
+        <div className="row">
+          <h1 className="grow truncate selectable" title={task.title}>
+            {task.title}
+          </h1>
+          <button
+            className="icon-button"
+            aria-label={t`Task facts`}
+            title={t`Task facts`}
+            popoverTarget="task-facts"
+          >
+            <Info size={16} />
+          </button>
+          <div id="task-facts" popover="auto" className="popover">
+            <TaskFacts task={task} />
+          </div>
+          <button className="button" onClick={() => void app.run(() => api.openEditor(task.id))}>
+            {t`Open in ${editor}`}
+          </button>
+        </div>
+        <p className="about muted">
+          <span className="row">
+            <StatusIcon status={task.status} />
+            <b>{statusLabels(t)[task.status]}</b>
+          </span>
+          <span>{modelName(t, task)}</span>
+          <span className="truncate">
+            {app.project(task.project)?.name}, {task.branch}
+          </span>
+        </p>
       </header>
       <div
         className="tabs"
@@ -84,7 +74,7 @@ export function TaskView({
           const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
           if (!step) return;
           const i = (TABS.indexOf(tab) + step + 3) % 3;
-          onChange(TABS[i]!);
+          app.openTask(task.id, TABS[i]);
           (e.currentTarget.children[i] as HTMLElement).focus();
         }}
       >
@@ -96,7 +86,7 @@ export function TaskView({
             aria-controls="task-panel"
             aria-selected={tab === id}
             tabIndex={tab === id ? 0 : -1}
-            onClick={() => onChange(id)}
+            onClick={() => app.openTask(task.id, id)}
           >
             {tabNames[id]}
             {id === 'changes' && changes.data?.length ? ` ${changes.data.length}` : ''}
@@ -105,44 +95,12 @@ export function TaskView({
       </div>
       <div className="explorer" role="tabpanel" id="task-panel" aria-labelledby={`tab-${tab}`}>
         {tab === 'conversation' && (
-          <Conversation
-            task={task}
-            messages={thread.data}
-            error={thread.error}
-            onAdjust={() => field.current?.focus()}
-          />
+          <Conversation task={task} messages={thread.data} error={thread.error} />
         )}
         {tab === 'changes' && <Changes task={task} changes={changes.data} error={changes.error} />}
         {tab === 'files' && <Files task={task} changes={changes.data ?? []} />}
       </div>
-      <form
-        className="composer"
-        style={hasSidePanel ? { paddingRight: 28 + 270 } : undefined}
-        onSubmit={(e) => e.preventDefault()}
-      >
-        <Composer
-          field={field}
-          prompt={prompt}
-          onChange={setPrompt}
-          send={() => void send()}
-          submitLabel={t`Send`}
-          note={t`It applies from your next message.`}
-          placeholder={
-            isClosed(task)
-              ? t`Write to pick this task up again`
-              : t`Write an instruction or paste an image`
-          }
-          blocked={
-            isActive(task)
-              ? {
-                  text: t`You can send when it finishes`,
-                  button: t`Stop`,
-                  action: () => void app.run(() => api.stop(task.id), t`Task stopped.`),
-                }
-              : undefined
-          }
-        />
-      </form>
+      <Dock task={task} />
     </main>
   );
 }

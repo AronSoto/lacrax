@@ -1,4 +1,3 @@
-import { useT } from '@verbaly/react';
 import {
   Check,
   CircleQuestionMark,
@@ -10,7 +9,6 @@ import {
   TriangleAlert,
 } from 'lucide-react';
 import type { Status } from '../lib/api';
-import { statusLabels } from '../lib/tasks';
 
 const ICONS = {
   queued: [Clock, 'muted'],
@@ -26,14 +24,4 @@ const ICONS = {
 export function StatusIcon({ status }: { status: Status }) {
   const [Icon, className] = ICONS[status];
   return <Icon size={16} className={className} aria-hidden />;
-}
-
-export function StatusLabel({ status }: { status: Status }) {
-  const t = useT();
-  return (
-    <span className="row">
-      <StatusIcon status={status} />
-      {statusLabels(t)[status]}
-    </span>
-  );
 }

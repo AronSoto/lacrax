@@ -2,16 +2,16 @@ import { useT } from '@verbaly/react';
 import { TriangleAlert, X } from 'lucide-react';
 import { useEffect } from 'react';
 import { ResizeHandle } from '../components/ResizeHandle';
-import { InboxView } from '../features/inbox/InboxView';
-import { TaskDetails } from '../features/inbox/TaskDetails';
+import { NothingHere } from '../features/inbox/NothingHere';
+import { Queue } from '../features/inbox/Queue';
 import { SettingsDialog } from '../features/settings/SettingsDialog';
 import { CommandPalette } from '../features/shell/CommandPalette';
+import { NewsCard } from '../features/shell/NewsCard';
 import { Sidebar } from '../features/shell/Sidebar';
 import { TitleBar } from '../features/shell/TitleBar';
 import { NewTaskDialog } from '../features/task/NewTaskDialog';
 import { TaskView } from '../features/task/TaskView';
 import { api } from '../lib/api';
-import { useMedia } from '../lib/hooks';
 import { explain } from '../lib/problems';
 import { AppContext } from './context';
 import { uncover } from './cover';
@@ -21,8 +21,7 @@ const RELEASES = 'https://github.com/AronSoto/lacrax/releases';
 
 export function App() {
   const t = useT();
-  const { value, openTab, setOpenTab, dialog, setDialog, notice, error, setError } = useAppState();
-  const isWide = useMedia('(min-width: 1001px)');
+  const { value, dialog, setDialog, notice, error, setError } = useAppState();
   const isReady = !!value || !!error;
   useEffect(() => {
     if (isReady) void uncover();
@@ -50,15 +49,13 @@ export function App() {
       </div>
     );
   }
-  const { claude, settings, tasks } = value;
-  const task = openTab && tasks.find((x) => x.id === openTab.id);
-  const running = tasks.filter((x) => x.status === 'running').length;
+  const { groups, selected, settings } = value;
   return (
     <AppContext.Provider value={value}>
       <div className={`app ${settings.density}`}>
         <TitleBar />
         <div className="body">
-          <Sidebar width={settings.sidebar_width} inTask={!!task} />
+          <Sidebar width={settings.sidebar_width} />
           <ResizeHandle
             name={t`Width of the sidebar`}
             value={settings.sidebar_width}
@@ -80,47 +77,27 @@ export function App() {
                 </button>
               </div>
             )}
-            {task ? (
-              <TaskView
-                key={task.id}
-                task={task}
-                tab={openTab.tab}
-                onChange={(tab) => setOpenTab({ id: task.id, tab })}
-                onBack={() => setOpenTab(null)}
-              />
+            <NewsCard />
+            {groups.length > 0 && selected ? (
+              <div className="body">
+                <Queue width={settings.queue_width} />
+                <ResizeHandle
+                  name={t`Width of the list`}
+                  value={settings.queue_width}
+                  min={240}
+                  max={520}
+                  onChange={(n) => value.updateSettings({ queue_width: n })}
+                />
+                <TaskView key={selected.id} task={selected} />
+              </div>
             ) : (
-              <InboxView withDetails={isWide} />
+              <NothingHere />
             )}
           </div>
-          {!task && isWide && value.selected && (
-            <>
-              <ResizeHandle
-                name={t`Width of the details`}
-                value={settings.details_width}
-                min={320}
-                max={620}
-                reversed
-                onChange={(n) => value.updateSettings({ details_width: n })}
-              />
-              <TaskDetails
-                key={value.selected.id}
-                task={value.selected}
-                width={settings.details_width}
-              />
-            </>
-          )}
         </div>
-        <footer className="footer">
-          <span>
-            {claude
-              ? claude.version
-                ? `Claude Code ${claude.version}`
-                : t`Claude Code is not available`
-              : t`Looking for Claude Code…`}
-          </span>
-          <span>{t`${running} of ${settings.max_running} agents running`}</span>
-          <span role="status">{notice}</span>
-        </footer>
+        <div className="toast" role="status">
+          {notice}
+        </div>
       </div>
       {dialog === 'new-task' && <NewTaskDialog onClose={() => setDialog('')} />}
       {dialog === 'settings' && <SettingsDialog onClose={() => setDialog('')} />}

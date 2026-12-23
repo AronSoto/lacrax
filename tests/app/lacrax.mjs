@@ -199,6 +199,32 @@ export async function open({ home, complaints }, size) {
       until(`"${text}"`, () =>
         page.run(`return document.body.innerText.includes(${JSON.stringify(text)})`),
       ),
+    opened: (title) =>
+      until(`"${title}" open`, () =>
+        page.run(
+          `return document.querySelector('main h1')?.innerText === ${JSON.stringify(title)}`,
+        ),
+      ),
+    // In pixels of the screen, as Windows counts them
+    place: async () => {
+      const [at, size] = await Promise.all(
+        ['outer_position', 'inner_size'].map((what) =>
+          app.ask(`plugin:window|${what}`, { label: 'main' }),
+        ),
+      );
+      return { ...at, ...size };
+    },
+    // What dragging the window and its corner does, without taking the mouse of the person
+    move: async ({ x, y, width, height }) => {
+      const code = `Add-Type -Name U -Namespace W -MemberDefinition '[DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr h, int x, int y, int w, int t, bool r);'
+        [W.U]::MoveWindow((Get-Process -Id ${program.pid}).MainWindowHandle, ${x}, ${y}, ${width}, ${height}, $true)`;
+      const done = execFileSync('powershell', ['-NoProfile', '-Command', code], {
+        encoding: 'utf8',
+      });
+      if (!done.includes('True')) throw new Error('the window could not be moved');
+      await sleep(300);
+      return app.place();
+    },
     shows: (text) => page.run(`return document.body.innerText.includes(${JSON.stringify(text)})`),
     ask: (command, args = {}) =>
       page.run(

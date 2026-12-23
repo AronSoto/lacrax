@@ -14,11 +14,13 @@ beforeEach(() => {
 async function open(answers: Record<string, unknown> = {}) {
   const rust = backend(answers);
   render(<App />);
-  await screen.findByRole('heading', { level: 1 });
+  await screen.findByRole('heading', { name: /Projects|Proyectos/ });
   return { rust, person: userEvent.setup() };
 }
+const list = () => within(screen.getByRole('navigation', { name: 'Tasks' }));
 const choose = (person: ReturnType<typeof userEvent.setup>, title: string) =>
-  person.click(screen.getByText(title));
+  person.click(list().getByText(title));
+const opened = () => screen.getByRole('main').querySelector('h1')!.textContent;
 const decision = () => within(screen.getByRole('region', { name: 'Pending decision' }));
 
 test('if the history does not open, it says why and offers the versions', async () => {
@@ -44,8 +46,9 @@ test('without Claude Code, it says so before anything else', async () => {
 test('what waits longest for the person comes first', async () => {
   const old = permission({ id: 'old', title: 'Old', since: Date.now() - 9e6 });
   await open({ load_state: state([task('question', { title: 'New' }), old, task('running')]) });
-  const rows = within(screen.getByRole('region', { name: 'Need you' })).getAllByRole('rowheader');
+  const rows = within(screen.getByRole('region', { name: 'Need you' })).getAllByRole('button');
   expect(rows.map((row) => row.querySelector('b')!.textContent)).toEqual(['Old', 'New']);
+  expect(opened()).toBe('Old');
 });
 
 test('allowing sends the request that is on screen, and only that', async () => {
@@ -105,12 +108,19 @@ test('"Always allow" exists only for commands', async () => {
 });
 
 test('a question is answered with an option or with your own words', async () => {
-  const asks = task('question', {
-    decision: { question: 'Blue or green?', options: ['Blue', 'Green'] },
-  });
-  const { rust, person } = await open({ load_state: state([asks]) });
+  const asks = (since: number) =>
+    state([
+      task('question', {
+        since,
+        decision: { question: 'Blue or green?', options: ['Blue', 'Green'] },
+      }),
+    ]);
+  const { rust, person } = await open({ load_state: asks(1) });
   await choose(person, 'A task in question');
   await person.click(decision().getByRole('button', { name: 'Green' }));
+  // It asks the same again, so fast that the window never saw it work
+  rust.answer('load_state', asks(2));
+  await rust.tell('tasks');
   await person.type(decision().getByRole('textbox'), 'Neither{Enter}');
   const texts = rust.asked('send_message').map(({ prompt }) => (prompt as { text: string }).text);
   expect(texts).toEqual(['Green', 'Neither']);
@@ -130,11 +140,11 @@ test('what fails is said, and the window goes on', async () => {
 });
 
 test('a change in the backend reaches the screen', async () => {
-  const { rust } = await open();
+  const { rust } = await open({ load_state: state([task('done', { since: 1 })]) });
   expect(screen.getByRole('heading', { name: 'Nothing pending' })).toBeTruthy();
   rust.answer('load_state', state([permission()]));
   await rust.tell('tasks');
-  expect(await screen.findByText('A task in permission')).toBeTruthy();
+  await waitFor(() => expect(opened()).toBe('A task in permission'));
 });
 
 test('many changes in a row ask once more, and the last answer is the one that stays', async () => {
@@ -146,7 +156,7 @@ test('many changes in a row ask once more, and the last answer is the one that s
   await act(async () => waiting[0]!(state([task('running')])));
   await waitFor(() => expect(waiting).toHaveLength(2));
   await act(async () => waiting[1]!(state([task('review')])));
-  expect(await screen.findByText('A task in review')).toBeTruthy();
+  await waitFor(() => expect(opened()).toBe('A task in review'));
   expect(waiting).toHaveLength(2);
 });
 
@@ -176,7 +186,7 @@ test('if the tasks cannot be read again, those on screen stay', async () => {
   rust.answer('load_state', failure('history_error', 'the disk is full'));
   await rust.tell('tasks');
   expect((await screen.findByRole('alert')).textContent).toContain('the disk is full');
-  expect(screen.getByText('A task in permission')).toBeTruthy();
+  expect(opened()).toBe('A task in permission');
 });
 
 test('what fails behind the window is said too', async () => {
@@ -185,17 +195,120 @@ test('what fails behind the window is said too', async () => {
   expect((await screen.findByRole('alert')).textContent).toContain('index out of bounds');
 });
 
-test('a decision waits for the conversation, so nothing moves under the click', async () => {
+test('the decision is outside what scrolls, so nothing moves it under the click', async () => {
   let answer: (messages: Message[]) => void = () => {};
-  const { rust } = await open({
+  await open({
     load_state: state([permission()]),
     conversation: () => new Promise((done) => (answer = done)),
   });
-  await rust.tell('open-task', 'permission');
   expect(await screen.findByText('Loading the conversation…')).toBeTruthy();
-  expect(screen.queryByRole('region', { name: 'Pending decision' })).toBeNull();
+  const button = decision().getByRole('button', { name: 'Allow' });
+  expect(button.closest('.scroll')).toBeNull();
   await act(async () => answer([]));
-  expect(decision().getByRole('button', { name: 'Allow' })).toBeTruthy();
+  expect(button.isConnected).toBe(true);
+});
+
+test('after a decision the next one opens, and the piece goes into its place', async () => {
+  const tasks = [
+    permission({ id: 'one', title: 'One', since: 1 }),
+    task('question', { title: 'Two', since: 2, decision: { question: 'Blue?' } }),
+  ];
+  const { person } = await open({ load_state: state(tasks) });
+  expect(opened()).toBe('One');
+  await person.click(decision().getByRole('button', { name: 'Allow' }));
+  const card = screen.getByRole('region', { name: 'Pending decision' });
+  expect(card.dataset.settled).toBe('true');
+  await waitFor(() => expect(opened()).toBe('Two'));
+  expect(decision().getByText('Blue?')).toBeTruthy();
+  // Someone with a keyboard goes on from here, and Enter approves nothing
+  expect(document.activeElement).toBe(screen.getByRole('region', { name: 'Pending decision' }));
+});
+
+test('a click repeated while the answer is slow does not approve the next request', async () => {
+  const clock = vi.spyOn(Date, 'now').mockReturnValue((now += 1000));
+  let saved: () => void = () => {};
+  const tasks = ['One', 'Two'].map((title, since) =>
+    permission({ id: title, title, since: since + 1 }),
+  );
+  const { rust, person } = await open({
+    load_state: state(tasks),
+    answer_permission: () => new Promise<void>((done) => (saved = done)),
+  });
+  await person.click(decision().getByRole('button', { name: 'Allow' }));
+  clock.mockReturnValue((now += 900));
+  await act(async () => saved());
+  await waitFor(() => expect(opened()).toBe('Two'));
+  clock.mockReturnValue((now += 300));
+  await person.click(decision().getByRole('button', { name: 'Allow' }));
+  expect(rust.asked('answer_permission')).toHaveLength(1);
+  clock.mockReturnValue((now += 500));
+  await person.click(decision().getByRole('button', { name: 'Allow' }));
+  expect(rust.asked('answer_permission')).toHaveLength(2);
+});
+
+test('Inbox shows every project again', async () => {
+  const projects = ['shop', 'blog'].map((id) => ({ id, name: id, path: `C:/${id}` }));
+  const tasks = [permission({ title: 'Of the shop' }), task('review', { project: 'blog' })];
+  const { person } = await open({ load_state: state(tasks, { projects }) });
+  await person.click(screen.getByRole('button', { name: /^blog/ }));
+  expect(list().queryByText('Of the shop')).toBeNull();
+  await person.click(screen.getByRole('button', { name: /^Inbox/ }));
+  expect(list().getByText('Of the shop')).toBeTruthy();
+});
+
+test('who moved to another task is not taken from it', async () => {
+  const tasks = ['One', 'Two', 'Three'].map((title, since) =>
+    permission({ id: title, title, since: since + 1 }),
+  );
+  const { person } = await open({ load_state: state(tasks) });
+  await person.click(decision().getByRole('button', { name: 'Allow' }));
+  await choose(person, 'Three');
+  await new Promise((done) => setTimeout(done, 400));
+  expect(opened()).toBe('Three');
+});
+
+test('what was being written is there again after looking at another task', async () => {
+  const review = task('review', { id: 'draft' });
+  const { person } = await open({ load_state: state([review, task('done')]) });
+  await person.click(decision().getByRole('button', { name: 'Ask for adjustments' }));
+  await person.type(screen.getByRole('textbox'), 'Shorter names');
+  await choose(person, 'A task in done');
+  expect(screen.getByRole<HTMLTextAreaElement>('textbox').value).toBe('');
+  await choose(person, 'A task in review');
+  expect(screen.getByRole<HTMLTextAreaElement>('textbox').value).toBe('Shorter names');
+  await person.click(screen.getByRole('button', { name: 'Back' }));
+  expect(decision().getByRole('button', { name: 'Mark as done' })).toBeTruthy();
+});
+
+test('a working agent says what it is on, and offers only to stop it', async () => {
+  const doing = { verb: 'edit', text: 'src/cart.ts' } as const;
+  await open({ load_state: state([task('running', { doing })]) });
+  expect(list().getByText('Edits src/cart.ts')).toBeTruthy();
+  const main = within(screen.getByRole('main'));
+  expect(main.getByRole('button', { name: 'Stop' })).toBeTruthy();
+  expect(main.queryByRole('textbox')).toBeNull();
+});
+
+test('the news of a version are shown until they are read, on the task that was open', async () => {
+  const tasks = [permission(), task('review', { id: 'left', title: 'Left open' })];
+  const news = { version: '0.1.0', notes: '- Something new' };
+  const { rust, person } = await open({ load_state: state(tasks, { news, reopen: 'left' }) });
+  expect(opened()).toBe('Left open');
+  const card = within(screen.getByRole('region', { name: 'What is new' }));
+  expect(card.getByText('Something new')).toBeTruthy();
+  rust.answer('load_state', state(tasks));
+  await person.click(card.getByRole('button', { name: 'Got it' }));
+  expect(rust.asked('dismiss_news')).toHaveLength(1);
+  await waitFor(() => expect(screen.queryByRole('region', { name: 'What is new' })).toBeNull());
+});
+
+test('an old task opens in the history, wherever it is asked for', async () => {
+  const old = task('done', { id: 'old', title: 'Old one', since: 1 });
+  const { rust } = await open({ load_state: state([permission(), old]) });
+  expect(list().queryByText('Old one')).toBeNull();
+  await rust.tell('open-task', 'old');
+  expect(await screen.findByRole('heading', { name: 'History' })).toBeTruthy();
+  expect(opened()).toBe('Old one');
 });
 
 test('an edit of every match says so before it is allowed', async () => {
@@ -229,8 +342,8 @@ test('closing a task promises only what is true: its changes are in its copy', a
 
 test('a notice is written here, in the language of the person', async () => {
   const spanish = { ...settings, language: 'es' };
-  const { rust } = await open({ load_state: state([], { settings: spanish }) });
-  expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Bandeja');
+  const { rust } = await open({ load_state: state([permission()], { settings: spanish }) });
+  expect(screen.getAllByRole('heading', { level: 1 })[0]!.textContent).toBe('Bandeja');
   const { id, title, status, decision: asked } = permission();
   await rust.tell('notice', { task: id, title, status, decision: asked });
   await waitFor(() => expect(rust.asked('notify')).toHaveLength(1));
@@ -239,7 +352,7 @@ test('a notice is written here, in the language of the person', async () => {
 });
 
 test('a click on a notice opens its task', async () => {
-  const { rust } = await open({ load_state: state([permission()]) });
+  const { rust } = await open({ load_state: state([task('question'), permission()]) });
   await rust.tell('open-task', 'permission');
-  expect(await screen.findByRole('tab', { name: /Conversation/ })).toBeTruthy();
+  await waitFor(() => expect(opened()).toBe('A task in permission'));
 });

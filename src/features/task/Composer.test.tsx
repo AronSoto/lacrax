@@ -8,7 +8,7 @@ import { toProblem } from '../../lib/problems';
 import { emptyPrompt } from '../../test/backend';
 import { Composer } from './Composer';
 
-function open(options: { stop?: () => void } = {}) {
+function open(onBack?: () => void) {
   const send = vi.fn();
   const problems: string[] = [];
   let written: Prompt = emptyPrompt;
@@ -25,7 +25,6 @@ function open(options: { stop?: () => void } = {}) {
   function Holder() {
     const [prompt, setPrompt] = useState(emptyPrompt);
     written = prompt;
-    const { stop } = options;
     return (
       <AppContext value={{ run } as AppValue}>
         <Composer
@@ -34,7 +33,7 @@ function open(options: { stop?: () => void } = {}) {
           send={send}
           submitLabel="Send"
           placeholder="Write"
-          blocked={stop && { text: 'Wait', button: 'Stop', action: stop }}
+          onBack={onBack}
         />
       </AppContext>
     );
@@ -70,14 +69,13 @@ test('with nothing written there is nothing to send', async () => {
   expect(button.disabled).toBe(false);
 });
 
-test('while the agent works, Enter keeps what is written and the button stops it', async () => {
-  const stop = vi.fn();
-  const { send, field, person } = open({ stop });
-  await person.type(field, 'later{Enter}');
-  expect(send).not.toHaveBeenCalled();
-  expect(field.value).toBe('later');
-  await person.click(screen.getByRole('button', { name: 'Stop' }));
-  expect(stop).toHaveBeenCalledOnce();
+test('where it took the place of something else, there is a way back', async () => {
+  const back = vi.fn();
+  const { field, person, prompt } = open(back);
+  await person.type(field, 'later{Escape}');
+  await person.click(screen.getByRole('button', { name: 'Back' }));
+  expect(back).toHaveBeenCalledTimes(2);
+  expect(prompt().text).toBe('later');
 });
 
 test('a pasted image is attached, and can be taken out', async () => {

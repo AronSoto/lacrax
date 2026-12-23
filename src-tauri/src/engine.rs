@@ -2,12 +2,13 @@
 
 use crate::{
     Res,
-    claude::{self, EventReader, Launch, Message, MessageKind, Usage},
+    claude::{self, Doing, EventReader, Launch, Message, MessageKind, Usage},
     db::{Db, Project, Settings, Status, Task, Turn},
     git,
     log::Log,
     now, permissions,
     problem::{Problem, Reason},
+    update::News,
 };
 use base64::{Engine as _, prelude::BASE64_STANDARD};
 use serde::{Deserialize, Serialize};
@@ -77,6 +78,10 @@ pub struct AppState {
     pub settings: Settings,
     pub allowed: Vec<crate::db::AllowedCommand>,
     pub usage: Option<Usage>,
+    /// What this version brings, until the person has seen it.
+    pub news: Option<News>,
+    /// The task that was open when an update closed the window.
+    pub reopen: Option<String>,
     pub version: &'static str,
 }
 
@@ -93,6 +98,7 @@ pub struct Engine {
     program: PathBuf,
     db: Mutex<Db>,
     log: Log,
+    reopen: Option<String>,
     readers: Mutex<Readers>,
     /// Whatever changes a task holds it, and reads the task after taking it: never before.
     step: Mutex<()>,
@@ -112,7 +118,11 @@ impl Engine {
         let db = Db::open(&home.join("lacrax.db"))?;
         let in_use = helpers_in_use(&home, &db);
         let program = permission_helper(&home, &program, in_use.as_deref()).unwrap_or(program);
+        // Only this once: the next time it opens on what waits for the person.
+        let reopen = db.data("reopen");
+        db.set_data("reopen", &())?;
         Ok(Self {
+            reopen,
             log: Log::new(&home),
             home,
             program,
@@ -138,15 +148,26 @@ impl Engine {
     }
 
     pub fn load_state(&self) -> Res<AppState> {
+        let mut tasks = self.db().tasks()?;
+        for t in tasks.iter_mut().filter(|t| t.status == Status::Running) {
+            t.doing = self.doing(&t.id);
+        }
         let db = self.db();
         Ok(AppState {
             projects: db.projects()?,
-            tasks: db.tasks()?,
+            tasks,
             settings: db.settings(),
             allowed: db.allowed()?,
             usage: db.data("usage"),
+            news: db.data::<News>("news").and_then(|n| n.of(env!("CARGO_PKG_VERSION"))),
+            reopen: self.reopen.clone(),
             version: env!("CARGO_PKG_VERSION"),
         })
+    }
+
+    fn doing(&self, task: &str) -> Option<Doing> {
+        let turn = self.last_turn(task).ok()?;
+        self.readers().tasks.get(task)?.get(&turn.id)?.doing()
     }
 
     pub fn add_project(&self, folder: &Path) -> Res<Project> {
@@ -202,6 +223,7 @@ impl Engine {
             removed: 0,
             created_at: now(),
             since: now(),
+            doing: None,
         };
         {
             // Together: the watcher never sees a task without its instruction.
@@ -446,12 +468,17 @@ impl Engine {
         let run = self.run(&turn.id);
         // Checked before reading: otherwise an ending written in between is lost.
         let live = claude::is_alive(turn.pid, turn.started_at);
-        let (fresh, model, initialized, usage, finish) = self.with_reader(t, &turn.id, |l| {
-            let fresh = l.read(&run.join("events.jsonl"));
-            (fresh, l.model.clone(), l.initialized, l.usage.clone(), l.finish.clone())
-        });
+        let (fresh, moved_on, model, initialized, usage, finish) =
+            self.with_reader(t, &turn.id, |l| {
+                let fresh = l.read(&run.join("events.jsonl"));
+                let moved_on = fresh && l.moved_on();
+                (fresh, moved_on, l.model.clone(), l.initialized, l.usage.clone(), l.finish.clone())
+            });
         if fresh {
             (self.notify)(Event::Conversation(t.id.clone()));
+        }
+        if moved_on {
+            (self.notify)(Event::Tasks);
         }
         if initialized && self.db().mark_session_started(&t.id, &model)? {
             (self.notify)(Event::Tasks);
@@ -771,6 +798,7 @@ mod tests {
                 removed: 0,
                 created_at: 0,
                 since: 0,
+                doing: None,
             };
             let turn = Turn {
                 id: format!("turn-{id}"),
@@ -800,6 +828,16 @@ mod tests {
         assert_eq!(kept(), ["b", "c"], "a ended and nobody looks at it");
         engine.conversation("a").unwrap();
         assert_eq!(kept(), ["a", "b"], "c had ended, and the window left it");
+    }
+
+    #[test]
+    fn after_an_update_the_open_task_comes_back_only_once() {
+        let home = Home::new();
+        let open = || Engine::new(home.0.clone(), "no-program".into(), |_| {}).unwrap();
+        open().db().set_data("reopen", &"a-task").unwrap();
+        let reopened = || open().load_state().unwrap().reopen;
+        assert_eq!(reopened().as_deref(), Some("a-task"));
+        assert_eq!(reopened(), None);
     }
 
     #[test]

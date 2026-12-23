@@ -27,6 +27,8 @@ export type Task = {
   created_at: number;
   // When it entered this status.
   since: number;
+  // The last thing its agent did, while it works. It is not in the history.
+  doing: Doing | null;
 };
 
 export type Settings = {
@@ -45,7 +47,7 @@ export type Settings = {
   notify_error: boolean;
   check_updates: boolean;
   sidebar_width: number;
-  details_width: number;
+  queue_width: number;
 };
 
 export type AllowedCommand = { project: string; command: string };
@@ -56,6 +58,10 @@ export type AppState = {
   settings: Settings;
   allowed: Array<AllowedCommand>;
   usage: Usage | null;
+  // What this version brings, until the person has seen it.
+  news: News | null;
+  // The task that was open when an update closed the window.
+  reopen: string | null;
   version: string;
 };
 
@@ -105,6 +111,14 @@ export type MessageKind = 'user' | 'text' | 'action';
 
 export type Verb =
   'read' | 'edit' | 'write' | 'run' | 'search' | 'open' | 'delegate' | 'use' | 'propose';
+
+export type Doing = { verb: Verb; text: string };
+
+export type News = {
+  version: string;
+  // The Highlights of its release, in English.
+  notes: string;
+};
 
 export type Message = {
   kind: MessageKind;

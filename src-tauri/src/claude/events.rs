@@ -53,6 +53,14 @@ pub struct Message {
     pub id: String,
 }
 
+/// What an agent is on, in one line.
+#[derive(Serialize, Clone, Debug, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct Doing {
+    pub verb: Verb,
+    pub text: String,
+}
+
 #[derive(Serialize, Deserialize, Clone, Default, Debug, PartialEq)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Usage {
@@ -89,6 +97,8 @@ pub struct EventReader {
     pub tokens: u64,
     pub usage: Option<Usage>,
     pub finish: Option<Finish>,
+    /// How many actions the window was told about.
+    told: usize,
 }
 
 impl EventReader {
@@ -117,6 +127,19 @@ impl EventReader {
             }
         }
         true
+    }
+
+    /// The last action: between two of them it is still the best answer.
+    pub fn doing(&self) -> Option<Doing> {
+        let m = self.messages.iter().rfind(|m| m.kind == MessageKind::Action)?;
+        let line = m.text.lines().next().unwrap_or_default();
+        Some(Doing { verb: m.verb?, text: truncate_text(line, 200) })
+    }
+
+    /// True once for each new action.
+    pub fn moved_on(&mut self) -> bool {
+        let n = self.messages.iter().filter(|m| m.kind == MessageKind::Action).count();
+        std::mem::replace(&mut self.told, n) != n
     }
 
     fn on_event(&mut self, e: &Value) {

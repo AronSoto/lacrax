@@ -39,5 +39,7 @@ export const api = {
   checkUpdate: () => invoke<string | null>('check_update'),
   notify: (task: string, title: string, body: string) =>
     invoke<void>('notify', { task, title, body }),
-  installUpdate: () => invoke<void>('install_update'),
+  downloadUpdate: () => invoke<void>('download_update'),
+  installUpdate: (task: string) => invoke<void>('install_update', { task }),
+  dismissNews: () => invoke<void>('dismiss_news'),
 };

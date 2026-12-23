@@ -1,12 +1,23 @@
 import { useT } from '@verbaly/react';
 import { open } from '@tauri-apps/plugin-dialog';
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { api, type AppState, type ClaudeInfo, type ExternalSession, type Notice } from '../lib/api';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  api,
+  type AppState,
+  type ClaudeInfo,
+  type ExternalSession,
+  type Notice,
+  type Task,
+} from '../lib/api';
 import { useBackendEvent, useMedia, useOneAtATime } from '../lib/hooks';
 import { applyLanguage } from '../lib/i18n';
 import { type Problem, toProblem } from '../lib/problems';
+import { queue, type ViewName } from '../lib/queue';
 import { noticeText } from '../lib/tasks';
-import type { AppValue, DialogName, TabName, ViewName } from './context';
+import type { AppValue, DialogName, TabName } from './context';
+
+// Enough to see the piece go into its place before the next decision takes it.
+const SETTLES_IN = 260;
 
 // Everything the window knows: the backend's data, what is on screen and the last notice.
 export function useAppState() {
@@ -16,8 +27,11 @@ export function useAppState() {
   const [externalSessions, setExternalSessions] = useState<ExternalSession[]>([]);
   const [view, setView] = useState<ViewName>('inbox');
   const [projectFilter, filterByProject] = useState('');
-  const [selected, select] = useState('');
-  const [openTab, setOpenTab] = useState<{ id: string; tab: TabName } | null>(null);
+  const [opened, setOpened] = useState<{ id: string; tab: TabName }>({
+    id: '',
+    tab: 'conversation',
+  });
+  const latest = useRef<Task[]>([]);
   const [dialog, setDialog] = useState<DialogName>('');
   const [notice, setNotice] = useState('');
   const [error, setError] = useState<Problem | null>(null);
@@ -27,7 +41,11 @@ export function useAppState() {
     try {
       const state = await api.loadState();
       await applyLanguage(state.settings.language);
+      latest.current = state.tasks;
       setData(state);
+      // After an update, the task that was open.
+      const before = state.reopen;
+      if (before) setOpened((now) => (now.id ? now : { ...now, id: before }));
     } catch (e) {
       setError(toProblem(e));
     }
@@ -44,11 +62,19 @@ export function useAppState() {
   useBackendEvent<Notice>('notice', (n) =>
     api.notify(n.task, n.title, noticeText(t, n.status, n.decision ?? {})),
   );
+  const openTask = useCallback((id: string, tab: TabName = 'conversation') => {
+    const task = latest.current.find((x) => x.id === id);
+    setView((now) => {
+      if (!task) return 'inbox';
+      if (queue([task], now).length) return now;
+      return now === 'inbox' ? 'history' : 'inbox';
+    });
+    filterByProject((project) => (!task || task.project === project ? project : ''));
+    setOpened({ id, tab });
+  }, []);
+
   // A click on a Windows notice.
-  useBackendEvent<string>('open-task', (id) => {
-    select(id);
-    setOpenTab({ id, tab: 'conversation' });
-  });
+  useBackendEvent<string>('open-task', (id) => openTask(id));
 
   // Listing external sessions starts a process: only while the window is visible.
   useEffect(() => {
@@ -115,6 +141,26 @@ export function useAppState() {
     }
   }, []);
 
+  const groups = useMemo(() => {
+    const tasks = data?.tasks ?? [];
+    return queue(projectFilter ? tasks.filter((x) => x.project === projectFilter) : tasks, view);
+  }, [data, projectFilter, view]);
+  const listed = groups.flatMap((group) => group.tasks);
+  const selected = listed.find((x) => x.id === opened.id) ?? listed[0];
+  // It stays the same one while the list changes around it.
+  if (selected && selected.id !== opened.id) setOpened({ id: selected.id, tab: 'conversation' });
+
+  const waiting = useRef<Task[]>([]);
+  useEffect(() => {
+    waiting.current = groups.find((group) => group.id === 'waiting')?.tasks ?? [];
+  }, [groups]);
+  const goOn = useCallback((from: string) => {
+    setTimeout(() => {
+      const next = waiting.current.find((x) => x.id !== from);
+      if (next) setOpened((now) => (now.id === from ? { id: next.id, tab: 'conversation' } : now));
+    }, SETTLES_IN);
+  }, []);
+
   const value = useMemo<AppValue | null>(() => {
     if (!data) return null;
     return {
@@ -124,21 +170,17 @@ export function useAppState() {
       theme,
       view,
       projectFilter,
+      groups,
+      selected,
+      tab: opened.tab,
       reload,
       reloadClaude,
       run,
       filterByProject,
-      select,
+      openTask,
+      goOn,
+      showView: setView,
       openDialog: setDialog,
-      selected: data.tasks.find((t) => t.id === selected),
-      showView: (next) => {
-        setView(next);
-        setOpenTab(null);
-      },
-      openTask: (id, tab = 'conversation') => {
-        select(id);
-        setOpenTab({ id, tab });
-      },
       project: (id) => data.projects.find((p) => p.id === id),
       updateSettings: (change) => {
         const settings = { ...data.settings, ...change };
@@ -160,11 +202,15 @@ export function useAppState() {
     theme,
     view,
     projectFilter,
+    groups,
     selected,
+    opened.tab,
     reload,
     reloadClaude,
     run,
+    openTask,
+    goOn,
   ]);
 
-  return { value, openTab, setOpenTab, dialog, setDialog, notice, error, setError };
+  return { value, dialog, setDialog, notice, error, setError };
 }

@@ -19,7 +19,7 @@ export const settings: Settings = {
   notify_error: true,
   check_updates: true,
   sidebar_width: 236,
-  details_width: 380,
+  queue_width: 340,
 };
 
 export const task = (status: Status, change: Partial<Task> = {}): Task => ({
@@ -42,6 +42,7 @@ export const task = (status: Status, change: Partial<Task> = {}): Task => ({
   removed: 0,
   created_at: Date.now() - 3600000,
   since: Date.now() - 120000,
+  doing: null,
   ...change,
 });
 
@@ -63,6 +64,8 @@ export const state = (tasks: Task[] = [], change: Partial<AppState> = {}): AppSt
   settings,
   allowed: [],
   usage: null,
+  news: null,
+  reopen: null,
   version: '0.1.0',
   ...change,
 });

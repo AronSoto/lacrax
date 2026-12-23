@@ -1,6 +1,6 @@
 //! What the window and this program agree on. The types are written here once, and it reads them.
 
-use crate::{claude, commands, db, engine, git, permissions, problem};
+use crate::{claude, commands, db, engine, git, permissions, problem, update};
 use std::collections::BTreeSet;
 use ts_rs::{Config, TS};
 
@@ -30,6 +30,8 @@ fn types() -> String {
         claude::Usage,
         claude::MessageKind,
         claude::Verb,
+        claude::Doing,
+        update::News,
         claude::Message,
         claude::ExternalSession,
         git::FileChange,
