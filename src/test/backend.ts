@@ -1,0 +1,109 @@
+import { emit } from '@tauri-apps/api/event';
+import { mockIPC, mockWindows } from '@tauri-apps/api/mocks';
+import { act } from '@testing-library/react';
+import type { AppState, Prompt, Settings, Status, Task } from '../lib/api';
+
+export const settings: Settings = {
+  theme: 'dark',
+  language: 'en',
+  density: 'comfortable',
+  model: 'opus',
+  effort: '',
+  permissions: 'default',
+  max_running: 4,
+  permission_hours: 24,
+  editor: 'code',
+  claude: '',
+  notify_decision: true,
+  notify_done: true,
+  notify_error: true,
+  check_updates: true,
+  sidebar_width: 236,
+  details_width: 380,
+};
+
+export const task = (status: Status, change: Partial<Task> = {}): Task => ({
+  id: status,
+  project: 'shop',
+  title: `A task in ${status}`,
+  status,
+  decision: null,
+  branch: `lacrax/${status}`,
+  folder: 'C:/copies/shop',
+  model: 'opus',
+  actual_model: 'claude-opus-5-6',
+  effort: '',
+  permissions: 'default',
+  tokens: 1200,
+  added: 0,
+  removed: 0,
+  created_at: Date.now() - 3600000,
+  since: Date.now() - 120000,
+  ...change,
+});
+
+export const permission = (change: Partial<Task> = {}) =>
+  task('permission', {
+    decision: {
+      id: 'request-1',
+      kind: 'command',
+      code: 'npm run migrate',
+      detail: 'Applies the migration',
+      command: 'npm run migrate',
+    },
+    ...change,
+  });
+
+export const state = (tasks: Task[] = [], change: Partial<AppState> = {}): AppState => ({
+  projects: [{ id: 'shop', name: 'shop', path: 'C:/repos/shop' }],
+  tasks,
+  settings,
+  allowed: [],
+  usage: null,
+  version: '0.1.0',
+  ...change,
+});
+
+export const emptyPrompt: Prompt = {
+  text: '',
+  images: [],
+  model: 'opus',
+  effort: '',
+  permissions: 'default',
+};
+
+type Args = Record<string, unknown>;
+
+// Stands in for Rust: what each command answers, and a record of what the window asked for
+export function backend(answers: Record<string, unknown> = {}) {
+  const calls: [command: string, args: Args][] = [];
+  const known: Record<string, unknown> = {
+    load_state: state(),
+    claude_info: { path: 'C:/bin/claude.exe', version: '2.1.288', error: null },
+    conversation: [],
+    list_changes: [],
+    external_sessions: [],
+    ...answers,
+  };
+  mockWindows('main');
+  mockIPC(
+    (command, args) => {
+      calls.push([command, (args ?? {}) as Args]);
+      const answer = known[command] ?? null;
+      return typeof answer === 'function' ? answer(args) : answer;
+    },
+    { shouldMockEvents: true },
+  );
+  return {
+    answer: (command: string, value: unknown) => void (known[command] = value),
+    asked: (command: string) => calls.filter(([name]) => name === command).map(([, args]) => args),
+    tell: (event: string, payload?: unknown) => act(() => emit(event, payload)),
+  };
+}
+
+// What a failed command rejects with
+export const failure =
+  (reason: string, detail = '') =>
+  () => {
+    throw { reason, detail };
+  };

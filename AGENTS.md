@@ -17,11 +17,14 @@ pnpm texts                     # extracts the new texts of the interface into lo
 pnpm format                    # prettier and cargo fmt; CI runs pnpm format:check
 pnpm test                      # the Rust suite
 pnpm test many_at_once         # one test
+pnpm test:ui                   # the interface, with Vitest
+pnpm test:ui src/app           # one folder or file
 pnpm tauri build               # the installer, in src-tauri/target/release/bundle/nsis
 node scripts/version.mjs       # the version, and whether every file agrees
 ```
 
-- The suite runs against a fake Claude (`src-tauri/tests/support`): no network and no plan spent.
+- The Rust suite runs against a fake Claude (`src-tauri/tests/support`): no network and no plan spent.
+- The interface runs against a fake backend (`src/test/backend.ts`). A test sits next to its file, as `*.test.ts`, and uses the window as a person does: it looks for what is read and presses it.
 - `LACRAX_HOME` moves the data folder (`~/.lacrax` by default). Always set it when trying the app, so the real tasks stay out of it.
 - `pnpm tauri dev` kills running agents when it restarts the app. That they outlive the window is checked with `lacrax.exe` opened on its own.
 
@@ -30,7 +33,7 @@ node scripts/version.mjs       # the version, and whether every file agrees
 - `src/`: the interface.
   - `app/`: the shell of the window, the cover it opens with (`cover.ts`), its state (`useAppState`) and the context every screen reads (`useApp`).
   - `features/`: one folder per part of the product (`inbox`, `task`, `settings`, `shell`). `components/`: pieces that more than one feature uses.
-  - `lib/`: `api.ts` (the only door to the backend), hooks, the language (`i18n.ts`), and how tasks, problems and dates read. `styles/`: `tokens.css` and one file per area.
+  - `lib/`: `api.ts` (the only door to the backend), hooks, the language (`i18n.ts`), and how tasks, problems and dates read. `test/`: what the tests share. `styles/`: `tokens.css` and one file per area.
 - `src-tauri/src/`: the backend.
   - `engine.rs` creates tasks, watches their processes and decides their status. It knows nothing of the window.
   - `claude/` is the only place that knows Claude Code: `cli.rs` launches it, `events.rs` reads what it says.

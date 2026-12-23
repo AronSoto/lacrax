@@ -30,6 +30,7 @@ const quick = [
   ['text', 'node scripts/check-text.mjs'],
   ['languages', 'pnpm exec verbaly check'],
   ['scripts', 'node --test scripts/*.test.mjs'],
+  ['interface', 'pnpm test:ui'],
   ['format', 'pnpm format:check'],
   ['lint', 'pnpm lint'],
   BUILD,
