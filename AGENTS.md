@@ -45,6 +45,7 @@ node scripts/version.mjs       # the version, and whether every file agrees
 - **Lacrax uses the official `claude` installed on the machine.** It never reads, stores or copies credentials, nor the internal files of `~/.claude`: what it needs, it asks the CLI.
 - **Status is rebuilt from disk** (`Engine::tick`). Nothing that closing the app would lose lives only in memory.
 - **Each task works in its own worktree**, on its own `lacrax/<name>` branch. The person's checkout is never touched.
+- **A change to a table is a new step at the end of `MIGRATIONS`** (`db.rs`), with its test. A published step is never edited: someone already ran it.
 - **One path per job.** All git goes through `git.rs`, every call to Claude through `claude/`, every call from the window through `api.ts`. Extend the path; never add a second one.
 - **What an agent sends is untrusted**: texts, paths and commands are shown, never rendered as HTML nor run.
 - **Every behavior change has a test, and a test that guards a fix was seen failing** without it before it is trusted.

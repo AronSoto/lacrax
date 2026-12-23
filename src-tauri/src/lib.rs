@@ -12,7 +12,8 @@ use std::{
     thread,
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
-use tauri::{Emitter, Manager};
+use tauri::{Emitter, Manager, WebviewWindowBuilder};
+use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 use tauri_plugin_notification::NotificationExt;
 
 pub type Res<T> = Result<T, String>;
@@ -52,6 +53,37 @@ fn forward(app: &tauri::AppHandle, e: Event) {
     };
 }
 
+fn start(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
+    let home = match std::env::var_os("LACRAX_HOME") {
+        Some(c) => c.into(),
+        None => app.path().home_dir()?.join(".lacrax"),
+    };
+    let handle = app.handle().clone();
+    let engine =
+        Arc::new(Engine::new(home, std::env::current_exe()?, move |e| forward(&handle, e))?);
+    app.manage(engine.clone());
+    // Here and not by Tauri ("create": false): without an engine it would be an empty window.
+    WebviewWindowBuilder::from_config(app.handle(), &app.config().app.windows[0])?.build()?;
+    thread::spawn(move || {
+        loop {
+            engine.tick();
+            thread::sleep(Duration::from_millis(400));
+        }
+    });
+    Ok(())
+}
+
+/// The program has no console: a failure that is not shown looks like nothing happened.
+fn explain_and_exit(app: &tauri::AppHandle, reason: String) {
+    let handle = app.clone();
+    app.dialog()
+        .message(reason)
+        .title("Lacrax no se pudo abrir")
+        .kind(MessageDialogKind::Error)
+        .buttons(MessageDialogButtons::OkCustom("Cerrar".into()))
+        .show(move |_| handle.exit(1));
+}
+
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _, _| bring_to_front(app)))
@@ -59,21 +91,9 @@ pub fn run() {
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
-            let home = match std::env::var_os("LACRAX_HOME") {
-                Some(c) => c.into(),
-                None => app.path().home_dir()?.join(".lacrax"),
-            };
-            let handle = app.handle().clone();
-            let engine = Arc::new(Engine::new(home, std::env::current_exe()?, move |e| {
-                forward(&handle, e)
-            })?);
-            app.manage(engine.clone());
-            thread::spawn(move || {
-                loop {
-                    engine.tick();
-                    thread::sleep(Duration::from_millis(400));
-                }
-            });
+            if let Err(reason) = start(app) {
+                explain_and_exit(app.handle(), reason.to_string());
+            }
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

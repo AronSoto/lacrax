@@ -12,6 +12,7 @@
   "app": {
     "windows": [
       {
+        "create": false,
         "title": "Lacrax",
         "width": 1360,
         "height": 860,
