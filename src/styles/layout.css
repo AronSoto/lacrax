@@ -1,7 +1,8 @@
 .app {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: 38px minmax(0, 1fr) 26px;
+  grid-template-rows: 38px minmax(0, 1fr);
+  position: relative;
   height: 100%;
 }
 .title-bar {
@@ -49,23 +50,26 @@
   color: #fff;
 }
 .body {
+  flex: 1;
   display: flex;
   min-height: 0;
 }
-.footer {
-  display: flex;
-  align-items: center;
-  gap: 20px;
-  padding: 0 14px;
-  border-top: 1px solid var(--border);
-  background: var(--sidebar);
-  font-size: var(--text-s);
-  color: var(--muted);
+/* Never over the dock: it would hide the buttons of the next decision. */
+.toast {
+  position: absolute;
+  left: 64px;
+  bottom: 14px;
+  z-index: 6;
+  max-width: 420px;
+  padding: 8px 14px;
+  border-radius: var(--radius);
+  background: var(--button);
+  color: var(--on-button);
+  font-weight: 500;
+  pointer-events: none;
 }
-.footer [role='status'] {
-  flex: 1;
-  text-align: right;
-  color: var(--text);
+.toast:empty {
+  padding: 0;
 }
 .resize-handle {
   flex: 0 0 5px;
@@ -91,6 +95,7 @@
 }
 
 .sidebar {
+  flex: none;
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -130,9 +135,6 @@
   border-radius: var(--radius-l);
 }
 .update h2 {
-  display: flex;
-  align-items: center;
-  gap: 8px;
   font-size: var(--text-m);
   font-weight: 600;
   color: var(--text);
@@ -140,8 +142,35 @@
 .update p {
   margin: 4px 0 10px;
 }
-.update .meter {
-  margin: 0 0 4px;
+/* Its icon is for the narrow window, where there is no room for words. */
+.update .button svg {
+  display: none;
+}
+.update .row {
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.update-on-its-way {
+  padding: 0 10px;
+  font-size: var(--text-s);
+}
+.news {
+  max-height: 40%;
+  padding: 12px 20px 14px;
+  border-bottom: 1px solid var(--border);
+  background: var(--panel);
+  overflow: auto;
+}
+.news h2 {
+  font-size: 15px;
+  font-weight: 600;
+}
+.news .markdown {
+  max-width: 760px;
+  margin-top: 6px;
+}
+.news .markdown h3 {
+  display: none;
 }
 .meter {
   height: 4px;
@@ -165,30 +194,4 @@
   display: flex;
   flex-direction: column;
   min-height: 0;
-}
-.page-header {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 48px;
-  padding: 8px 20px;
-  border-bottom: 1px solid var(--border);
-}
-.page-header h1 {
-  font-size: 15px;
-  font-weight: 600;
-}
-.filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  padding: 10px 16px 4px;
-}
-.filters .option {
-  width: auto;
-}
-.scroll {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
 }

@@ -24,7 +24,7 @@ await edge.send('Emulation.setDeviceMetricsOverride', size);
 await edge.send('Page.navigate', { url: 'http://localhost:5173/' });
 for (let i = 0; i < 40; i++) {
   await sleep(150);
-  const ready = `!!document.querySelector('tbody button') && !document.getElementById('cover')`;
+  const ready = `!!document.querySelector('.queue button') && !document.getElementById('cover')`;
   if (await edge.run(`return ${ready}`)) break;
 }
 await edge.run('await document.fonts.ready');
@@ -34,7 +34,6 @@ const save = async (name) => {
   const image = await edge.screenshot({ format: 'webp', quality: 88 });
   writeFileSync(join(folder, name), image);
 };
-await edge.run(`document.querySelector('tbody button').click()`);
 await save('inbox-dark.webp');
 await edge.run(`document.querySelector('.title-bar .controls button').click()`);
 await save('inbox-light.webp');

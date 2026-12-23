@@ -52,8 +52,10 @@ test('the version of a signature cannot be changed afterwards', () => {
   assert.match(problem({ signature: base64(old) }), /changed afterwards/);
 });
 
-test('the manifest points to the installer of that release', () => {
-  const { platforms } = manifest('0.2.0', 'Lacrax_0.2.0_x64-setup.exe', 's', new Date(0));
+test('the manifest points to the installer of that release, and says what it brings', () => {
+  const name = 'Lacrax_0.2.0_x64-setup.exe';
+  const { platforms, notes } = manifest('0.2.0', name, 's', new Date(0), '### Highlights');
+  assert.equal(notes, '### Highlights');
   assert.deepEqual(platforms['windows-x86_64'], {
     signature: 's',
     url: 'https://github.com/AronSoto/lacrax/releases/download/v0.2.0/Lacrax_0.2.0_x64-setup.exe',

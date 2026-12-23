@@ -2,7 +2,7 @@
 #![cfg(feature = "test-support")]
 
 use lacrax_lib::{
-    claude::MessageKind,
+    claude::{MessageKind, Verb},
     db::{Settings, Status, Task},
     engine::{Engine, Event, ImageAttachment, Prompt},
     git,
@@ -290,6 +290,30 @@ fn a_task_that_waits_for_the_person_takes_no_slot() {
     let b = m.create("anything else");
     m.wait_for(&b.id, Status::Review);
     assert_eq!(m.engine.db().task(&a.id).unwrap().status, Status::Permission);
+}
+
+#[test]
+fn a_working_task_says_what_it_is_on_and_an_ended_one_nothing() {
+    let m = bench(4);
+    let t = m.create("busy");
+    let doing = || {
+        let tasks = m.engine.load_state().unwrap().tasks;
+        tasks[0].doing.clone().map(|d| (d.verb, d.text))
+    };
+    let t0 = Instant::now();
+    while doing().is_none() {
+        assert!(t0.elapsed() < Duration::from_secs(20));
+        m.events.lock().unwrap().clear();
+        m.engine.tick();
+        sleep(Duration::from_millis(50));
+    }
+    assert_eq!(doing(), Some((Verb::Edit, "src/cart.rs".to_owned())));
+    assert!(m.events.lock().unwrap().contains(&Event::Tasks), "the window was not told");
+    m.events.lock().unwrap().clear();
+    m.engine.tick();
+    assert!(m.events.lock().unwrap().is_empty(), "nothing new, nothing to tell");
+    m.engine.stop(&t.id).unwrap();
+    assert_eq!(doing(), None);
 }
 
 /// How many of eight at the same time were accepted.

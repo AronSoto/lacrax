@@ -93,6 +93,28 @@ const verbs = (t: T): Record<Verb, [now: string, done: string]> => ({
 export const verbFor = (t: T, x: Message) =>
   x.denied ? t`Asked` : verbs(t)[x.verb ?? 'use'][x.live ? 0 : 1];
 
+// The second line of a task in the queue: what it needs, or what its agent is on.
+export function taskLine(t: T, x: Task): string {
+  const d = x.decision ?? {};
+  const label = statusLabels(t)[x.status];
+  switch (x.status) {
+    case 'permission':
+      return d.subject ? `${label}: ${d.subject}` : label;
+    case 'question':
+      return d.question ? `${label}: ${d.question}` : label;
+    case 'review':
+      return x.added + x.removed ? `${label}: +${x.added} −${x.removed}` : label;
+    case 'stopped':
+      return `${label}: ${explain(t, toProblem(d))}`;
+    case 'running':
+      return x.doing ? `${verbs(t)[x.doing.verb][0]} ${x.doing.text}`.trim() : t`Thinking…`;
+    case 'queued':
+      return t`Waiting for a free slot`;
+    default:
+      return label;
+  }
+}
+
 // The second part of a Windows notice; the first is the title of the task.
 export function noticeText(t: T, status: Status, d: Decision) {
   const lines: Partial<Record<Status, (string | undefined)[]>> = {

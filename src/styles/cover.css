@@ -30,6 +30,41 @@
     cover-show 160ms both,
     cover-wait 1300ms ease-in-out infinite alternate;
 }
+/* A new version goes in: the frame is drawn, and the piece waits for the one that opens next. */
+.cover.updating {
+  align-content: center;
+  gap: 26px;
+  pointer-events: auto;
+}
+.cover.updating svg {
+  animation: none;
+}
+.cover.updating .track {
+  stroke: var(--raised);
+}
+.cover.updating path:not(.track) {
+  stroke-dasharray: 248;
+  animation: cover-draw 860ms cubic-bezier(0.45, 0, 0.3, 1) both;
+}
+.cover.updating p {
+  text-align: center;
+}
+.cover.updating p > * {
+  display: block;
+}
+.cover.updating b {
+  margin-bottom: 4px;
+  font-size: 15px;
+  font-weight: 600;
+}
+@keyframes cover-draw {
+  from {
+    stroke-dashoffset: 248;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
 @keyframes cover-show {
   from {
     opacity: 0;

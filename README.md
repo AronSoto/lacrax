@@ -17,8 +17,8 @@
 </p>
 
 <p align="center">
-  <img src="assets/screenshots/inbox-dark.webp#gh-dark-mode-only" alt="The Lacrax inbox: three tasks that need an answer, two in progress and, on the right, a permission with the whole command and the buttons Allow, Deny and Always allow." />
-  <img src="assets/screenshots/inbox-light.webp#gh-light-mode-only" alt="The Lacrax inbox in its light theme: three tasks that need an answer, two in progress and, on the right, a permission with the whole command and the buttons Allow, Deny and Always allow." />
+  <img src="assets/screenshots/inbox-dark.webp#gh-dark-mode-only" alt="The Lacrax inbox: three tasks that need an answer and two at work on the left and, next to them, the open task with its permission: the whole command and the buttons Allow, Deny and Always allow." />
+  <img src="assets/screenshots/inbox-light.webp#gh-light-mode-only" alt="The Lacrax inbox in its light theme: three tasks that need an answer and two at work on the left and, next to them, the open task with its permission: the whole command and the buttons Allow, Deny and Always allow." />
 </p>
 
 ## How it works
@@ -26,7 +26,7 @@
 1. **You ask.** Write what you need or paste a screenshot. Pick a project and a model.
 2. **It works on its own copy.** Each agent gets its own worktree and branch, so several at once never collide.
 3. **It waits for you.** When it needs something, it shows up in your inbox. The others keep going.
-4. **You decide.** Approve, answer or correct. The changes stay on their branch, ready to merge.
+4. **You decide.** Approve, answer or correct, and the next one that waits opens on its own.
 
 ## Nothing important happens without you
 
@@ -34,7 +34,7 @@
 - **Your folder is never touched.** Agents start from your last commit and work on copies.
 - **It uses the Claude Code you already have**, with your own session and your own plan. Lacrax never reads or stores your credentials.
 - **You can close the window.** Agents keep working, and the inbox catches up when you come back.
-- **It updates itself when you say so.** A new version shows up in the sidebar, and your agents keep working while it installs.
+- **It updates without getting in your way.** A new version comes while you work and goes in when you restart or close Lacrax. Your agents keep working.
 - **Your data stays on your machine.** No accounts, no telemetry. Claude Code still sends Anthropic what it needs to answer, as always.
 
 ## Install

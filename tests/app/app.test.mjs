@@ -52,7 +52,7 @@ describe.for([
     // The dialog that chooses the folder is of Windows, and cannot be pressed from here
     await app.ask('add_project', { path: place.repo });
     await app.reload();
-    await app.see('Nothing pending');
+    await app.see('Ask for something small');
   });
 
   walk(
@@ -82,19 +82,36 @@ describe.for([
     await app.decide('Mark as done');
   });
 
-  walk('a double click on Allow does not answer the next request', async () => {
+  walk('after a decision the next one opens, and a double click does not answer it', async () => {
     await create('permission one');
+    await app.task('permission one', 'permission');
     await create('permission two');
-    await app.press('Inbox');
+    await app.task('permission two', 'permission');
     await app.press('permission one');
-    await app.see('Wants to run a command');
+    await app.opened('permission one');
     await app.decide('Allow', 2);
+    await app.opened('permission two');
     await app.task('permission one', 'review');
     expect(ran(await app.task('permission two', 'permission'))).toBeNull();
-    await app.press('Inbox');
-    await app.press('permission two');
     await app.decide('Allow');
     expect(ran(await app.task('permission two', 'review'))).toBe('two');
+    for (const title of ['permission one', 'permission two']) {
+      await app.press(title);
+      await app.opened(title);
+      await app.decide('Mark as done');
+    }
+  });
+
+  walk('a command as long as it wants leaves its buttons at hand', async () => {
+    const long = `permission ${'echo one more && '.repeat(90)}echo done`;
+    await create(long);
+    await app.see('Wants to run a command');
+    await app.decide('Allow');
+    await app.see('Finished and waits for your review');
+    await app.decide('Mark as done');
+    const { tasks } = await app.ask('load_state');
+    const { folder } = tasks.find((x) => x.title.startsWith('permission echo'));
+    expect(ran({ folder })).toBe(long.replace('permission ', ''));
   });
 
   walk('a question is answered, and the agent goes on with it', async () => {
@@ -103,6 +120,7 @@ describe.for([
     await app.decide('Green');
     await app.see('Got: Green');
     await app.see('Finished and waits for your review');
+    await app.decide('Mark as done');
   });
 
   walk('the review shows what changed, line by line', async () => {
@@ -117,21 +135,26 @@ describe.for([
     await app.press('README.md');
     await app.see('# Changed');
     expect(place.picture()).toEqual(before);
+    await app.decide('Mark as done');
   });
 
   walk('closing the window does not stop an agent, and its request waits for you', async () => {
     await create('permission npm run build');
     await app.see('Wants to run a command');
     const { id } = (await app.task('permission npm run build', 'permission')).decision;
+    const left = await app.move({ x: 140, y: 90, width: 1010, height: 690 });
     await app.close();
     expect(processesOf(place.folder).join()).toContain('fake-claude');
 
     app = await open(place, size);
-    await app.press('permission npm run build');
+    // The window comes back where it was, on the task that waits
+    expect(await app.place()).toEqual(left);
+    await app.opened('permission npm run build');
     const after = (await app.task('permission npm run build', 'permission')).decision;
     expect(after.id).toBe(id);
     await app.decide('Allow');
     expect(ran(await app.task('permission npm run build', 'review'))).toBe('npm run build');
+    await app.decide('Mark as done');
   });
 
   walk('stopping an agent leaves nothing running', async () => {
@@ -141,13 +164,15 @@ describe.for([
     await app.see('You stopped it.');
     await app.see('Half wa');
     expect(processesOf(place.folder)).toEqual([]);
+    await app.decide('Cancel task');
   });
 
   walk('when Claude cannot start, it says why', async () => {
     await create('silent failure');
     await app.see('The task stopped');
     await app.see('Invalid API key');
-    await app.press('Cancel task');
+    await app.decide('Cancel task');
+    await app.see('Closed today');
   });
 
   walk('what was closed is in the history, also after opening it again', async () => {
@@ -167,7 +192,7 @@ describe.for([
     await app.see('Configuración');
     await app.press('Cerrar configuración');
     await app.press('Bandeja');
-    await app.see('Te necesitan');
+    await app.see('Cerradas hoy');
   });
 
   walk('no page complained on its own', () => {

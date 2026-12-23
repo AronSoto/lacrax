@@ -3,6 +3,7 @@ import { createHash, createPublicKey, verify } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { basename } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { releaseNotes } from './release-notes.mjs';
 
 const CONFIG = new URL('../src-tauri/tauri.conf.json', import.meta.url);
 export const publicKey = () =>
@@ -31,8 +32,10 @@ export function signatureProblem({ file, signature, pubkey, version }) {
   if (!trusted.split('\t').includes(`version:${version}`)) return `it is not for ${version}`;
 }
 
-export const manifest = (version, name, signature, date) => ({
+// The notes are what the window shows the first time the new version opens
+export const manifest = (version, name, signature, date, notes) => ({
   version,
+  notes,
   pub_date: date.toISOString(),
   platforms: {
     'windows-x86_64': {
@@ -51,5 +54,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     console.error(`::error::the signature of the installer is no good: ${problem}`);
     process.exit(1);
   }
-  console.log(JSON.stringify(manifest(version, basename(installer), signature, new Date())));
+  const { text } = releaseNotes(version);
+  console.log(JSON.stringify(manifest(version, basename(installer), signature, new Date(), text)));
 }

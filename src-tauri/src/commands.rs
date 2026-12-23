@@ -158,8 +158,19 @@ pub async fn check_update(app: AppHandle, found: State<'_, FoundUpdate>) -> Res<
 }
 
 #[tauri::command]
-pub async fn install_update(app: AppHandle, found: State<'_, FoundUpdate>) -> Res<()> {
-    update::install(&app, &found).await
+pub async fn download_update(found: State<'_, FoundUpdate>) -> Res<()> {
+    update::download(&found).await
+}
+
+/// `task` is the one that is open: it will be there again when Lacrax comes back.
+#[tauri::command(async)]
+pub fn install_update(app: AppHandle, found: State<FoundUpdate>, task: String) -> Res<()> {
+    update::install(&app, &found, task, true)
+}
+
+#[tauri::command(async)]
+pub fn dismiss_news(engine: Backend) -> Res<()> {
+    engine.db().set_data("news", &())
 }
 
 /// A Windows notice, already written by the window. A click on it opens its task.

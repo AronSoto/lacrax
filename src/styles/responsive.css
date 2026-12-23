@@ -1,8 +1,52 @@
-@media (max-width: 1000px) {
+@media (max-width: 1060px) {
   .tree {
     flex-basis: 210px;
   }
+  .sidebar {
+    width: 52px !important;
+    padding-inline: 6px;
+  }
+  .sidebar + .resize-handle,
   .wide-only {
+    display: none;
+  }
+  .sidebar .button,
+  .sidebar .option {
+    justify-content: center;
+    gap: 4px;
+    padding: 0;
+  }
+  .sidebar nav .grow {
+    flex: none;
+  }
+  .sidebar .update {
+    padding: 0;
+    border: 0;
+  }
+  .sidebar .update .button {
+    width: 100%;
+  }
+  .sidebar .update .button svg {
+    display: block;
+  }
+  .sidebar .update .quiet {
+    display: none;
+  }
+  .sidebar .update h2,
+  .sidebar .update p,
+  .sidebar .label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+@media (max-width: 900px) {
+  .queue {
+    width: 250px !important;
+  }
+  .queue + .resize-handle {
     display: none;
   }
 }

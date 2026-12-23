@@ -1,7 +1,6 @@
 import { createContext, useContext } from 'react';
 import type { AppState, ClaudeInfo, ExternalSession, Project, Settings, Task } from '../lib/api';
-
-export type ViewName = 'inbox' | 'running' | 'history';
+import type { Group, ViewName } from '../lib/queue';
 
 export type TabName = 'conversation' | 'changes' | 'files';
 
@@ -11,11 +10,16 @@ export interface AppValue extends AppState {
   theme: 'dark' | 'light';
   view: ViewName;
   projectFilter: string;
+  // The list on the left, and the one of its tasks that is open.
+  groups: Group[];
   selected: Task | undefined;
+  tab: TabName;
   showView: (view: ViewName) => void;
   filterByProject: (project: string) => void;
-  select: (id: string) => void;
+  // From anywhere: it changes the list if the task is not in it.
   openTask: (id: string, tab?: TabName) => void;
+  // This one is settled: opens the next one that waits, unless the person already left it.
+  goOn: (from: string) => void;
   project: (id: string) => Project | undefined;
   updateSettings: (change: Partial<Settings>) => void;
   // Runs a backend action. If it fails, shows why and returns false.

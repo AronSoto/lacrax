@@ -299,12 +299,12 @@ function General() {
         note={t`The agents keep working. Lacrax catches up when you open it again, but it sends no notifications while it is closed.`}
       />
       <SettingRow
-        name={t`Tell me when there is a new version`}
-        note={t`You have ${app.version}. It asks GitHub when it opens, without sending your data.`}
+        name={t`Keep Lacrax up to date`}
+        note={t`You have ${app.version}. It brings the new one from GitHub on its own, without sending your data, and puts it in when you restart or close Lacrax.`}
       >
         <input
           type="checkbox"
-          aria-label={t`Tell me when there is a new version`}
+          aria-label={t`Keep Lacrax up to date`}
           checked={app.settings.check_updates}
           onChange={(e) => app.updateSettings({ check_updates: e.target.checked })}
         />

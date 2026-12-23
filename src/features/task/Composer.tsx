@@ -1,6 +1,6 @@
 import { useT } from '@verbaly/react';
 import { Paperclip, X } from 'lucide-react';
-import { type ClipboardEvent, type RefObject, useRef } from 'react';
+import { type ClipboardEvent, useRef } from 'react';
 import { useApp } from '../../app/context';
 import type { ImageAttachment, Prompt } from '../../lib/api';
 import type { Problem } from '../../lib/problems';
@@ -29,8 +29,8 @@ export function Composer({
   submitLabel,
   placeholder,
   note,
-  field,
-  blocked,
+  autoFocus,
+  onBack,
 }: {
   prompt: Prompt;
   onChange: (p: Prompt) => void;
@@ -38,9 +38,9 @@ export function Composer({
   submitLabel: string;
   placeholder: string;
   note?: string;
-  field?: RefObject<HTMLTextAreaElement | null>;
-  // What replaces Send while the agent cannot be written to.
-  blocked?: { text: string; button: string; action: () => void };
+  autoFocus?: boolean;
+  // Where it took the place of something else.
+  onBack?: () => void;
 }) {
   const app = useApp();
   const t = useT();
@@ -90,7 +90,7 @@ export function Composer({
         </div>
       )}
       <textarea
-        ref={field}
+        autoFocus={autoFocus}
         aria-label={t`Instruction for the agent`}
         placeholder={placeholder}
         value={prompt.text}
@@ -99,8 +99,9 @@ export function Composer({
         onKeyDown={(e) => {
           if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
             e.preventDefault();
-            if (!blocked) send();
+            send();
           }
+          if (e.key === 'Escape' && !e.nativeEvent.isComposing) onBack?.();
         }}
       />
       <div className="toolbar">
@@ -154,24 +155,20 @@ export function Composer({
           ))}
         </select>
         <span className="grow" />
-        {blocked ? (
-          <>
-            <span className="muted wide-only">{blocked.text}</span>
-            <button type="button" className="button" onClick={blocked.action}>
-              {blocked.button}
-            </button>
-          </>
-        ) : (
-          <button
-            type="button"
-            className="button primary"
-            disabled={!prompt.text.trim()}
-            title="Enter"
-            onClick={send}
-          >
-            {submitLabel}
+        {onBack && (
+          <button type="button" className="button quiet" onClick={onBack}>
+            {t`Back`}
           </button>
         )}
+        <button
+          type="button"
+          className="button primary"
+          disabled={!prompt.text.trim()}
+          title="Enter"
+          onClick={send}
+        >
+          {submitLabel}
+        </button>
       </div>
     </div>
   );

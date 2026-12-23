@@ -4,57 +4,57 @@ import {
   Folder,
   History,
   Inbox,
-  LoaderCircle,
-  Monitor,
   Plus,
   SlidersHorizontal,
+  TriangleAlert,
 } from 'lucide-react';
-import { useApp, type ViewName } from '../../app/context';
+import { useApp } from '../../app/context';
 import { UsageMeter } from '../../components/UsageMeter';
-import { isActive, isClosed, needsYou } from '../../lib/tasks';
+import { needsYou } from '../../lib/tasks';
 import { UpdateCard } from './UpdateCard';
 
 const VIEWS = [
   ['inbox', Inbox],
-  ['running', LoaderCircle],
   ['history', History],
 ] as const;
 
-export function Sidebar({ width, inTask }: { width: number; inTask: boolean }) {
+// The only numbers are of what waits for the person. In a narrow window only its icons are left.
+export function Sidebar({ width }: { width: number }) {
   const app = useApp();
   const t = useT();
-  const names = { inbox: t`Inbox`, running: t`In progress`, history: t`History` };
+  const names = { inbox: t`Inbox`, history: t`History` };
   const externalStatus: Record<string, string> = {
     busy: t`Working`,
     waiting: t`Waits for you`,
     idle: t`Idle`,
   };
-  const n: Record<ViewName, number> = {
-    inbox: app.tasks.filter(needsYou).length,
-    running: app.tasks.filter((t) => isActive(t) && t.status !== 'permission').length,
-    history: 0,
-  };
+  const waiting = app.tasks.filter(needsYou);
   return (
-    <aside className="sidebar" style={{ width: width, flex: 'none' }}>
-      <button className="button primary" title="Ctrl N" onClick={() => app.openDialog('new-task')}>
+    <aside className="sidebar" style={{ width }}>
+      <button className="button" title="Ctrl N" onClick={() => app.openDialog('new-task')}>
         <Plus size={16} aria-hidden />
-        {t`New task`}
+        <span className="label">{t`New task`}</span>
       </button>
       <nav aria-label={t`Views`}>
         {VIEWS.map(([id, Icon]) => (
           <button
             key={id}
             className="option"
-            aria-current={!inTask && app.view === id}
-            onClick={() => app.showView(id)}
+            title={names[id]}
+            aria-current={app.view === id}
+            onClick={() => {
+              // In a narrow window this is the only way back from one project.
+              app.filterByProject('');
+              app.showView(id);
+            }}
           >
             <Icon size={16} aria-hidden />
-            <span className="grow">{names[id]}</span>
-            <span className={id === 'inbox' ? 'brand-text' : 'muted'}>{n[id] || ''}</span>
+            <span className="grow label">{names[id]}</span>
+            {id === 'inbox' && <b className="brand-text">{waiting.length || ''}</b>}
           </button>
         ))}
       </nav>
-      <section aria-labelledby="sidebar-projects">
+      <section className="wide-only" aria-labelledby="sidebar-projects">
         <div className="section-title">
           <h2 id="sidebar-projects">{t`Projects`}</h2>
           <button
@@ -72,15 +72,12 @@ export function Sidebar({ width, inTask }: { width: number; inTask: boolean }) {
             className="option"
             title={p.path}
             aria-pressed={app.projectFilter === p.id}
-            onClick={() => {
-              app.filterByProject(app.projectFilter === p.id ? '' : p.id);
-              if (inTask) app.showView(app.view);
-            }}
+            onClick={() => app.filterByProject(app.projectFilter === p.id ? '' : p.id)}
           >
             <Folder size={16} aria-hidden />
             <span className="grow truncate">{p.name}</span>
-            <span className="muted">
-              {app.tasks.filter((t) => t.project === p.id && !isClosed(t)).length || ''}
+            <span className="brand-text">
+              {waiting.filter((task) => task.project === p.id).length || ''}
             </span>
           </button>
         ))}
@@ -90,23 +87,8 @@ export function Sidebar({ width, inTask }: { width: number; inTask: boolean }) {
           </p>
         )}
       </section>
-      <section aria-labelledby="sidebar-machines">
-        <div className="section-title">
-          <h2 id="sidebar-machines">{t`Machines`}</h2>
-        </div>
-        <div className="item" title={app.claude?.path}>
-          <Monitor size={16} aria-hidden />
-          <span className="grow">{t`This PC`}</span>
-          {app.claude &&
-            (app.claude.version ? (
-              <span className="green">{t`Ready`}</span>
-            ) : (
-              <span className="red">{t`No Claude`}</span>
-            ))}
-        </div>
-      </section>
       {app.externalSessions.length > 0 && (
-        <section aria-labelledby="sidebar-external">
+        <section className="wide-only" aria-labelledby="sidebar-external">
           <div className="section-title">
             <h2 id="sidebar-external">{t`Open elsewhere`}</h2>
           </div>
@@ -124,8 +106,14 @@ export function Sidebar({ width, inTask }: { width: number; inTask: boolean }) {
         </section>
       )}
       <div className="grow" />
+      {app.claude?.error && app.tasks.length > 0 && (
+        <button className="option" onClick={() => app.openDialog('settings')}>
+          <TriangleAlert size={16} className="red" aria-hidden />
+          <span className="label">{t`Claude Code is missing`}</span>
+        </button>
+      )}
       {app.usage && (
-        <section aria-label={t`Plan usage`} style={{ padding: '0 10px' }}>
+        <section className="wide-only" aria-label={t`Plan usage`} style={{ padding: '0 10px' }}>
           <UsageMeter
             name={t`5-hour usage`}
             fraction={app.usage.five_hour}
@@ -141,7 +129,7 @@ export function Sidebar({ width, inTask }: { width: number; inTask: boolean }) {
       <UpdateCard />
       <button className="option" title="Ctrl ," onClick={() => app.openDialog('settings')}>
         <SlidersHorizontal size={16} aria-hidden />
-        {t`Settings`}
+        <span className="label">{t`Settings`}</span>
       </button>
     </aside>
   );

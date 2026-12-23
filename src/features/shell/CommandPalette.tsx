@@ -23,7 +23,6 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
         f: () => app.updateSettings({ theme: app.theme === 'light' ? 'dark' : 'light' }),
       },
       { name: t`Go to the inbox`, kind: t`View`, f: () => app.showView('inbox') },
-      { name: t`Go to in progress`, kind: t`View`, f: () => app.showView('running') },
       { name: t`Go to the history`, kind: t`View`, f: () => app.showView('history') },
       ...app.projects.map((p) => ({
         name: p.name,
