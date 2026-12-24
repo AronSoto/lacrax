@@ -16,6 +16,7 @@ import type {
   Prompt,
   PullCheck,
   PullOffer,
+  PullState,
   PullTarget,
   Settings,
   Task,
@@ -44,6 +45,7 @@ export const api = {
   projectRepos: () => invoke<ProjectRepo[]>('project_repos'),
   pullOffer: (task: string) => invoke<PullOffer>('pull_offer', { task }),
   checkPull: (task: string) => invoke<PullCheck>('check_pull', { task }),
+  pullState: (task: string) => invoke<PullState | null>('pull_state', { task }),
   publish: (task: string, seen: PullTarget, title: string, text: string) =>
     invoke<void>('publish_task', { task, seen, title, text }),
   loss: (task: string) => invoke<Loss>('discard_loss', { task }),

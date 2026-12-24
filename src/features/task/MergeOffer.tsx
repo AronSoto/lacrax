@@ -19,6 +19,13 @@ export function MergeOffer({ task, onSettled }: { task: Task; onSettled?: () => 
     Promise.all([api.checkMerge(task.id), api.pullOffer(task.id)]),
   );
   const [check, pull] = data ?? [];
+  const { branch, started_from, pull_request } = task;
+  const isIn = check?.fit === 'merged' || check?.fit === 'placed';
+  // Each time it is a trip to GitHub: only while there is something left to offer.
+  const itsUrl = check && !isIn ? pull_request : '';
+  const { data: pullState, refresh: lookAtPull } = useLoad(itsUrl, () =>
+    itsUrl ? api.pullState(task.id) : Promise.resolve(null),
+  );
   const [busy, setBusy] = useState(false);
   const [isPublishing, setPublishing] = useState(false);
   const { github, openDialog } = app;
@@ -28,12 +35,15 @@ export function MergeOffer({ task, onSettled }: { task: Task; onSettled?: () => 
   useEffect(() => {
     if (canPublish && !isAsked) void askGithub();
   }, [canPublish, isAsked, askGithub]);
-  // The person commits or changes branch in another window, and comes back.
+  // The person commits, changes branch or closes the PR in another window, and comes back.
   useEffect(() => {
-    const look = () => void refresh();
+    const look = () => {
+      void refresh();
+      void lookAtPull();
+    };
     addEventListener('focus', look);
     return () => removeEventListener('focus', look);
-  }, [refresh]);
+  }, [refresh, lookAtPull]);
   const run = async (action: () => Promise<unknown>, notice?: string) => {
     if (busy) return;
     setBusy(true);
@@ -43,7 +53,6 @@ export function MergeOffer({ task, onSettled }: { task: Task; onSettled?: () => 
     return isDone;
   };
 
-  const { branch, started_from, pull_request } = task;
   const { into = '', files: found = [] } = check ?? {};
   const files = fileList(t, found);
   const merge = async () => {
@@ -62,7 +71,12 @@ export function MergeOffer({ task, onSettled }: { task: Task; onSettled?: () => 
   const says: Record<Fit, [text: string, action?: ReactNode]> = {
     ready: [
       started_from && started_from !== into ? t`${here} It started from ${started_from}.` : here,
-      <Button key="merge" disabled={busy} onClick={() => void merge()}>
+      <Button
+        key="merge"
+        variant={pull_request ? 'quiet' : undefined}
+        disabled={busy}
+        onClick={() => void merge()}
+      >
         <GitMerge size={14} aria-hidden />
         {t`Merge into ${into}`}
       </Button>,
@@ -90,8 +104,24 @@ export function MergeOffer({ task, onSettled }: { task: Task; onSettled?: () => 
   };
   const [text, action] = check ? says[check.fit] : [error ? explain(t, error) : here];
 
-  const isIn = check?.fit === 'merged' || check?.fit === 'placed';
+  const hasPull = !!check && !!pull_request && !isIn;
   const itsPull = pullName(pull_request);
+  const isBehind = !!pull?.is_behind;
+  const isMergedThere = pullState === 'merged';
+  // All of it is there: merging it here too would clash with it later.
+  const isDoneThere = hasPull && isMergedThere && !isBehind;
+  const isOver = pullState === 'closed' || isMergedThere;
+  const aboutPull = isDoneThere
+    ? t`Its PR, ${itsPull}, is already merged on GitHub. Update your folder to have it here.`
+    : isMergedThere
+      ? t`Its PR, ${itsPull}, was merged without what was done since.`
+      : isOver
+        ? t`Its PR, ${itsPull}, was closed without merging.`
+        : isBehind
+          ? t`Its PR is ${itsPull}, without what was done since.`
+          : t`Its PR is ${itsPull}.`;
+  const canMerge = check?.fit === 'ready' || isDoneThere;
+  const line = !hasPull ? text : canMerge ? aboutPull : `${aboutPull} ${text}`;
   const isConnected = !github.info || github.info.state === 'ready';
   const publish = (what: string) => (
     <Button
@@ -109,21 +139,18 @@ export function MergeOffer({ task, onSettled }: { task: Task; onSettled?: () => 
       {t`See it on GitHub`}
     </Button>
   );
-  // With a PR, the work goes on there: merging it here too would only repeat it.
-  const isThere = !!check && !!pull_request && !isIn;
   return (
     <div className={styles.offer}>
       <p className={classes(styles.text, 'muted selectable')} role="status">
-        {!isThere
-          ? text
-          : pull?.is_behind
-            ? t`Its PR is ${itsPull}, without what was done since.`
-            : t`Its PR is ${itsPull}.`}
+        {line}
       </p>
-      {!isThere && action}
-      {isThere && pull?.is_behind && canPublish && publish(t`Upload the new work`)}
-      {!pull_request && canPublish && !isIn && publish(t`Create a PR`)}
-      {!!pull_request && seeIt}
+      <div className={styles.actions}>
+        {hasPull && canPublish && isOver && !isDoneThere && publish(t`Create another PR`)}
+        {hasPull && canPublish && !isOver && isBehind && publish(t`Upload the new work`)}
+        {!isDoneThere && action}
+        {!pull_request && canPublish && !isIn && publish(t`Create a PR`)}
+        {!!pull_request && seeIt}
+      </div>
       {isPublishing && (
         <PullDialog
           task={task}

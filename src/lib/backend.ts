@@ -236,6 +236,8 @@ export type PullTarget = {
   url: string;
 };
 
+export type PullState = 'open' | 'closed' | 'merged';
+
 export type PullOffer = {
   // "owner/name", where it would go. Empty: its project is not on GitHub.
   repo: string;

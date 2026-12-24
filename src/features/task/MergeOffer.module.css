@@ -8,3 +8,12 @@
   flex: 1 1 220px;
   overflow-wrap: anywhere;
 }
+/* Together: when there is no room next to the text, all of them go under it. */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.actions:empty {
+  display: none;
+}

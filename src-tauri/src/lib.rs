@@ -108,6 +108,7 @@ pub fn run() {
             commands::project_repos,
             commands::pull_offer,
             commands::check_pull,
+            commands::pull_state,
             commands::publish_task,
             commands::discard_loss,
             commands::discard_task,

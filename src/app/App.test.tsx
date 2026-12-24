@@ -545,8 +545,8 @@ test('a PR is published as the person read it, and only when they press', async 
   expect(screen.queryByRole('dialog', { name: 'Create a PR' })).toBeNull();
   await person.click(inMain().getByRole('button', { name: 'See it on GitHub' }));
   expect(rust.asked('open_link')).toEqual([{ url: PULL }]);
-  // The work goes on there
-  expect(inMain().queryByRole('button', { name: 'Merge into develop' })).toBeNull();
+  // It can still go to the folder of the person
+  expect(inMain().getByRole('button', { name: 'Merge into develop' })).toBeTruthy();
 });
 
 test('before publishing it says all that the person may not expect', async () => {
@@ -661,6 +661,76 @@ test('GitHub is asked for nothing when the project is not there or its work is i
   dispatchEvent(new Event('focus'));
   expect(await inMain().findByText(/already in develop/)).toBeTruthy();
   expect(inMain().queryByRole('button', { name: 'Create a PR' })).toBeNull();
+});
+
+const OFFERS = [
+  'Merge into develop',
+  'Create a PR',
+  'Create another PR',
+  'Upload the new work',
+  'See it on GitHub',
+  'Ask the agent to solve it',
+];
+test.each([
+  ['open', false, /^Its PR is ana\/shop#12\.$/, ['Merge into develop']],
+  ['open', true, /without what was done since/, ['Merge into develop', 'Upload the new work']],
+  ['closed', false, /was closed without merging/, ['Merge into develop', 'Create another PR']],
+  ['closed', true, /was closed without merging/, ['Merge into develop', 'Create another PR']],
+  // Merged there and not here: doing it again would only clash with it later
+  ['merged', false, /is already merged on GitHub/, []],
+  ['merged', true, /was merged without what/, ['Merge into develop', 'Create another PR']],
+] as const)('a PR that is %s (behind: %s) says it, and offers what is left', async (...given) => {
+  const [pull_state, is_behind, words, offers] = given;
+  await open({
+    load_state: state([done({ pull_request: PULL })]),
+    pull_offer: { repo: 'ana/shop', is_behind },
+    pull_state,
+  });
+  expect(await inMain().findByText(words)).toBeTruthy();
+  for (const name of OFFERS) {
+    const isThere = name === 'See it on GitHub' || offers.some((offer) => offer === name);
+    expect(!!inMain().queryByRole('button', { name }), name).toBe(isThere);
+  }
+});
+
+test('what stops a merge is said with a PR too', async () => {
+  await open({
+    load_state: state([done({ pull_request: PULL })]),
+    ...onGithub,
+    check_merge: { fit: 'clash', into: 'develop', files: ['src/cart.ts'] },
+  });
+  const line = await inMain().findByText(/^Its PR is ana\/shop#12\. It clashes .*src\/cart\.ts/);
+  expect(line).toBeTruthy();
+  expect(inMain().getByRole('button', { name: 'Ask the agent to solve it' })).toBeTruthy();
+});
+
+test('a PR closed on GitHub is noticed on coming back, and another one can be made', async () => {
+  const { rust, person } = await open({
+    load_state: state([done({ pull_request: PULL })]),
+    ...onGithub,
+  });
+  expect(await inMain().findByText('Its PR is ana/shop#12.')).toBeTruthy();
+  rust.answer('pull_state', 'closed');
+  dispatchEvent(new Event('focus'));
+  await person.click(await inMain().findByRole('button', { name: 'Create another PR' }));
+  await pullDialog().findByRole('textbox', { name: 'Title' });
+  rust.answer('publish_task', () => {
+    rust.answer('pull_state', 'open');
+    rust.answer('load_state', state([done({ pull_request: PULL.replace('12', '13') })]));
+  });
+  await person.click(pullDialog().getByRole('button', { name: 'Create PR' }));
+  expect(await inMain().findByText('Its PR is ana/shop#13.')).toBeTruthy();
+});
+
+test('without an answer of GitHub, the PR is still there and nobody is alarmed', async () => {
+  await open({
+    load_state: state([done({ pull_request: PULL })]),
+    ...onGithub,
+    pull_state: failure('github_silent'),
+  });
+  expect(await inMain().findByText('Its PR is ana/shop#12.')).toBeTruthy();
+  expect(inMain().getByRole('button', { name: 'Merge into develop' })).toBeTruthy();
+  expect(screen.queryByRole('alert')).toBeNull();
 });
 
 test('what is done after a PR is uploaded to it, with no words to write', async () => {

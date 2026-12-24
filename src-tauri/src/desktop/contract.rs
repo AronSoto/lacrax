@@ -49,6 +49,7 @@ fn types() -> String {
         github::Connection,
         github::Github,
         github::PullTarget,
+        github::PullState,
         engine::PullOffer,
         engine::PullCheck,
         engine::ProjectRepo,

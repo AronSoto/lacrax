@@ -47,8 +47,10 @@ pub fn run(args: &[String]) {
             let with = &asked["variables"];
             let base = with["base"].as_str().unwrap().trim_start_matches("refs/heads/");
             let known = list(&github["branches"]).iter().any(|b| b == base);
-            let open: Vec<_> =
-                list(&github["pulls"]).into_iter().filter(|p| p["head"] == with["head"]).collect();
+            let open: Vec<_> = list(&github["pulls"])
+                .into_iter()
+                .filter(|p| p["head"] == with["head"] && p["state"] == "open")
+                .collect();
             let repo =
                 format!("{}/{}", with["owner"].as_str().unwrap(), with["name"].as_str().unwrap());
             let there = json!({"nameWithOwner": repo, "viewerPermission": github["permission"],
@@ -58,6 +60,10 @@ pub fn run(args: &[String]) {
                 "{}",
                 json!({"data": {"viewer": {"login": github["login"]}, "repository": there}})
             );
+        }
+        path if !path.ends_with("/pulls") => {
+            let number: usize = path.rsplit('/').next().unwrap().parse().unwrap();
+            print!("{}", github["pulls"][number - 1]);
         }
         path => {
             if let Some(why) = github["refuses"].as_str() {
@@ -71,6 +77,8 @@ pub fn run(args: &[String]) {
             let mut made = asked;
             made["url"] = url.clone().into();
             made["isCrossRepository"] = false.into();
+            made["state"] = "open".into();
+            made["merged"] = false.into();
             all.push(made);
             github["pulls"] = all.into();
             fs::write(STATE, github.to_string()).unwrap();

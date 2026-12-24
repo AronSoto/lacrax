@@ -11,7 +11,7 @@ use crate::{
     db::{ModelRecord, Project, Settings, Task},
     engine::{AppState, Engine, Loss, ProjectRepo, Prompt, PullCheck, PullOffer},
     git,
-    github::{Github, PullTarget},
+    github::{Github, PullState, PullTarget},
 };
 use serde::Serialize;
 use std::{path::Path, process::Command, sync::Arc, thread};
@@ -141,6 +141,11 @@ pub fn pull_offer(engine: Backend, task: String) -> Res<PullOffer> {
 #[tauri::command(async)]
 pub fn check_pull(engine: Backend, task: String) -> Res<PullCheck> {
     engine.check_pull(&task)
+}
+
+#[tauri::command(async)]
+pub fn pull_state(engine: Backend, task: String) -> Res<Option<PullState>> {
+    engine.pull_state(&task)
 }
 
 /// `seen` is what the person had in front when they pressed it: nothing else is published.

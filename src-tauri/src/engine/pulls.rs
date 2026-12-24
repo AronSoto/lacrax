@@ -6,7 +6,7 @@ use crate::{
     common::{Reason, Res, lock},
     db::Task,
     git::{self, GithubRemote},
-    github::{self, Connection, Github, PullTarget},
+    github::{self, Connection, Github, PullState, PullTarget},
 };
 use serde::Serialize;
 use std::path::{Path, PathBuf};
@@ -110,6 +110,15 @@ impl Engine {
             own_commits: git::commits_missing(&folder, &remote.name, &task.base)?,
             skips_hook: git::has_push_hook(&folder),
         })
+    }
+
+    /// How the pull request of a task is on GitHub, if it has one.
+    pub fn pull_state(&self, id: &str) -> Res<Option<PullState>> {
+        let url = self.db().task(id)?.pull_request;
+        if url.is_empty() {
+            return Ok(None);
+        }
+        github::pull_state(&self.gh()?, &self.home, &url).map(Some)
     }
 
     /// Uploads the branch, and creates its pull request unless it already has one open.

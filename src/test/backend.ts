@@ -141,6 +141,7 @@ export function backend(answers: Record<string, unknown> = {}) {
     check_merge: { fit: 'ready', into: 'develop', files: [] },
     pull_offer: { repo: '', is_behind: false },
     check_pull: pullCheck(),
+    pull_state: 'open',
     github_info: { state: 'ready', login: 'ana' },
     project_repos: [],
     ...answers,

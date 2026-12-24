@@ -56,6 +56,17 @@ pub struct PullTarget {
     pub url: String,
 }
 
+/// How a pull request is on GitHub right now.
+#[derive(Serialize, Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[serde(rename_all = "snake_case")]
+pub enum PullState {
+    Open,
+    /// Closed, and what it brought did not enter.
+    Closed,
+    Merged,
+}
+
 /// The one chosen or, without it, the first found on this machine.
 pub fn locate(chosen: &str) -> Res<PathBuf> {
     let path = std::env::var_os("PATH").unwrap_or_default();
@@ -168,6 +179,19 @@ pub fn create_pull(
     let answer = answer.map_err(|e| Reason::PullFailed.with(e.detail))?;
     let url = answer["html_url"].as_str().map(str::to_owned);
     url.ok_or(Reason::PullFailed.into())
+}
+
+/// How the one at this address is now: the person may have closed or merged it over there.
+pub fn pull_state(gh: &Path, folder: &Path, url: &str) -> Res<PullState> {
+    // "https://github.com/ana/shop/pull/12" is asked for as "repos/ana/shop/pulls/12".
+    let path = url.strip_prefix("https://github.com/").and_then(|p| p.split_once("/pull/"));
+    let (repo, number) = path.ok_or(Reason::GithubFailed.with(url))?;
+    let pull = ask(gh, folder, &format!("repos/{repo}/pulls/{number}"), None)?;
+    Ok(match (pull["merged"].as_bool(), pull["state"].as_str()) {
+        (Some(true), _) => PullState::Merged,
+        (_, Some("closed")) => PullState::Closed,
+        _ => PullState::Open,
+    })
 }
 
 /// The sign-in is of GitHub, in its page: Lacrax neither sees it nor takes part.

@@ -7,7 +7,7 @@ use lacrax_lib::{
     db::{ModelRecord, Settings, Status, Task},
     engine::{Engine, Event, ImageAttachment, Prompt},
     git::{Fit, Work},
-    github::{Connection, Github, PullTarget},
+    github::{Connection, Github, PullState, PullTarget},
 };
 use serde_json::{Value, json};
 use std::{
@@ -1004,6 +1004,36 @@ fn what_is_done_after_the_pull_request_goes_to_the_same_one() {
     assert_eq!(g.uploaded(), format!("{} {}", t.branch, g.tip(&t)));
     assert_eq!(g.state()["pulls"].as_array().unwrap().len(), 1);
     assert!(!g.0.engine.pull_offer(&t.id).unwrap().is_behind);
+}
+
+#[test]
+fn a_pull_request_closed_on_github_leaves_room_for_another() {
+    let g = OnGithub::new();
+    let t = g.closed("fix it");
+    let is = || g.0.engine.pull_state(&t.id).unwrap();
+    assert_eq!(is(), None);
+    g.publish(&t, &g.seen(&t)).unwrap();
+    assert_eq!(is(), Some(PullState::Open));
+    let turn = |key: &str, value: Value| {
+        let mut state = g.state();
+        state["pulls"][0][key] = value;
+        g.is(state);
+    };
+    turn("state", json!("closed"));
+    assert_eq!(is(), Some(PullState::Closed));
+    let seen = g.seen(&t);
+    assert_eq!(seen.url, "", "that one takes nothing else");
+    g.publish(&t, &seen).unwrap();
+    assert_eq!(g.task(&t).pull_request, "https://github.com/ana/shop/pull/2");
+    assert_eq!(is(), Some(PullState::Open));
+    // GitHub calls a merged one closed too.
+    let mut state = g.state();
+    state["pulls"][1]["state"] = json!("closed");
+    state["pulls"][1]["merged"] = json!(true);
+    g.is(state);
+    assert_eq!(is(), Some(PullState::Merged));
+    g.change("offline", json!(true));
+    assert_eq!(g.0.engine.pull_state(&t.id).unwrap_err().reason, Reason::GithubSilent);
 }
 
 #[test]

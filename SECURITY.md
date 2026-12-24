@@ -28,7 +28,7 @@ What Claude Code allows through its own settings, without asking, does not go th
 - Tasks, conversations and images stay on your machine, in `~/.lacrax`. There are no accounts, no telemetry and no server of ours.
 - The copy of each task gets the `.env` files of your project, only where git ignores them. They stay in `~/.lacrax/worktrees` until the task is closed, and the agent reads them without asking, as Claude Code does in your folder.
 - Your code leaves your machine through Lacrax in one case: when you create a PR for a task, or upload new work to it. The window says before which branch goes, to which repository, with what words and whether anyone can read it. It uploads only that branch, never over what is already there, and stops if a commit holds a `.env` file that git ignores.
-- For that it uses [GitHub CLI](https://cli.github.com), with the session you opened in it: git asks it for the password by itself, and Lacrax never sees it. When you open a closed task of a project that is on GitHub, or Settings, Connections, it asks GitHub CLI whose session it has. Without GitHub CLI, everything else works the same.
+- For that it uses [GitHub CLI](https://cli.github.com), with the session you opened in it: git asks it for the password by itself, and Lacrax never sees it. When you open a closed task of a project that is on GitHub, or Settings, Connections, it asks GitHub CLI whose session it has and, if the task has a PR, whether it is still open. Without GitHub CLI, everything else works the same.
 - To know if there is a new version, Lacrax reads a file from GitHub Releases when it opens and every six hours. It sends nothing about you or your tasks, and it can be turned off in Settings, General.
 
 ## Downloads

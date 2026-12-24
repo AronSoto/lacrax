@@ -168,6 +168,7 @@ export const sampleAnswers = {
     own_commits: 0,
     skips_hook: false,
   },
+  pull_state: 'open',
   github_info: { state: 'ready', login: 'someone' },
   project_repos: [
     { project: 'l', repo: '' },
