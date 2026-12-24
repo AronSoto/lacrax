@@ -1,5 +1,5 @@
 .tree {
-  flex: 0 0 270px;
+  flex: 0 0 216px;
   padding: 10px 8px;
   border-right: 1px solid var(--border);
   overflow: auto;
@@ -17,9 +17,4 @@
   min-height: 38px;
   padding: 0 16px;
   border-bottom: 1px solid var(--border);
-}
-@media (max-width: 1060px) {
-  .tree {
-    flex-basis: 210px;
-  }
 }

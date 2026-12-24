@@ -118,6 +118,7 @@ export const sampleAnswers = {
       check_updates: true,
       sidebar_width: 236,
       queue_width: 340,
+      folded: ['elsewhere'],
     },
     allowed: [],
     news: null,

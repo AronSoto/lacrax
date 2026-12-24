@@ -20,6 +20,7 @@ export const settings: Settings = {
   check_updates: true,
   sidebar_width: 236,
   queue_width: 340,
+  folded: ['elsewhere'],
 };
 
 export const task = (status: Status, change: Partial<Task> = {}): Task => ({

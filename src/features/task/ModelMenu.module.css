@@ -8,10 +8,9 @@
   z-index: 5;
   width: 290px;
   padding: 6px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-l);
   background: var(--panel);
-  box-shadow: var(--shadow);
+  box-shadow: var(--shadow-l);
 }
 .menu p {
   margin-top: 4px;

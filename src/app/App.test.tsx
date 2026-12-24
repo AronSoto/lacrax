@@ -423,3 +423,61 @@ test('without a session, Claude Code opens its own sign-in, and coming back chec
   dispatchEvent(new Event('focus'));
   await waitFor(() => expect(rust.asked('refresh_account')).toHaveLength(before + 1));
 });
+
+// A backend that keeps the settings, as the real one does
+async function openKeeping(change: Partial<AppState> = {}, answers: Record<string, unknown> = {}) {
+  const tasks = [permission()];
+  const { rust, person } = await open({ load_state: state(tasks, change), ...answers });
+  rust.answer('save_settings', (args: { settings: typeof settings }) =>
+    rust.answer('load_state', state(tasks, { ...change, settings: args.settings })),
+  );
+  const saved = () => (rust.asked('save_settings').at(-1)!.settings as typeof settings).folded;
+  return { rust, person, saved };
+}
+
+test('the sidebar folds with its button or with Ctrl B, and stays as it was left', async () => {
+  const { person, saved, rust } = await openKeeping();
+  await person.click(screen.getByRole('button', { name: 'Fold the sidebar' }));
+  expect(saved()).toContain('sidebar');
+  await rust.tell('tasks');
+  const show = screen.getByRole('button', { name: 'Show the sidebar' });
+  expect(show.getAttribute('aria-expanded')).toBe('false');
+  // Folded, everything it leads to is still one click away
+  expect(screen.getByRole('button', { name: /^Inbox/ })).toBeTruthy();
+  expect(screen.getByRole('button', { name: /^shop/ })).toBeTruthy();
+  await person.keyboard('{Control>}b{/Control}');
+  expect(saved()).not.toContain('sidebar');
+  expect(screen.getByRole('button', { name: 'Fold the sidebar' })).toBeTruthy();
+});
+
+test('each section of the sidebar folds on its own', async () => {
+  const external_sessions = [
+    { folder: 'C:/other/one', status: 'busy', session: '1' },
+    { folder: 'C:/other/two', status: 'idle', session: '2' },
+  ];
+  const { person, saved } = await openKeeping({}, { external_sessions });
+  // What cannot be managed from here starts folded, and says how many there are
+  const elsewhere = await screen.findByRole('button', { name: /^Open elsewhere/ });
+  expect(elsewhere.getAttribute('aria-expanded')).toBe('false');
+  expect(elsewhere.closest('section')!.textContent).toContain('2');
+  expect(screen.queryByText('one')).toBeNull();
+  await person.click(elsewhere);
+  expect(screen.getByText('one')).toBeTruthy();
+  await person.click(screen.getByRole('button', { name: 'Projects' }));
+  expect(screen.queryByRole('button', { name: /^shop/ })).toBeNull();
+  expect(saved()).toEqual(['projects']);
+});
+
+test('a narrow window folds the sidebar by itself, without changing what was chosen', async () => {
+  const width = (n: number) => act(async () => window.happyDOM.setViewport({ width: n }));
+  const { person, rust } = await openKeeping();
+  await width(1279);
+  await person.click(await screen.findByRole('button', { name: 'Show the sidebar' }));
+  expect(screen.getByRole('button', { name: 'Fold the sidebar' })).toBeTruthy();
+  await width(1400);
+  await width(1279);
+  expect(await screen.findByRole('button', { name: 'Show the sidebar' })).toBeTruthy();
+  await width(1400);
+  expect(await screen.findByRole('button', { name: 'Fold the sidebar' })).toBeTruthy();
+  expect(rust.asked('save_settings')).toEqual([]);
+});

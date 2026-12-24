@@ -12,12 +12,12 @@
   transition: background var(--fast);
 }
 .option:hover {
-  background: var(--raised);
+  background: var(--hover);
 }
 .option[aria-current='true'],
 .option[aria-pressed='true'],
 .option[aria-selected='true'] {
-  background: var(--raised);
+  background: var(--selected);
   font-weight: 500;
 }
 .dense {

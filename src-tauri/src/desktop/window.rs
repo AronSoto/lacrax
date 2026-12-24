@@ -9,8 +9,8 @@ use tauri::{
 };
 
 /// `--background` in tokens.css. Without it the window is white until the page is painted.
-const DARK: Color = Color(0x1a, 0x1b, 0x1e, 0xff);
-const LIGHT: Color = Color(0xff, 0xff, 0xff, 0xff);
+const DARK: Color = Color(0x10, 0x11, 0x13, 0xff);
+const LIGHT: Color = Color(0xf1, 0xf1, 0xef, 0xff);
 
 /// In pixels of the screen. Maximized, it keeps the size it goes back to.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq)]

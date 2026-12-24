@@ -7,6 +7,7 @@ import { Option } from '@lacrax/components/ui/Option';
 import { AiRow } from '@lacrax/features/ais/AiRow';
 import { classes } from '@lacrax/utils/classes';
 import { needsYou } from '@lacrax/utils/tasks';
+import { Section } from './Section';
 import { UpdateCard } from './UpdateCard';
 import styles from './Sidebar.module.css';
 
@@ -15,11 +16,13 @@ const VIEWS = [
   ['history', History],
 ] as const;
 
-// The only numbers are of what waits for the person. In a narrow window only its icons are left.
+// The only numbers are of what waits for the person. Folded, only its icons are left.
 export function Sidebar({ width }: { width: number }) {
   const app = useApp();
   const t = useT();
   const names = { inbox: t`Inbox`, history: t`History` };
+  const newTask = t`New task`;
+  const settings = t`Settings`;
   const externalStatus: Record<string, string> = {
     busy: t`Working`,
     waiting: t`Waits for you`,
@@ -27,32 +30,42 @@ export function Sidebar({ width }: { width: number }) {
   };
   const waiting = app.tasks.filter(needsYou);
   return (
-    <aside className={styles.sidebar} style={{ width }}>
-      <Button title="Ctrl N" onClick={() => app.openDialog('new-task')}>
+    <aside
+      className={styles.sidebar}
+      data-folded={app.folded || undefined}
+      style={app.folded ? undefined : { width }}
+    >
+      <Button
+        className={styles.new}
+        title={`${newTask} (Ctrl N)`}
+        onClick={() => app.openDialog('new-task')}
+      >
         <Plus size={16} aria-hidden />
-        <span className="label">{t`New task`}</span>
+        <span className="label">{newTask}</span>
       </Button>
-      <nav className={styles.views} aria-label={t`Views`}>
+      <nav aria-label={t`Views`}>
         {VIEWS.map(([id, Icon]) => (
           <Option
             key={id}
             title={names[id]}
             aria-current={app.view === id}
             onClick={() => {
-              // In a narrow window this is the only way back from one project.
               app.filterByProject('');
               app.showView(id);
             }}
           >
             <Icon size={16} aria-hidden />
             <span className="grow label">{names[id]}</span>
-            {id === 'inbox' && <b className="brand-text">{waiting.length || ''}</b>}
+            {id === 'inbox' && waiting.length > 0 && (
+              <b className={classes(styles.waiting, 'brand-text')}>{waiting.length}</b>
+            )}
           </Option>
         ))}
       </nav>
-      <section className="wide-only" aria-labelledby="sidebar-projects">
-        <div className={styles.titleRow}>
-          <h2 id="sidebar-projects" className={styles.title}>{t`Projects`}</h2>
+      <Section
+        id="projects"
+        name={t`Projects`}
+        action={
           <IconButton
             name={t`Add project`}
             title={t`Add project`}
@@ -60,33 +73,37 @@ export function Sidebar({ width }: { width: number }) {
           >
             <Plus size={16} />
           </IconButton>
-        </div>
+        }
+      >
         {app.projects.map((p) => (
           <Option
             key={p.id}
-            title={p.path}
+            title={`${p.name}\n${p.path}`}
             aria-pressed={app.projectFilter === p.id}
             onClick={() => {
               app.filterByProject(app.projectFilter === p.id ? '' : p.id);
               if (app.view === 'ais') app.showView('inbox');
             }}
           >
-            <Folder size={16} aria-hidden />
-            <span className="grow truncate">{p.name}</span>
-            <span className="brand-text">
+            {app.folded ? (
+              <span className={styles.initial} aria-hidden>
+                {[...p.name][0]?.toUpperCase()}
+              </span>
+            ) : (
+              <Folder size={16} aria-hidden />
+            )}
+            <span className="grow truncate label">{p.name}</span>
+            <span className="muted unfolded-only">
               {waiting.filter((task) => task.project === p.id).length || ''}
             </span>
           </Option>
         ))}
         {!app.projects.length && (
-          <p className={classes(styles.none, 'muted')}>{t`No projects yet.`}</p>
+          <p className={classes(styles.none, 'muted unfolded-only')}>{t`No projects yet.`}</p>
         )}
-      </section>
-      {app.externalSessions.length > 0 && (
-        <section className="wide-only" aria-labelledby="sidebar-external">
-          <div className={styles.titleRow}>
-            <h2 id="sidebar-external" className={styles.title}>{t`Open elsewhere`}</h2>
-          </div>
+      </Section>
+      {app.externalSessions.length > 0 && !app.folded && (
+        <Section id="elsewhere" name={t`Open elsewhere`} count={app.externalSessions.length}>
           {app.externalSessions.map((e, i) => (
             <div
               key={i}
@@ -98,20 +115,17 @@ export function Sidebar({ width }: { width: number }) {
               <span className="muted">{externalStatus[e.status] ?? ''}</span>
             </div>
           ))}
-        </section>
+        </Section>
       )}
       <div className={styles.space} />
       <section aria-labelledby="sidebar-ais">
-        <h2
-          id="sidebar-ais"
-          className={classes(styles.title, styles.aisTitle, 'label')}
-        >{t`Your AIs`}</h2>
+        <h2 id="sidebar-ais" className={classes(styles.aisTitle, 'label')}>{t`Your AIs`}</h2>
         <AiRow />
       </section>
       <UpdateCard />
-      <Option title="Ctrl ," onClick={() => app.openDialog('settings')}>
+      <Option title={`${settings} (Ctrl ,)`} onClick={() => app.openDialog('settings')}>
         <SlidersHorizontal size={16} aria-hidden />
-        <span className="label">{t`Settings`}</span>
+        <span className="label">{settings}</span>
       </Option>
     </aside>
   );

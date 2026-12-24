@@ -1,0 +1,44 @@
+.header {
+  display: flex;
+  align-items: center;
+  min-height: 28px;
+}
+.title {
+  flex: 1;
+  min-width: 0;
+}
+.title button {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: 100%;
+  height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  font-size: var(--text-s);
+  font-weight: 500;
+  color: var(--muted);
+}
+.title button:hover {
+  color: var(--text);
+}
+.title svg {
+  transition: rotate var(--fast);
+}
+.title [aria-expanded='false'] svg {
+  rotate: -90deg;
+}
+.count {
+  margin-left: auto;
+  font-weight: 400;
+}
+/* Without its title, a line says where it begins. */
+[data-folded] .section::before {
+  content: '';
+  display: block;
+  width: 20px;
+  margin: 0 auto 10px;
+  border-top: 1px solid var(--edge);
+}

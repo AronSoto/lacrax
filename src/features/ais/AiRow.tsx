@@ -35,9 +35,9 @@ export function AiRow() {
     >
       <AiOrb ai="claude" state={aiState(app, now)} />
       <span className="grow label">Claude</span>
-      <span className={`wide-only ${tone}`}>{state}</span>
+      <span className={`unfolded-only ${tone}`}>{state}</span>
       {left !== undefined && tone !== 'red' && (
-        <span className={classes(styles.bar, 'wide-only')}>
+        <span className={classes(styles.bar, 'unfolded-only')}>
           <Meter className={styles.meter} name={t`What is left of Claude`} left={left} />
         </span>
       )}

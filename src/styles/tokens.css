@@ -1,14 +1,18 @@
 /* Every color, size and duration of the interface comes from here. The spheres: lib/orbs.ts. */
 :root {
   color-scheme: dark;
-  --background: #1a1b1e;
-  --sidebar: #151619;
-  --panel: #202125;
-  --raised: #2b2d32;
-  --border: #35373d;
+  --background: #101113;
+  --sheet: #18191c;
+  --panel: #222327;
+  --panel-hover: #2a2b30;
+  --soft: #1f2023;
+  --hover: rgb(255 255 255 / 0.05);
+  --selected: rgb(255 255 255 / 0.085);
+  --border: rgb(255 255 255 / 0.08);
+  --edge: rgb(255 255 255 / 0.14);
   --field: #747882;
-  --text: #e8e9eb;
-  --muted: #a6a9b0;
+  --text: #ededef;
+  --muted: #9da0a8;
   --accent: #8ab2ea;
   --brand: #ff8f1f;
   --brand-text: #ffa245;
@@ -16,14 +20,15 @@
   --button-hover: #ffffff;
   --on-button: #1a1c22;
   --control-checked: #5b8edb;
-  --selected: #2e3037;
   --amber: #e0a944;
   --green: #74c08f;
   --red: #e8907f;
-  --added-background: #1c3125;
-  --removed-background: #3a2422;
+  --added-background: #1a2c22;
+  --removed-background: #35211f;
   --scrim: rgb(8 9 11 / 0.55);
-  --shadow: 0 24px 60px rgb(0 0 0 / 0.4);
+  --shadow-s: 0 0 0 1px var(--border), 0 1px 2px rgb(0 0 0 / 0.3);
+  --shadow-m: 0 0 0 1px var(--edge), 0 8px 24px -8px rgb(0 0 0 / 0.5);
+  --shadow-l: 0 0 0 1px var(--border), 0 24px 64px -12px rgb(0 0 0 / 0.7);
 
   --code-keyword: #c49be0;
   --code-string: #9ccb8f;
@@ -38,36 +43,41 @@
   --text-xl: 16px;
 
   --control: 32px;
-  --radius: 6px;
-  --radius-l: 10px;
+  --radius: 8px;
+  --radius-l: 12px;
   --fast: 120ms;
 }
 
 :root[data-theme='light'] {
   color-scheme: light;
-  --background: #ffffff;
-  --sidebar: #f4f5f7;
-  --panel: #fafbfc;
-  --raised: #e9ebef;
-  --border: #dbdee3;
+  --background: #f1f1ef;
+  --sheet: #ffffff;
+  --panel: #ffffff;
+  --panel-hover: #f7f7f5;
+  --soft: #f5f5f3;
+  --hover: rgb(20 22 28 / 0.045);
+  --selected: rgb(20 22 28 / 0.075);
+  --border: rgb(20 22 28 / 0.09);
+  --edge: rgb(20 22 28 / 0.14);
   --field: #858b96;
-  --text: #1b1d21;
-  --muted: #595f69;
+  --text: #17181c;
+  --muted: #5f626a;
   --accent: #1f5aa8;
-  --brand: #dd6e00;
+  --brand: #e87500;
   --brand-text: #9f4c00;
   --button: #1a1c22;
-  --button-hover: #33363f;
+  --button-hover: #30333c;
   --on-button: #ffffff;
   --control-checked: #1f5aa8;
-  --selected: #e6e8ec;
   --amber: #8a5a00;
   --green: #1d6b3c;
   --red: #a9321d;
-  --added-background: #e2f3e7;
-  --removed-background: #fbe6e3;
+  --added-background: #e8f5ec;
+  --removed-background: #fcebe8;
   --scrim: rgb(27 29 33 / 0.35);
-  --shadow: 0 24px 60px rgb(20 24 32 / 0.22);
+  --shadow-s: 0 0 0 1px var(--border), 0 1px 2px rgb(20 22 28 / 0.06);
+  --shadow-m: 0 0 0 1px var(--edge), 0 8px 24px -8px rgb(20 22 28 / 0.14);
+  --shadow-l: 0 0 0 1px var(--border), 0 24px 64px -12px rgb(20 22 28 / 0.28);
 
   --code-keyword: #7a3aa8;
   --code-string: #2b6a2f;

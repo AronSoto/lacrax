@@ -14,6 +14,8 @@ export default defineConfig({
           name: 'interface',
           include: ['src/**/*.test.{ts,tsx}'],
           environment: 'happy-dom',
+          // As wide as it opens on most screens: narrower, the sidebar folds
+          environmentOptions: { happyDOM: { width: 1440, height: 900 } },
           setupFiles: ['src/test/setup.ts'],
           // a failure says its reason, not the whole page
           env: { DEBUG_PRINT_LIMIT: '0' },

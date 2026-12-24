@@ -2,6 +2,9 @@ import { useState } from 'react';
 import { classes } from '@lacrax/utils/classes';
 import styles from './ResizeHandle.module.css';
 
+// Let go this far below its smallest width, the panel folds.
+const FOLDS_AT = 60;
+
 // Edge that resizes a panel, by dragging or with the arrow keys.
 export function ResizeHandle({
   name,
@@ -9,12 +12,14 @@ export function ResizeHandle({
   min,
   max,
   onChange,
+  onFold,
 }: {
   name: string;
   value: number;
   min: number;
   max: number;
   onChange: (n: number) => void;
+  onFold?: () => void;
 }) {
   const [dragging, setDragging] = useState(false);
   const clamp = (n: number) => Math.round(Math.min(max, Math.max(min, n)));
@@ -39,13 +44,13 @@ export function ResizeHandle({
         const el = e.currentTarget;
         const panel = el.previousElementSibling as HTMLElement;
         const x = e.clientX;
-        let n = value;
+        let wanted = value;
         el.setPointerCapture(e.pointerId);
         setDragging(true);
         // Dragging only moves the panel; the width is saved on release.
         const onMove = (m: PointerEvent) => {
-          n = clamp(value + m.clientX - x);
-          panel.style.width = `${n}px`;
+          wanted = value + m.clientX - x;
+          panel.style.width = `${clamp(wanted)}px`;
         };
         el.addEventListener('pointermove', onMove);
         el.addEventListener(
@@ -53,7 +58,8 @@ export function ResizeHandle({
           () => {
             el.removeEventListener('pointermove', onMove);
             setDragging(false);
-            if (n !== value) onChange(n);
+            if (onFold && wanted < min - FOLDS_AT) onFold();
+            else if (clamp(wanted) !== value) onChange(clamp(wanted));
           },
           { once: true },
         );

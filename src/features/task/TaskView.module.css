@@ -29,11 +29,11 @@
   width: 320px;
   margin: 4px 0 0;
   padding: 14px 16px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
+  border: 0;
+  border-radius: var(--radius-l);
   background: var(--panel);
   color: inherit;
-  box-shadow: var(--shadow);
+  box-shadow: var(--shadow-l);
   position-anchor: --facts;
   inset: auto;
   top: anchor(bottom);

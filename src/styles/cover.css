@@ -40,7 +40,7 @@
   animation: none;
 }
 .cover.updating .track {
-  stroke: var(--raised);
+  stroke: var(--selected);
 }
 .cover.updating path:not(.track) {
   stroke-dasharray: 248;

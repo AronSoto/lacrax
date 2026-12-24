@@ -33,7 +33,7 @@
   height: 9px;
   margin: 6px 0;
   border-block: 1px solid var(--border);
-  background: var(--sidebar);
+  background: var(--soft);
 }
 .rest {
   padding: 10px 52px;

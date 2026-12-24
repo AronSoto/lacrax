@@ -11,6 +11,8 @@ import type { Problem } from '@lacrax/utils/problems';
 import type { Group, ViewName } from '@lacrax/utils/queue';
 
 export type TabName = 'conversation' | 'changes' | 'files';
+// The parts of the sidebar that fold on their own.
+export type SectionName = 'projects' | 'elsewhere';
 
 export interface AppValue extends AppState {
   claude: ClaudeInfo | null;
@@ -20,6 +22,10 @@ export interface AppValue extends AppState {
   refreshAccount: () => Promise<void>;
   externalSessions: ExternalSession[];
   theme: 'dark' | 'light';
+  // The sidebar is only its icons: the person chose it, or the window is narrow.
+  folded: boolean;
+  toggleSidebar: () => void;
+  toggleSection: (section: SectionName) => void;
   view: ViewName;
   projectFilter: string;
   // The list on the left, and the one of its tasks that is open.

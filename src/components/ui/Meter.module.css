@@ -1,7 +1,7 @@
 .meter {
   height: 4px;
   border-radius: 2px;
-  background: var(--border);
+  background: var(--selected);
   overflow: hidden;
 }
 .meter > div {

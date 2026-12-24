@@ -1,6 +1,6 @@
 import { useT } from '@verbaly/react';
 import { open } from '@tauri-apps/plugin-dialog';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { useBackendEvent } from '@lacrax/hooks/useBackendEvent';
 import { useMedia } from '@lacrax/hooks/useMedia';
 import { useOneAtATime } from '@lacrax/hooks/useOneAtATime';
@@ -10,6 +10,7 @@ import {
   type ClaudeInfo,
   type ExternalSession,
   type Notice,
+  type Settings,
   type Task,
 } from '@lacrax/lib/api';
 import { applyLanguage } from '@lacrax/lib/i18n';
@@ -20,6 +21,8 @@ import type { AppValue, DialogName, TabName } from './context';
 
 // Enough to see the piece go into its place before the next decision takes it.
 const SETTLES_IN = 260;
+// Narrower than this, an open sidebar leaves no room to read the code.
+const NARROW = '(max-width: 1279px)';
 
 // Everything the window knows: the backend's data, what is on screen and the last notice.
 export function useAppState() {
@@ -125,31 +128,10 @@ export function useAppState() {
     if (isLoaded) document.documentElement.dataset.theme = theme;
   }, [isLoaded, theme]);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (!e.ctrlKey || e.altKey || e.shiftKey) return;
-      const d = { k: 'palette', n: 'new-task', ',': 'settings' }[e.key.toLowerCase()] as
-        DialogName | undefined;
-      if (d) {
-        e.preventDefault();
-        setDialog(d);
-      }
-    };
-    // A browser menu has no place in an app; it stays only for copy and paste.
-    const onContextMenu = (e: MouseEvent) => {
-      if (
-        !(e.target as Element).closest('input, textarea, .selectable') &&
-        !getSelection()?.toString()
-      )
-        e.preventDefault();
-    };
-    addEventListener('keydown', onKey);
-    addEventListener('contextmenu', onContextMenu);
-    return () => {
-      removeEventListener('keydown', onKey);
-      removeEventListener('contextmenu', onContextMenu);
-    };
-  }, []);
+  // Opening it in a narrow window is for that moment: what the person chose stays the same.
+  const isNarrow = useMedia(NARROW);
+  const [shownAnyway, setShownAnyway] = useState(false);
+  if (shownAnyway && !isNarrow) setShownAnyway(false);
 
   const run = useCallback(async (action: () => Promise<unknown>, success = '') => {
     try {
@@ -185,6 +167,18 @@ export function useAppState() {
 
   const value = useMemo<AppValue | null>(() => {
     if (!data) return null;
+    const updateSettings = (change: Partial<Settings>) => {
+      const settings = { ...data.settings, ...change };
+      setData({ ...data, settings });
+      if (change.language) void applyLanguage(change.language);
+      // An answer that was on its way still carries the old ones.
+      void run(() => api.saveSettings(settings)).then(reload);
+    };
+    const { folded } = data.settings;
+    const toggle = (name: string) =>
+      updateSettings({
+        folded: folded.includes(name) ? folded.filter((x) => x !== name) : [...folded, name],
+      });
     return {
       ...data,
       claude,
@@ -193,6 +187,9 @@ export function useAppState() {
       refreshAccount,
       externalSessions,
       theme,
+      folded: isNarrow ? !shownAnyway : folded.includes('sidebar'),
+      toggleSidebar: () => (isNarrow ? setShownAnyway(!shownAnyway) : toggle('sidebar')),
+      toggleSection: toggle,
       view,
       projectFilter,
       groups,
@@ -207,13 +204,7 @@ export function useAppState() {
       showView: setView,
       openDialog: setDialog,
       project: (id) => data.projects.find((p) => p.id === id),
-      updateSettings: (change) => {
-        const settings = { ...data.settings, ...change };
-        setData({ ...data, settings });
-        if (change.language) void applyLanguage(change.language);
-        // An answer that was on its way still carries the old ones.
-        void run(() => api.saveSettings(settings)).then(reload);
-      },
+      updateSettings,
       addProject: async () => {
         const path = await open({ directory: true, title: t`Choose the folder of the repository` });
         if (path && (await run(() => api.addProject(path), t`Project added.`))) await reload();
@@ -227,6 +218,8 @@ export function useAppState() {
     refreshAccount,
     externalSessions,
     theme,
+    isNarrow,
+    shownAnyway,
     view,
     projectFilter,
     groups,
@@ -238,6 +231,33 @@ export function useAppState() {
     openTask,
     goOn,
   ]);
+
+  const onShortcut = useEffectEvent((e: KeyboardEvent) => {
+    if (!e.ctrlKey || e.altKey || e.shiftKey) return;
+    const key = e.key.toLowerCase();
+    const d = { k: 'palette', n: 'new-task', ',': 'settings' }[key] as DialogName | undefined;
+    if (!d && key !== 'b') return;
+    e.preventDefault();
+    if (d) setDialog(d);
+    else if (!e.repeat) value?.toggleSidebar();
+  });
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => onShortcut(e);
+    // A browser menu has no place in an app; it stays only for copy and paste.
+    const onContextMenu = (e: MouseEvent) => {
+      if (
+        !(e.target as Element).closest('input, textarea, .selectable') &&
+        !getSelection()?.toString()
+      )
+        e.preventDefault();
+    };
+    addEventListener('keydown', onKey);
+    addEventListener('contextmenu', onContextMenu);
+    return () => {
+      removeEventListener('keydown', onKey);
+      removeEventListener('contextmenu', onContextMenu);
+    };
+  }, []);
 
   return { value, dialog, setDialog, notice, error, setError };
 }

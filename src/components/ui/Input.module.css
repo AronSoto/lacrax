@@ -3,6 +3,6 @@
   padding: 0 10px;
   border: 1px solid var(--field);
   border-radius: var(--radius);
-  background: var(--background);
+  background: var(--sheet);
   user-select: text;
 }

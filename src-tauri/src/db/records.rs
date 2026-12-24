@@ -96,6 +96,8 @@ pub struct Settings {
     pub check_updates: bool,
     pub sidebar_width: u32,
     pub queue_width: u32,
+    /// "sidebar", "projects", "elsewhere". Not an enum: an unknown one would reset every setting.
+    pub folded: Vec<String>,
 }
 
 impl Default for Settings {
@@ -117,6 +119,7 @@ impl Default for Settings {
             check_updates: true,
             sidebar_width: 236,
             queue_width: 340,
+            folded: vec!["elsewhere".into()],
         }
     }
 }

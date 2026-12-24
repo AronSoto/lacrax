@@ -9,7 +9,8 @@ const folder = process.argv[2] ?? fileURLToPath(new URL('../assets/screenshots',
 mkdirSync(folder, { recursive: true });
 
 // Stands in for Tauri: every command answers with the sample data, and the settings are kept
-const backend = `const answers = ${JSON.stringify(sampleAnswers)};
+const backend = (theme) => `const answers = ${JSON.stringify(sampleAnswers)};
+answers.load_state.settings.theme = '${theme}';
 window.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener() {} };
 window.__TAURI_INTERNALS__ = {
   metadata: { currentWindow: { label: 'main' }, currentWebview: { label: 'main', windowLabel: 'main' } },
@@ -22,26 +23,26 @@ window.__TAURI_INTERNALS__ = {
 
 const edge = await openEdge(9446);
 await edge.send('Page.enable');
-await edge.send('Page.addScriptToEvaluateOnNewDocument', { source: backend });
 const size = { width: 1360, height: 820, deviceScaleFactor: 2, mobile: false };
 await edge.send('Emulation.setDeviceMetricsOverride', size);
-await edge.send('Page.navigate', { url: 'http://localhost:5173/' });
-for (let i = 0; i < 40; i++) {
-  await sleep(150);
-  const ready = `!!document.querySelector('[data-id]') && !document.getElementById('cover')`;
-  if (await edge.run(`return ${ready}`)) break;
-}
-await edge.run('await document.fonts.ready');
 
-const save = async (name) => {
+for (const theme of ['dark', 'light']) {
+  const source = backend(theme);
+  const { identifier } = await edge.send('Page.addScriptToEvaluateOnNewDocument', { source });
+  await edge.send('Page.navigate', { url: 'http://localhost:5173/' });
+  const look = `document.documentElement.dataset.theme === '${theme}'`;
+  const ready = `${look} && !!document.querySelector('[data-id]') && !document.getElementById('cover')`;
+  let isReady = false;
+  for (let i = 0; i < 40 && !isReady; i++) {
+    await sleep(150);
+    isReady = await edge.run(`return ${ready}`).catch(() => false);
+  }
+  if (!isReady) throw new Error(`the ${theme} one never got ready`);
+  await edge.run('await document.fonts.ready');
   await sleep(400);
   const image = await edge.screenshot({ format: 'webp', quality: 88 });
-  writeFileSync(join(folder, name), image);
-};
-await save('inbox-dark.webp');
-await edge.run(`document.querySelector('header button[title]').click()`);
-await save('inbox-light.webp');
-const theme = await edge.run('return document.documentElement.dataset.theme');
+  writeFileSync(join(folder, `inbox-${theme}.webp`), image);
+  await edge.send('Page.removeScriptToEvaluateOnNewDocument', { identifier });
+}
 await edge.close();
-if (theme !== 'light') throw new Error(`the light one came out ${theme}`);
 console.log(`screenshots in ${folder}`);

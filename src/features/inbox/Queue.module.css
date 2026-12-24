@@ -37,7 +37,7 @@
   padding-block: 5px;
 }
 .task:hover {
-  background: var(--panel);
+  background: var(--hover);
 }
 .task[aria-current='true'] {
   background: var(--selected);

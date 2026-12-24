@@ -2,14 +2,18 @@
   display: grid;
   grid-template-columns: 1fr minmax(180px, 420px) 1fr;
   align-items: center;
-  background: var(--sidebar);
-  border-bottom: 1px solid var(--border);
+}
+.start {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 100%;
+  padding-left: 12px;
 }
 .brand {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding-left: 12px;
   font: 650 15px var(--font);
   letter-spacing: -0.02em;
   pointer-events: none;
@@ -18,15 +22,15 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 26px;
+  height: 28px;
   padding: 0 10px;
-  border: 1px solid var(--border);
+  border: 0;
   border-radius: var(--radius);
-  background: var(--background);
+  background: var(--hover);
   color: var(--muted);
 }
 .search:hover {
-  border-color: var(--field);
+  background: var(--selected);
 }
 .hint {
   text-align: left;

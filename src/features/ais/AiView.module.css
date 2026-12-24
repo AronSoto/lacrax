@@ -19,9 +19,9 @@
   max-width: 520px;
   margin-top: 16px;
   padding: 16px;
-  border: 1px solid var(--border);
   border-radius: var(--radius-l);
   background: var(--panel);
+  box-shadow: var(--shadow-s);
 }
 .card header,
 .card footer {

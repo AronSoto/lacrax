@@ -2,7 +2,7 @@
   max-height: 40%;
   padding: 12px 20px 14px;
   border-bottom: 1px solid var(--border);
-  background: var(--panel);
+  background: var(--soft);
   overflow: auto;
 }
 .news h2 {

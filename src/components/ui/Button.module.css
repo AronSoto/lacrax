@@ -5,15 +5,16 @@
   gap: 8px;
   height: var(--control);
   padding: 0 12px;
-  border: 1px solid var(--border);
+  border: 1px solid transparent;
   border-radius: var(--radius);
   background: var(--panel);
+  box-shadow: var(--shadow-s);
   font-weight: 500;
   white-space: nowrap;
   transition: background var(--fast);
 }
 .button:hover {
-  background: var(--raised);
+  background: var(--panel-hover);
 }
 .button:disabled {
   opacity: 0.55;
@@ -21,15 +22,16 @@
 }
 .button[data-variant='primary'] {
   background: var(--button);
-  border-color: transparent;
+  box-shadow: none;
   color: var(--on-button);
 }
 .button[data-variant='primary']:hover {
   background: var(--button-hover);
 }
 .button[data-variant='quiet'] {
-  border-color: transparent;
-}
-.button[data-variant='quiet']:not(:hover) {
   background: transparent;
+  box-shadow: none;
+}
+.button[data-variant='quiet']:hover {
+  background: var(--hover);
 }

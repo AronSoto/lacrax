@@ -44,10 +44,10 @@
 }
 /* Each one shows its own colors, whatever the theme in use is. */
 .dark {
-  background: #1a1b1e;
-  color: #e8e9eb;
+  background: #18191c;
+  color: #ededef;
 }
 .light {
   background: #fff;
-  color: #1b1d21;
+  color: #17181c;
 }

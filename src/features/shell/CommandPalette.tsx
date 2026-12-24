@@ -20,6 +20,11 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
       { name: t`Settings`, kind: 'Ctrl ,', f: () => app.openDialog('settings') },
       { name: t`Add project`, kind: t`Action`, f: () => void app.addProject() },
       {
+        name: app.folded ? t`Show the sidebar` : t`Fold the sidebar`,
+        kind: 'Ctrl B',
+        f: app.toggleSidebar,
+      },
+      {
         name: app.theme === 'light' ? t`Switch to the dark theme` : t`Switch to the light theme`,
         kind: t`Action`,
         f: () => app.updateSettings({ theme: app.theme === 'light' ? 'dark' : 'light' }),

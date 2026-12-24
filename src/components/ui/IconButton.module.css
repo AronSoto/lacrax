@@ -8,8 +8,10 @@
   border: 0;
   border-radius: var(--radius);
   background: transparent;
+  color: var(--muted);
   transition: background var(--fast);
 }
 .button:hover {
-  background: var(--raised);
+  background: var(--hover);
+  color: var(--text);
 }

@@ -1,7 +1,7 @@
 .app {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: 38px minmax(0, 1fr);
+  grid-template-rows: 44px minmax(0, 1fr);
   position: relative;
   height: 100%;
 }
@@ -10,12 +10,18 @@
   display: flex;
   min-height: 0;
 }
-.main {
+/* The work goes on a sheet, over the background of the window. */
+.sheet {
   flex: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
   min-height: 0;
+  margin: 0 8px 8px 0;
+  border-radius: var(--radius-l);
+  background: var(--sheet);
+  box-shadow: var(--shadow-s);
+  overflow: hidden;
 }
 .error {
   display: flex;

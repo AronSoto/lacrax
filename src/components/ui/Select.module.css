@@ -3,10 +3,11 @@
   padding: 0 6px;
   border: 1px solid var(--field);
   border-radius: var(--radius);
-  background: var(--background);
+  background: var(--sheet);
   user-select: text;
 }
 .select[data-variant='quiet'] {
-  border-color: var(--border);
+  border-color: transparent;
   background: var(--panel);
+  box-shadow: var(--shadow-s);
 }

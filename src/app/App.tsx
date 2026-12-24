@@ -57,14 +57,17 @@ export function App() {
         <TitleBar />
         <div className={styles.body}>
           <Sidebar width={settings.sidebar_width} />
-          <ResizeHandle
-            name={t`Width of the sidebar`}
-            value={settings.sidebar_width}
-            min={190}
-            max={360}
-            onChange={(n) => value.updateSettings({ sidebar_width: n })}
-          />
-          <div className={styles.main}>
+          {!value.folded && (
+            <ResizeHandle
+              name={t`Width of the sidebar`}
+              value={settings.sidebar_width}
+              min={190}
+              max={360}
+              onChange={(n) => value.updateSettings({ sidebar_width: n })}
+              onFold={value.toggleSidebar}
+            />
+          )}
+          <div className={styles.sheet}>
             {error && (
               <div className={styles.error} role="alert">
                 <TriangleAlert size={16} className="red" aria-hidden />

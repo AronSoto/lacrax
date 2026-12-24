@@ -48,6 +48,8 @@ export type Settings = {
   check_updates: boolean;
   sidebar_width: number;
   queue_width: number;
+  // "sidebar", "projects", "elsewhere". Not an enum: an unknown one would reset every setting.
+  folded: Array<string>;
 };
 
 export type AllowedCommand = { project: string; command: string };

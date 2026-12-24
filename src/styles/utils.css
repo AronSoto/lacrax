@@ -59,9 +59,10 @@
 .panel {
   max-width: 812px;
   margin: 0 auto;
-  border: 1px solid var(--field);
-  border-radius: 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-l);
   background: var(--panel);
+  box-shadow: var(--shadow-m);
 }
 .spin {
   animation: spin 1s linear infinite;
@@ -76,16 +77,14 @@
     animation-duration: 4s;
   }
 }
-/* In the sidebar of a narrow window: gone, or only for a screen reader. */
-@media (max-width: 1060px) {
-  .wide-only {
-    display: none;
-  }
-  .label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
+/* In the folded sidebar: gone, or only for a screen reader. */
+[data-folded] .unfolded-only {
+  display: none;
+}
+[data-folded] .label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }

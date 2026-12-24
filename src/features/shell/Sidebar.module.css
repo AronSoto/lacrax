@@ -2,10 +2,8 @@
   flex: none;
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  padding: 12px 8px 8px;
-  background: var(--sidebar);
-  border-right: 1px solid var(--border);
+  gap: 14px;
+  padding: 4px 10px 10px;
   overflow-y: auto;
 }
 .sidebar > * {
@@ -14,20 +12,15 @@
 .sidebar > .space {
   flex: 1 0 0;
 }
-.title {
-  font-size: var(--text-s);
-  font-weight: 500;
-  color: var(--muted);
-}
-.titleRow {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-height: 28px;
+.new {
+  justify-content: flex-start;
   padding-left: 10px;
 }
 .aisTitle {
   padding: 0 10px 4px;
+  font-size: var(--text-s);
+  font-weight: 500;
+  color: var(--muted);
 }
 .session {
   display: flex;
@@ -39,20 +32,30 @@
 .none {
   padding: 0 10px;
 }
-@media (max-width: 1060px) {
-  .sidebar {
-    width: 52px !important;
-    padding-inline: 6px;
-  }
-  .sidebar + [role='separator'] {
-    display: none;
-  }
-  .sidebar button {
-    justify-content: center;
-    gap: 4px;
-    padding: 0;
-  }
-  .views :global(.grow) {
-    flex: none;
-  }
+.initial {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  background: var(--selected);
+  font-size: 11px;
+  font-weight: 600;
+}
+.sidebar[data-folded] {
+  width: 60px;
+  scrollbar-width: none;
+}
+.sidebar[data-folded] button {
+  position: relative;
+  justify-content: center;
+  width: 100%;
+  min-height: 36px;
+  padding: 0;
+}
+.sidebar[data-folded] .waiting {
+  position: absolute;
+  top: 1px;
+  right: 4px;
+  font-size: 11px;
 }

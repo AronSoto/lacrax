@@ -5,8 +5,7 @@
 .sections {
   flex: 0 0 190px;
   padding: 14px 8px;
-  background: var(--sidebar);
-  border-right: 1px solid var(--border);
+  background: var(--background);
   overflow: auto;
 }
 .sections h2 {
