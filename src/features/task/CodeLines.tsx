@@ -1,31 +1,10 @@
 import { useT } from '@verbaly/react';
-import hljs from 'highlight.js/lib/common';
-import { useMemo } from 'react';
+import { CodeText } from '@lacrax/components/CodeText';
 import type { DiffLine } from '@lacrax/lib/api';
 import { classes } from '@lacrax/utils/classes';
 import styles from './CodeLines.module.css';
 
 const MAX_LINES = 4000;
-
-const LANGUAGE_ALIASES: Record<string, string> = {
-  astro: 'xml',
-  vue: 'xml',
-  svelte: 'xml',
-  jsonc: 'json',
-  mts: 'typescript',
-  cts: 'typescript',
-  ps1: 'shell',
-  toml: 'ini',
-};
-
-// Highlights line by line. highlight.js escapes the text, so the HTML is safe.
-function highlightCode(text: string, path: string) {
-  const ext = path.split('.').pop()!.toLowerCase();
-  const language = LANGUAGE_ALIASES[ext] ?? ext;
-  return hljs.getLanguage(language)
-    ? hljs.highlight(text, { language: language, ignoreIllegals: true }).value
-    : null;
-}
 
 export function CodeLines({
   lines,
@@ -37,10 +16,7 @@ export function CodeLines({
   diff?: boolean;
 }) {
   const t = useT();
-  const rows = useMemo(
-    () => lines.slice(0, MAX_LINES).map((l) => ({ ...l, html: highlightCode(l.text, path) })),
-    [lines, path],
-  );
+  const language = path.split('.').pop()!.toLowerCase();
   return (
     <div
       className={classes(styles.code, 'code selectable')}
@@ -48,7 +24,7 @@ export function CodeLines({
       role="region"
       aria-label={t`Contents of ${path}`}
     >
-      {rows.map((l, i) =>
+      {lines.slice(0, MAX_LINES).map((l, i) =>
         l.sign === '@' ? (
           i > 0 && <div key={i} className={styles.gap} />
         ) : (
@@ -57,11 +33,7 @@ export function CodeLines({
               {l.n}
             </span>
             {diff && <span className={styles.sign}>{l.sign}</span>}
-            {l.html === null ? (
-              <span className={styles.line}>{l.text}</span>
-            ) : (
-              <span className={styles.line} dangerouslySetInnerHTML={{ __html: l.html }} />
-            )}
+            <CodeText text={l.text} language={language} className={styles.line} />
           </div>
         ),
       )}

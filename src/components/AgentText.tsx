@@ -1,9 +1,10 @@
-import { memo } from 'react';
+import { memo, type ReactElement } from 'react';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { useApp } from '@lacrax/app/context';
 import { api } from '@lacrax/lib/api';
 import { classes } from '@lacrax/utils/classes';
+import { CodeBlock } from './CodeBlock';
 import styles from './AgentText.module.css';
 
 // An agent's formatted text. Links open in the browser, never inside Lacrax.
@@ -33,6 +34,17 @@ export const AgentText = memo(function AgentText({
               {children}
             </a>
           ),
+          table: ({ children }) => (
+            <div className={styles.table}>
+              <table>{children}</table>
+            </div>
+          ),
+          // Markdown puts one code element inside, with its language as a class.
+          pre: ({ children }) => {
+            const { props } = children as ReactElement<{ className?: string; children?: string }>;
+            const language = /language-(\S+)/.exec(props.className ?? '')?.[1] ?? '';
+            return <CodeBlock text={(props.children ?? '').trimEnd()} language={language} />;
+          },
         }}
       >
         {children}

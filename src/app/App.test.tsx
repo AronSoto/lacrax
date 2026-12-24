@@ -825,8 +825,9 @@ test('an action that was cut short is not told as done', async () => {
     unfinished: true,
   };
   await open({ load_state: state([task('stopped')]), conversation: [cut] });
-  const row = (await screen.findByText('rm all')).closest('details')!;
-  expect(row.textContent).toMatch(/^Runs.*It did not finish/);
+  // On its own row, and in the line that sums the turn up
+  for (const text of await screen.findAllByText('rm all'))
+    expect(text.closest('details')!.textContent).toMatch(/^Runs.*It did not finish/);
 });
 
 test('work that cannot be saved is not closed, and it says so', async () => {
@@ -975,6 +976,7 @@ test('the icon next to the clock says what waits, in order and by its title', as
   const tasks = titles.map((title, since) => permission({ id: title, title, since }));
   const { rust } = await open({ load_state: state([...tasks, task('running')]) });
   const said = () => rust.asked('update_tray').at(-1)!.words as TrayWords;
+  await waitFor(() => expect(rust.asked('update_tray')).not.toEqual([]));
   expect(said()).toEqual({
     tip: 'Lacrax: 4 tasks wait for you',
     waiting: titles.slice(0, 3).map((title) => ({ id: title, text: `Permission: ${title}` })),

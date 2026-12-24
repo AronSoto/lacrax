@@ -4,6 +4,7 @@ import { act } from '@testing-library/react';
 import type {
   Account,
   AppState,
+  Message,
   Prompt,
   PullCheck,
   PullTarget,
@@ -115,6 +116,19 @@ export const pullCheck = (
   text: 'The cart keeps its prices.',
   own_commits: 0,
   skips_hook: false,
+  ...change,
+});
+
+export const message = (change: Partial<Message> = {}): Message => ({
+  kind: 'text',
+  text: '',
+  verb: null,
+  result: '',
+  images: 0,
+  denied: null,
+  error: false,
+  live: false,
+  unfinished: false,
   ...change,
 });
 

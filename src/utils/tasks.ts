@@ -85,7 +85,7 @@ export const requestTitle = (t: T, d: Decision) => requests(t)[d.kind ?? 'tool']
 export const isEdit = (d: Decision) => d.kind === 'edit' || d.kind === 'write';
 
 // Present tense while it runs, past once done.
-const verbs = (t: T): Record<Verb, [now: string, done: string]> => ({
+export const verbs = (t: T): Record<Verb, [now: string, done: string]> => ({
   read: [t`Reads`, t`Read`],
   edit: [t`Edits`, t`Edited`],
   write: [t`Writes`, t`Wrote`],

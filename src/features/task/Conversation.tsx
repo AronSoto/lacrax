@@ -1,113 +1,83 @@
 import { useT } from '@verbaly/react';
-import { LoaderCircle } from 'lucide-react';
-import { useLayoutEffect, useRef } from 'react';
-import { AgentText } from '@lacrax/components/AgentText';
-import type { Message, Task } from '@lacrax/lib/api';
-import { classes } from '@lacrax/utils/classes';
+import { ArrowDown } from 'lucide-react';
+import { useLayoutEffect, useRef, useState } from 'react';
+import type { FileChange, Message, Task } from '@lacrax/lib/api';
 import { explain, type Problem } from '@lacrax/utils/problems';
-import { verbFor } from '@lacrax/utils/tasks';
+import { turnsOf } from '@lacrax/utils/turns';
+import { ConversationTurn } from './ConversationTurn';
 import styles from './Conversation.module.css';
+
+// So close to the end, who reads is following it.
+const NEAR = 60;
 
 export function Conversation({
   task,
   messages,
   error,
+  changes,
+  openChanges,
 }: {
   task: Task;
   messages?: Message[];
   error?: Problem;
+  changes: FileChange[];
+  openChanges: (path?: string) => void;
 }) {
   const t = useT();
   const container = useRef<HTMLDivElement>(null);
-  const atBottom = useRef(true);
+  const [isAtEnd, setAtEnd] = useState(true);
+  const goToEnd = () => container.current?.scrollTo({ top: container.current.scrollHeight });
+  const followed = useRef(true);
   // Follows live text only when the person was already at the bottom.
   useLayoutEffect(() => {
-    if (atBottom.current) container.current?.scrollTo({ top: container.current.scrollHeight });
+    if (followed.current) goToEnd();
   }, [messages, task.status]);
-  const last = messages?.at(-1);
+  const name = t`Go to the end`;
   return (
-    <div
-      className={styles.scroll}
-      ref={container}
-      tabIndex={-1}
-      onScroll={(e) => {
-        const c = e.currentTarget;
-        atBottom.current = c.scrollHeight - c.scrollTop - c.clientHeight < 60;
-      }}
-    >
-      <div className={styles.thread}>
-        {error && (
-          <p className="red" role="alert">
-            {explain(t, error)}
-          </p>
-        )}
-        {!messages && !error && <p className="muted">{t`Loading the conversation…`}</p>}
-        {messages?.map((x, i) => (
-          <MessageItem key={i} message={x} lastRefresh={task.status === 'permission'} />
-        ))}
-        {task.status === 'running' && !last?.live && (
-          <p className="row muted" role="status">
-            <LoaderCircle size={16} className="spin" aria-hidden />
-            {t`Thinking…`}
-          </p>
-        )}
+    <div className={styles.conversation}>
+      <div
+        className={styles.scroll}
+        ref={container}
+        tabIndex={-1}
+        onScroll={({ currentTarget: c }) => {
+          followed.current = c.scrollHeight - c.scrollTop - c.clientHeight < NEAR;
+          setAtEnd(followed.current);
+        }}
+      >
+        <div className={styles.thread}>
+          {error && (
+            <p className="red" role="alert">
+              {explain(t, error)}
+            </p>
+          )}
+          {!messages && !error && <p className="muted">{t`Loading the conversation…`}</p>}
+          {messages &&
+            turnsOf(messages, task.status).map((turn, i) => (
+              <ConversationTurn
+                key={i}
+                turn={turn}
+                status={task.status}
+                changes={changes}
+                openChanges={openChanges}
+              />
+            ))}
+        </div>
       </div>
+      {!isAtEnd && (
+        <button
+          type="button"
+          className={styles.end}
+          aria-label={name}
+          title={name}
+          onClick={() => {
+            goToEnd();
+            // It leaves on arriving, and would take the focus with it.
+            container.current?.focus({ preventScroll: true });
+          }}
+        >
+          <ArrowDown size={16} />
+        </button>
+      )}
     </div>
-  );
-}
-
-function MessageItem({ message: x, lastRefresh }: { message: Message; lastRefresh: boolean }) {
-  const t = useT();
-  if (x.kind === 'user')
-    return (
-      <div className={classes(styles.user, 'selectable')}>
-        {x.text}
-        {x.images > 0 && (
-          <small>{t`{${x.images} | one: # image attached | other: # images attached}`}</small>
-        )}
-      </div>
-    );
-  if (x.kind === 'text') return <AgentText>{x.text}</AgentText>;
-  const denial = {
-    nobody: '',
-    person: x.result ? t`You denied it and asked: ${x.result}` : t`You denied it.`,
-    time: t`Nobody answered in time, so it was denied.`,
-  }[x.denied ?? 'nobody'];
-  return (
-    <details className={styles.action}>
-      <summary>
-        <span>{verbFor(t, x)}</span>
-        <span className={`grow code truncate ${x.error && !denial ? 'red' : ''}`} title={x.text}>
-          {x.text.split('\n')[0]}
-        </span>
-        {x.live && lastRefresh && (
-          <span className="brand-text">{t`Waits for your permission`}</span>
-        )}
-        {x.live && !lastRefresh && (
-          <LoaderCircle size={14} className="spin muted" aria-label={t`Running`} />
-        )}
-        {x.unfinished && <span className="muted">{t`It did not finish`}</span>}
-        {x.error &&
-          (denial ? (
-            <span className="muted">{t`Denied`}</span>
-          ) : (
-            <span className="red">{t`Failed`}</span>
-          ))}
-      </summary>
-      <pre className="code selectable">
-        {[
-          x.text.includes('\n') ? x.text : '',
-          denial ||
-            x.result ||
-            (x.live
-              ? t`No result yet.`
-              : x.unfinished
-                ? t`It was stopped before it ended.`
-                : t`No output.`),
-        ]
-          .filter(Boolean)
-          .join('\n\n')}
-      </pre>
-    </details>
   );
 }

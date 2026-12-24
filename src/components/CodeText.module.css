@@ -1,0 +1,29 @@
+/* These names are of highlight.js. */
+.code :global(.hljs-keyword),
+.code :global(.hljs-literal),
+.code :global(.hljs-built_in),
+.code :global(.hljs-selector-tag),
+.code :global(.hljs-meta) {
+  color: var(--code-keyword);
+}
+.code :global(.hljs-string),
+.code :global(.hljs-regexp),
+.code :global(.hljs-addition) {
+  color: var(--code-string);
+}
+.code :global(.hljs-number),
+.code :global(.hljs-symbol),
+.code :global(.hljs-attr) {
+  color: var(--code-number);
+}
+.code :global(.hljs-title),
+.code :global(.hljs-name),
+.code :global(.hljs-type),
+.code :global(.hljs-section) {
+  color: var(--code-name);
+}
+.code :global(.hljs-comment),
+.code :global(.hljs-quote) {
+  color: var(--muted);
+  font-style: italic;
+}

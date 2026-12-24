@@ -1,0 +1,97 @@
+.asked {
+  display: flex;
+  justify-content: flex-end;
+  margin: 26px 0 18px;
+}
+.asked:first-child {
+  margin-top: 0;
+}
+/* The corner that the logo is missing is the one of the person. */
+.bubble {
+  max-width: 78%;
+  padding: 10px 16px;
+  border-radius: 14px 3px 14px 14px;
+  background: var(--yours);
+}
+.words {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.cut {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 8;
+  overflow: hidden;
+}
+.more {
+  margin: 4px 0 0 -8px;
+}
+.images {
+  margin-top: 6px;
+  font-size: var(--text-s);
+}
+.agent {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: 12px;
+}
+.agent > canvas {
+  margin-top: 8px;
+}
+.agent + .agent {
+  margin-top: 18px;
+}
+.thinking {
+  min-height: 36px;
+  font-size: var(--text-m);
+}
+.foot {
+  display: flex;
+  gap: 2px;
+  margin: 6px 0 0 -8px;
+}
+.work {
+  margin-bottom: 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: clip;
+}
+.work:last-child {
+  margin-bottom: 0;
+}
+.work > summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 38px;
+  padding: 6px 12px;
+  font-size: var(--text-m);
+  line-height: 1.45;
+  color: var(--muted);
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+.work > summary:hover {
+  background: var(--hover);
+}
+.work > summary:focus-visible {
+  outline-offset: -2px;
+}
+.chevron {
+  transition: transform var(--fast);
+}
+.work[open] > summary > .chevron {
+  transform: rotate(90deg);
+}
+.mark {
+  flex: none;
+  font-size: var(--text-s);
+}
+.steps {
+  padding: 8px 6px 10px;
+  border-top: 1px solid var(--border);
+}
+.said {
+  margin: 8px;
+  font-size: var(--text-m);
+}
