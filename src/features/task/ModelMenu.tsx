@@ -2,7 +2,7 @@ import { useT } from '@verbaly/react';
 import { Check, ChevronDown } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../../app/context';
-import { AiLogo } from '../../components/AiLogo';
+import { AiOrb } from '../../components/AiOrb';
 import { modelsOf } from '../../lib/ais';
 
 export function ModelMenu({
@@ -63,7 +63,7 @@ export function ModelMenu({
         aria-label={t`Model: ${name}`}
         onClick={() => setOpen(!open)}
       >
-        <AiLogo />
+        <AiOrb ai="claude" />
         {name}
         <ChevronDown size={14} aria-hidden />
       </button>

@@ -5,7 +5,7 @@ import { extname } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const MAX = 100;
-const CODE = new Set(['.rs', '.ts', '.tsx', '.js', '.mjs']);
+const CODE = new Set(['.rs', '.ts', '.tsx', '.js', '.mjs', '.frag']);
 const TEXT = new Set([
   ...CODE,
   ...['.css', '.html', '.json', '.md', '.svg', '.toml', '.txt', '.yaml', '.yml'],

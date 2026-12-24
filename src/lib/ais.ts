@@ -1,4 +1,4 @@
-import type { Account, Limit, Model } from './api';
+import type { Account, AppState, ClaudeInfo, Limit, Model } from './api';
 import type { T } from './i18n';
 
 // Until Claude Code tells its own.
@@ -58,3 +58,16 @@ export const leftOf = ({ used, resets_at }: Limit, now: number) =>
 // The one that will stop the work first.
 export const tightest = (limits: Limit[], now: number): Limit | undefined =>
   [...limits].sort((a, b) => leftOf(a, now) - leftOf(b, now))[0];
+
+export type AiState = 'working' | 'rest' | 'spent' | 'off';
+
+// What its sphere shows. An agent at work says more than a limit, which is of the last answer.
+export function aiState(
+  app: Pick<AppState, 'account' | 'limits' | 'tasks'> & { claude: ClaudeInfo | null },
+  now: number,
+): AiState {
+  if (app.claude?.error || app.account?.signed_in === false) return 'off';
+  if (app.tasks.some((task) => task.status === 'running')) return 'working';
+  const limit = tightest(app.limits, now);
+  return limit && leftOf(limit, now) <= 0 ? 'spent' : 'rest';
+}

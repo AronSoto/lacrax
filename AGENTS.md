@@ -35,7 +35,7 @@ node scripts/version.mjs       # the version, and whether every file agrees
 - `src/`: the interface.
   - `app/`: the shell of the window, the cover it opens with (`cover.ts`), its state (`useAppState`) and the context every screen reads (`useApp`).
   - `features/`: one folder per part of the product (`inbox`, `task`, `ais`, `settings`, `shell`). `components/`: pieces that more than one feature uses.
-  - `lib/`: `api.ts` (the only door to the backend), `backend.ts` (what crosses it, written by `pnpm types`), hooks, what was written and not sent (`drafts.ts`), the language (`i18n.ts`), and how the queue, tasks, notices, AIs, problems and dates read. `test/`: what the tests share. `styles/`: `tokens.css` and one file per area.
+  - `lib/`: `api.ts` (the only door to the backend), `backend.ts` (what crosses it, written by `pnpm types`), hooks, what was written and not sent (`drafts.ts`), the language (`i18n.ts`), the glass sphere of each AI (`orbs.ts` and its shader, `orb.frag`), and how the queue, tasks, notices, AIs, problems and dates read. `test/`: what the tests share. `styles/`: `tokens.css` and one file per area.
 - `src-tauri/src/`: the backend.
   - `engine.rs` creates tasks, watches their processes and decides their status. It knows nothing of the window.
   - `claude/` is the only place that knows Claude Code: `cli.rs` launches it, `events.rs` reads what it says, and `account.rs` asks it for the account, its models and what is left of the plan.

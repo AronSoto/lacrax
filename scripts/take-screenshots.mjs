@@ -8,12 +8,16 @@ import { sampleAnswers } from './lib/sample-data.mjs';
 const folder = process.argv[2] ?? fileURLToPath(new URL('../assets/screenshots', import.meta.url));
 mkdirSync(folder, { recursive: true });
 
-// Stands in for Tauri: every command answers with the sample data
-const backend = `window.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener() {} };
+// Stands in for Tauri: every command answers with the sample data, and the settings are kept
+const backend = `const answers = ${JSON.stringify(sampleAnswers)};
+window.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener() {} };
 window.__TAURI_INTERNALS__ = {
   metadata: { currentWindow: { label: 'main' }, currentWebview: { label: 'main', windowLabel: 'main' } },
   transformCallback: () => 1,
-  invoke: async (command) => (${JSON.stringify(sampleAnswers)})[command] ?? null,
+  invoke: async (command, args) => {
+    if (command === 'save_settings') answers.load_state.settings = args.settings;
+    return structuredClone(answers[command] ?? null);
+  },
 };`;
 
 const edge = await openEdge(9446);
@@ -37,5 +41,7 @@ const save = async (name) => {
 await save('inbox-dark.webp');
 await edge.run(`document.querySelector('.title-bar .controls button').click()`);
 await save('inbox-light.webp');
+const theme = await edge.run('return document.documentElement.dataset.theme');
 await edge.close();
+if (theme !== 'light') throw new Error(`the light one came out ${theme}`);
 console.log(`screenshots in ${folder}`);

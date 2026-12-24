@@ -1,8 +1,8 @@
 import { useT } from '@verbaly/react';
 import { useApp } from '../../app/context';
-import { AiLogo } from '../../components/AiLogo';
+import { AiOrb } from '../../components/AiOrb';
 import { MeterBar } from '../../components/LimitMeter';
-import { leftOf, tightest } from '../../lib/ais';
+import { aiState, leftOf, tightest } from '../../lib/ais';
 import { formatMoment } from '../../lib/format';
 import { useNow } from '../../lib/hooks';
 
@@ -30,7 +30,7 @@ export function AiRow() {
       aria-current={app.view === 'ais'}
       onClick={() => app.showView('ais')}
     >
-      <AiLogo />
+      <AiOrb ai="claude" state={aiState(app, now)} />
       <span className="grow label">Claude</span>
       <span className={`wide-only ${tone}`}>{state}</span>
       {left !== undefined && tone !== 'red' && (

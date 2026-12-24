@@ -1,4 +1,4 @@
-/* Every color, size and duration of the interface comes from here. */
+/* Every color, size and duration of the interface comes from here. The spheres: lib/orbs.ts. */
 :root {
   color-scheme: dark;
   --background: #1a1b1e;

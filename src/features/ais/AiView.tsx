@@ -1,11 +1,11 @@
 import { useT } from '@verbaly/react';
 import { LoaderCircle } from 'lucide-react';
 import { useApp } from '../../app/context';
-import { AiLogo } from '../../components/AiLogo';
+import { AiOrb } from '../../components/AiOrb';
 import { LimitMeter } from '../../components/LimitMeter';
-import { modelsOf } from '../../lib/ais';
+import { aiState, modelsOf } from '../../lib/ais';
 import { api } from '../../lib/api';
-import { useLoad } from '../../lib/hooks';
+import { useLoad, useNow } from '../../lib/hooks';
 import { explain } from '../../lib/problems';
 import { modelLabel } from '../../lib/tasks';
 
@@ -27,6 +27,7 @@ export function AiView() {
 function ClaudeCard() {
   const app = useApp();
   const t = useT();
+  const now = useNow(60000);
   const { account, claude, accountError } = app;
   const missing = claude?.error;
   const signedOut = !missing && account && !account.signed_in;
@@ -34,9 +35,7 @@ function ClaudeCard() {
   return (
     <article className="ai-card">
       <header>
-        <span className="tile">
-          <AiLogo size={21} />
-        </span>
+        <AiOrb ai="claude" state={aiState(app, now)} size={38} />
         <div className="grow">
           <h3>Claude</h3>
           <p className="muted truncate selectable">
@@ -117,7 +116,7 @@ function Models() {
               <tr key={m.id}>
                 <th scope="row">
                   <span className="row">
-                    <AiLogo />
+                    <AiOrb ai="claude" />
                     {m.name}
                   </span>
                 </th>
