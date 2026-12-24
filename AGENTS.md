@@ -37,7 +37,7 @@ node scripts/version.mjs       # the version, and whether every file agrees
   - `features/`: one folder per part of the product (`inbox`, `task`, `ais`, `settings`, `shell`). `components/`: pieces that more than one feature uses.
   - `lib/`: `api.ts` (the only door to the backend), `backend.ts` (what crosses it, written by `pnpm types`), hooks, what was written and not sent (`drafts.ts`), the language (`i18n.ts`), the glass sphere of each AI (`orbs.ts` and its shader, `orb.frag`), and how the queue, tasks, notices, AIs, problems and dates read. `test/`: what the tests share. `styles/`: `tokens.css` and one file per area.
 - `src-tauri/src/`: the backend.
-  - `engine.rs` creates tasks, watches their processes and decides their status. It knows nothing of the window.
+  - `engine.rs` creates tasks, watches their processes and decides their status. It knows nothing of the window. `engine/copies.rs` closes them: their work goes to their branch, and their copy away.
   - `claude/` is the only place that knows Claude Code: `cli.rs` launches it, `events.rs` reads what it says, and `account.rs` asks it for the account, its models and what is left of the plan.
   - `permissions.rs` is the permission hook, which is the program itself: `lacrax.exe permission ...`.
   - `contract.rs`: the types the window shares, only for the tests. `problem.rs`: everything that can go wrong, by its name. `log.rs`: what failed with nobody waiting for the answer, in `~/.lacrax/logs`. `update.rs`: finds a new version of Lacrax, brings it and installs it. `window.rs`: how the window opens, and where the person left it. `notices.rs`: the notices of Windows.
@@ -52,7 +52,7 @@ node scripts/version.mjs       # the version, and whether every file agrees
 - **Permissions fail closed.** No answer, an error or data that cannot be read ends in a denial. No agent is ever launched with permissions turned off.
 - **Lacrax uses the official `claude` installed on the machine.** It never reads, stores or copies its credentials, nor the internal files of `~/.claude`: what it needs, it asks the CLI.
 - **Status is rebuilt from disk** (`Engine::tick`). Nothing that closing the app would lose lives only in memory.
-- **Each task works in its own worktree**, on its own `lacrax/<name>` branch. The person's checkout is never touched.
+- **Each task works in its own worktree**, on its own `lacrax/<name>` branch. The person's checkout is never touched, nor any other branch. Closing the task saves there what was pending and deletes the copy, with what git ignores in it: **if it could not be saved, nothing is deleted**.
 - **A change to a table is a new step at the end of `MIGRATIONS`** (`db.rs`), with its test. A published step is never edited: someone already ran it.
 - **One path per job.** All git goes through `git.rs`, every call to Claude through `claude/`, every call from the window through `api.ts`. Extend the path; never add a second one.
 - **What an agent sends is untrusted**: texts, paths and commands are shown, never rendered as HTML nor run.

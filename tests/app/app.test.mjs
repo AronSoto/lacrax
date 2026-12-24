@@ -108,10 +108,10 @@ describe.for([
     await app.see('Wants to run a command');
     await app.decide('Allow');
     await app.see('Finished and waits for your review');
-    await app.decide('Mark as done');
     const { tasks } = await app.ask('load_state');
     const { folder } = tasks.find((x) => x.title.startsWith('permission echo'));
     expect(ran({ folder })).toBe(long.replace('permission ', ''));
+    await app.decide('Mark as done');
   });
 
   walk('a question is answered, and the agent goes on with it', async () => {
@@ -137,6 +137,31 @@ describe.for([
     expect(place.picture()).toEqual(before);
     await app.decide('Mark as done');
   });
+
+  walk(
+    'a closed task gives its copy back, and picks it up again when somebody writes',
+    async () => {
+      const { folder } = await app.task('change the title', 'done');
+      await expect.poll(() => existsSync(folder), { timeout: 20000 }).toBe(false);
+      expect(place.picture()).toEqual(before);
+      // What it did is still there to read, from its branch.
+      await app.press('History');
+      await app.press('change the title');
+      await app.opened('change the title');
+      await app.press('Changes');
+      await app.see('# Changed');
+      await app.write('Instruction for the agent', 'permission npm run again');
+      await app.press('Send');
+      await app.task('change the title', 'permission');
+      expect(existsSync(join(folder, 'new.txt'))).toBe(true);
+      await app.press('Inbox');
+      await app.press('change the title');
+      await app.see('Wants to run a command');
+      await app.decide('Allow');
+      expect(ran(await app.task('change the title', 'review'))).toBe('npm run again');
+      await app.decide('Mark as done');
+    },
+  );
 
   walk('closing the window does not stop an agent, and its request waits for you', async () => {
     await create('permission npm run build');

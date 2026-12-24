@@ -24,7 +24,7 @@
 ## How it works
 
 1. **You ask.** Write what you need or paste a screenshot. Pick a project and a model.
-2. **It works on its own copy.** Each agent gets its own worktree and branch, so several at once never collide.
+2. **It works on its own copy.** Each agent gets its own worktree and branch, so several at once never collide. When you close the task, its work stays in the branch and the copy is deleted.
 3. **It waits for you.** When it needs something, it shows up in your inbox. The others keep going.
 4. **You decide.** Approve, answer or correct, and the next one that waits opens on its own.
 

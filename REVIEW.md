@@ -32,7 +32,7 @@ What CI already checks (types, lint, format, clippy, comments), `Cargo.lock`, `p
 
 ## Known and accepted
 
-- Worktrees of old tasks, and the `.env` files in them, are never removed from `~/.lacrax/worktrees`.
+- The copy of a closed task stays in `~/.lacrax/worktrees`, with its `.env` files, while something has it open or there is another repository inside. It is tried again on the next close and the next start.
 - Clicking a Windows notification opens its task only while it is on screen, not later from the notification center.
 - Very long conversations are painted whole.
 - The installer is not signed: Windows warns about an unknown publisher.

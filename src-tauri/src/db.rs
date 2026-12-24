@@ -39,6 +39,11 @@ impl Status {
     pub fn is_open(self) -> bool {
         matches!(self, Self::Queued | Self::Running | Self::Permission)
     }
+
+    /// The person has nothing else to do in it.
+    pub fn is_closed(self) -> bool {
+        matches!(self, Self::Done | Self::Cancelled)
+    }
 }
 
 #[derive(Serialize, Clone, Debug)]

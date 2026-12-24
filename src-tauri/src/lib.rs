@@ -83,6 +83,9 @@ fn start(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
             theme = engine.db().settings().theme;
             place = engine.db().data("window");
             app.manage(engine.clone());
+            // What was in use, or half done, when Lacrax closed.
+            let copies = engine.clone();
+            thread::spawn(move || copies.release_copies());
             thread::spawn(move || {
                 loop {
                     engine.tick();

@@ -5,7 +5,7 @@ import { type TabName, useApp } from '../../app/context';
 import { StatusIcon } from '../../components/StatusIcon';
 import { api, type Task } from '../../lib/api';
 import { useBackendEvent, useLoad } from '../../lib/hooks';
-import { modelName, statusLabels } from '../../lib/tasks';
+import { isClosed, modelName, statusLabels } from '../../lib/tasks';
 import { Changes } from './Changes';
 import { Conversation } from './Conversation';
 import { Dock } from './Dock';
@@ -19,6 +19,8 @@ export function TaskView({ task }: { task: Task }) {
   const t = useT();
   const { tab } = app;
   const tabNames = { conversation: t`Conversation`, changes: t`Changes`, files: t`Files` };
+  // A closed one has no copy to open: its work is in its branch.
+  const hasCopy = !isClosed(task);
   const editor = app.settings.editor === 'cursor' ? 'Cursor' : 'VS Code';
   const thread = useLoad(task.id, () => api.conversation(task.id));
   const changes = useLoad(`${task.id} ${task.since}`, () => api.changes(task.id));
@@ -51,9 +53,11 @@ export function TaskView({ task }: { task: Task }) {
           <div id="task-facts" popover="auto" className="popover">
             <TaskFacts task={task} />
           </div>
-          <button className="button" onClick={() => void app.run(() => api.openEditor(task.id))}>
-            {t`Open in ${editor}`}
-          </button>
+          {hasCopy && (
+            <button className="button" onClick={() => void app.run(() => api.openEditor(task.id))}>
+              {t`Open in ${editor}`}
+            </button>
+          )}
         </div>
         <p className="about muted">
           <span className="row">

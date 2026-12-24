@@ -5,6 +5,7 @@ import { EmptyState } from '../../components/EmptyState';
 import { api, type DiffLine, type FileChange, type Task } from '../../lib/api';
 import { useLoad } from '../../lib/hooks';
 import { explain } from '../../lib/problems';
+import { isClosed } from '../../lib/tasks';
 import { CodeLines } from './CodeLines';
 
 interface TreeNode {
@@ -114,7 +115,11 @@ export function Files({ task, changes }: { task: Task; changes: FileChange[] }) 
       <section className="viewer" aria-label={t`File`}>
         {!selected ? (
           <EmptyState title={t`Choose a file`}>
-            <p>{t`It is shown as the agent has it in its working copy.`}</p>
+            <p>
+              {isClosed(task)
+                ? t`It is shown as the agent left it.`
+                : t`It is shown as the agent has it in its working copy.`}
+            </p>
           </EmptyState>
         ) : (
           <>

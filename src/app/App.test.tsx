@@ -330,14 +330,34 @@ test('an edit of every match says so before it is allowed', async () => {
   expect(decision().getByText(/every match/)).toBeTruthy();
 });
 
-test('closing a task promises only what is true: its changes are in its copy', async () => {
-  const { person } = await open({ load_state: state([task('review'), task('stopped')]) });
+test('closing a task says where its changes are, and only if there are some', async () => {
+  const tasks = [task('review', { added: 3 }), task('stopped')];
+  const { person } = await open({ load_state: state(tasks) });
   await choose(person, 'A task in review');
   await person.click(decision().getByRole('button', { name: 'Mark as done' }));
-  expect(await screen.findByText(/^Done\. .*copy/)).toBeTruthy();
+  expect(await screen.findByText(/^Done\. .*lacrax\/review/)).toBeTruthy();
   await choose(person, 'A task in stopped');
   await person.click(decision().getByRole('button', { name: 'Cancel task' }));
-  expect(await screen.findByText(/^Task cancelled\. .*copy/)).toBeTruthy();
+  expect(await screen.findByText('Task cancelled.')).toBeTruthy();
+});
+
+test('work that cannot be saved is not closed, and it says so', async () => {
+  const close_task = failure('work_not_saved', 'new.txt: Permission denied');
+  const { person } = await open({ load_state: state([task('review')]), close_task });
+  await person.click(decision().getByRole('button', { name: 'Mark as done' }));
+  expect((await screen.findByRole('alert')).textContent).toMatch(/still open.*new\.txt/);
+  expect(decision().getByRole('button', { name: 'Mark as done' })).toBeTruthy();
+});
+
+test('a closed task has no copy to open in the editor, and its files are still read', async () => {
+  const load_state = state([task('review'), task('done')]);
+  const { person } = await open({ load_state, list_files: ['src/cart.ts'] });
+  expect(screen.getByRole('button', { name: 'Open in VS Code' })).toBeTruthy();
+  await person.click(screen.getByRole('button', { name: 'History' }));
+  await choose(person, 'A task in done');
+  expect(screen.queryByRole('button', { name: 'Open in VS Code' })).toBeNull();
+  await person.click(screen.getByRole('tab', { name: 'Files' }));
+  expect(await screen.findByText(/as the agent left it/)).toBeTruthy();
 });
 
 test('a notice is written here, in the language of the person', async () => {

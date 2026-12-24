@@ -94,6 +94,7 @@ export function DecisionCard({
   if (!title) return null;
 
   const hasChanges = task.added + task.removed > 0;
+  const { branch } = task;
   // Next to the code, the review leaves it all the room it can.
   const flat = task.status === 'review' && app.tab !== 'conversation';
   return (
@@ -102,6 +103,7 @@ export function DecisionCard({
       tabIndex={-1}
       className={`panel decision ${flat ? 'flat' : ''}`}
       aria-label={t`Pending decision`}
+      aria-busy={busy}
       data-settled={settled || undefined}
     >
       <i className="corner" aria-hidden />
@@ -239,7 +241,10 @@ export function DecisionCard({
               className={`button ${hasChanges && !flat ? '' : 'primary'}`}
               disabled={busy}
               onClick={() =>
-                void run(() => api.close(task.id, true), t`Done. Its changes stay in its copy.`)
+                void run(
+                  () => api.close(task.id, true),
+                  hasChanges ? t`Done. Its changes are in the branch ${branch}.` : t`Done.`,
+                )
               }
             >
               {t`Mark as done`}
@@ -273,7 +278,9 @@ export function DecisionCard({
               onClick={() =>
                 void run(
                   () => api.close(task.id, false),
-                  t`Task cancelled. Its changes stay in its copy.`,
+                  hasChanges
+                    ? t`Task cancelled. Its changes are in the branch ${branch}.`
+                    : t`Task cancelled.`,
                 )
               }
             >

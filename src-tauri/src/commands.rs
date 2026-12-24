@@ -10,7 +10,7 @@ use crate::{
     window,
 };
 use serde::Serialize;
-use std::{path::Path, process::Command, sync::Arc};
+use std::{path::Path, process::Command, sync::Arc, thread};
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_opener::OpenerExt;
 
@@ -97,7 +97,11 @@ pub fn resume_task(engine: Backend, task: String, text: String) -> Res<()> {
 
 #[tauri::command(async)]
 pub fn close_task(engine: Backend, task: String, done: bool) -> Res<()> {
-    engine.close(&task, done)
+    engine.close(&task, done)?;
+    // Apart: a large copy takes a while to delete, and the person goes on.
+    let engine = engine.inner().clone();
+    thread::spawn(move || engine.release_copies());
+    Ok(())
 }
 
 #[tauri::command(async)]
@@ -107,26 +111,22 @@ pub fn conversation(engine: Backend, task: String) -> Res<Vec<claude::Message>> 
 
 #[tauri::command(async)]
 pub fn list_changes(engine: Backend, task: String) -> Res<Vec<git::FileChange>> {
-    let t = engine.db().task(&task)?;
-    git::changes(Path::new(&t.folder), &t.base)
+    engine.work(&task, |work, base| work.changes(base))
 }
 
 #[tauri::command(async)]
 pub fn file_diff(engine: Backend, task: String, path: String) -> Res<Vec<git::DiffLine>> {
-    let t = engine.db().task(&task)?;
-    git::diff(Path::new(&t.folder), &t.base, &path)
+    engine.work(&task, |work, base| work.diff(base, &path))
 }
 
 #[tauri::command(async)]
 pub fn list_files(engine: Backend, task: String) -> Res<Vec<String>> {
-    let t = engine.db().task(&task)?;
-    git::files(Path::new(&t.folder))
+    engine.work(&task, |work, _| work.files())
 }
 
 #[tauri::command(async)]
 pub fn read_file(engine: Backend, task: String, path: String) -> Res<String> {
-    let t = engine.db().task(&task)?;
-    git::read_file(Path::new(&t.folder), &path)
+    engine.work(&task, |work, _| work.read(&path))
 }
 
 #[tauri::command(async)]

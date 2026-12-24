@@ -5,7 +5,7 @@ use lacrax_lib::{
     claude::{MessageKind, Verb},
     db::{ModelRecord, Settings, Status, Task},
     engine::{Engine, Event, ImageAttachment, Prompt},
-    git,
+    git::Work,
     permissions::Denier,
     problem::Reason,
 };
@@ -59,6 +59,12 @@ fn git_in(d: &Path, args: &[&str]) {
         .output()
         .unwrap();
     assert!(s.status.success(), "{}", String::from_utf8_lossy(&s.stderr));
+}
+
+fn git_says(d: &Path, args: &[&str]) -> String {
+    let s = Command::new("git").args(args).current_dir(d).output().unwrap();
+    assert!(s.status.success(), "{}", String::from_utf8_lossy(&s.stderr));
+    String::from_utf8_lossy(&s.stdout).trim().to_owned()
 }
 
 fn open_engine(dir: &Path, events: &Arc<Mutex<Vec<Event>>>) -> Engine {
@@ -142,20 +148,17 @@ fn finishes_and_shows_changes() {
         ("arregla el título", "lacrax/arregla-el-titulo", "fake-claude-1")
     );
     assert_eq!((t.added, t.removed, t.tokens), (3, 1, 100));
-    let c = Path::new(&t.folder);
-    let paths: Vec<_> = git::changes(c, &t.base)
-        .unwrap()
-        .into_iter()
-        .map(|c| (c.path, c.added, c.removed))
-        .collect();
+    let c = Work::Copy(Path::new(&t.folder));
+    let paths: Vec<_> =
+        c.changes(&t.base).unwrap().into_iter().map(|c| (c.path, c.added, c.removed)).collect();
     assert_eq!(paths, [("README.md".to_string(), 1, 1), ("new.txt".to_string(), 2, 0)]);
-    let d = git::diff(c, &t.base, "README.md").unwrap();
+    let d = c.diff(&t.base, "README.md").unwrap();
     assert_eq!(
         d.iter().map(|l| (l.sign, l.n)).collect::<Vec<_>>(),
         [('@', None), ('-', None), ('+', Some(1))]
     );
-    assert_eq!(git::diff(c, &t.base, "new.txt").unwrap().len(), 2);
-    assert_eq!(git::files(c).unwrap(), ["README.md", "new.txt"]);
+    assert_eq!(c.diff(&t.base, "new.txt").unwrap().len(), 2);
+    assert_eq!(c.files().unwrap(), ["README.md", "new.txt"]);
     // The original repo is left alone.
     assert_eq!(fs::read_to_string(m.dir.join("shop/README.md")).unwrap().trim(), "# Shop");
     let thread = m.engine.conversation(&t.id).unwrap();
@@ -265,7 +268,7 @@ fn a_copy_brings_the_env_files_and_nothing_else_that_git_ignores() {
     assert!(!copy.join("node_modules").exists() && !copy.join("debug.log").exists());
     // Nor does it look like something the agent did.
     let changed: Vec<_> =
-        git::changes(copy, &t.base).unwrap().into_iter().map(|c| c.path).collect();
+        Work::Copy(copy).changes(&t.base).unwrap().into_iter().map(|c| c.path).collect();
     assert_eq!(changed, ["README.md", "new.txt"]);
 }
 
@@ -292,6 +295,161 @@ fn without_an_env_file_that_cannot_be_read_there_is_no_task_nor_half_a_copy() {
     drop(taken);
     // The name is free again: nothing of the first try was left.
     assert_eq!(m.engine.create(&m.project, prompt()).unwrap().branch, "lacrax/fix-it");
+}
+
+/// Everything the window shows of the work of a task.
+fn shown(m: &Bench, id: &str) -> impl PartialEq + std::fmt::Debug + use<> {
+    let shown = m.engine.work(id, |work, base| {
+        let changes = work.changes(base)?;
+        let mut diffs = Vec::new();
+        for c in &changes {
+            let lines = work.diff(base, &c.path)?;
+            // The first separator is not drawn.
+            diffs.push(lines.into_iter().skip_while(|l| l.sign == '@').collect::<Vec<_>>());
+        }
+        Ok((changes, diffs, work.files()?, work.read("new.txt")?.lines().count()))
+    });
+    shown.unwrap()
+}
+
+#[test]
+fn a_closed_task_leaves_its_work_in_its_branch_and_takes_no_place() {
+    let m = bench(4);
+    let repo = m.dir.join("shop");
+    fill(&repo, &[(".gitignore", "node_modules\n")], &[]);
+    // What would stop or hang a commit of the person: a hook, a signature and no name.
+    fs::write(repo.join(".git/hooks/pre-commit"), "#!/bin/sh\nexit 1\n").unwrap();
+    for (key, value) in [("commit.gpgsign", "true"), ("user.name", ""), ("user.email", "")] {
+        git_in(&repo, &["config", key, value]);
+    }
+    let t = m.wait_for(&m.create("fix it").id, Status::Review);
+    // A link that goes out of the copy, as those of a package that is being developed.
+    let (outside, modules) = (m.dir.join("library"), Path::new(&t.folder).join("node_modules"));
+    for folder in [&outside, &modules] {
+        fs::create_dir(folder).unwrap();
+    }
+    fs::write(outside.join("theirs.txt"), "theirs").unwrap();
+    let link = Command::new("cmd")
+        .args(["/c", "mklink", "/J"])
+        .args([&modules.join("library"), &outside])
+        .output();
+    assert!(link.unwrap().status.success());
+    let before = shown(&m, &t.id);
+    m.engine.close(&t.id, true).unwrap();
+    // As if Lacrax had closed right after saving: the next one ends the job.
+    let next = open_engine(&m.dir, &m.events);
+    assert!(Path::new(&t.folder).exists());
+    next.release_copies();
+    assert!(!Path::new(&t.folder).exists());
+    assert_eq!(fs::read_dir(m.dir.join("home/gone")).unwrap().count(), 0);
+    assert!(outside.join("theirs.txt").exists(), "deleting the copy went through a link");
+    assert_eq!(shown(&m, &t.id), before);
+    assert_eq!(git_says(&repo, &["log", "--format=%s", "lacrax/fix-it"]), "fix it\nmore\nstart");
+    assert_eq!(git_says(&repo, &["worktree", "list"]).lines().count(), 1);
+    // The person's folder is where it was.
+    assert_eq!(git_says(&repo, &["log", "--format=%s"]), "more\nstart");
+    assert_eq!(git_says(&repo, &["status", "--porcelain"]), "");
+}
+
+#[test]
+fn a_closed_task_goes_on_where_it_was_with_the_env_files_of_today() {
+    let m = bench(4);
+    let repo = m.dir.join("shop");
+    fill(&repo, &[(".gitignore", ".env\n")], &[(".env", "KEY=1")]);
+    let t = m.wait_for(&m.create("fix it").id, Status::Review);
+    m.engine.close(&t.id, false).unwrap();
+    m.engine.release_copies();
+    assert!(!Path::new(&t.folder).exists());
+    fs::write(repo.join(".env"), "KEY=2").unwrap();
+    // An editor that had a file open saves it, and makes the folder again: that is no copy.
+    fs::create_dir(&t.folder).unwrap();
+    fs::write(Path::new(&t.folder).join("late.txt"), "late").unwrap();
+    assert!(m.engine.work(&t.id, |work, _| work.read("new.txt")).is_ok());
+    let go_on = || Prompt { text: "go on".into(), ..Default::default() };
+    assert_eq!(m.engine.send(&t.id, go_on()).unwrap_err().reason, Reason::WorktreeFailed);
+    fs::remove_dir_all(&t.folder).unwrap();
+    m.engine.send(&t.id, Prompt { text: "permission echo".into(), ..Default::default() }).unwrap();
+    let again = m.wait_for(&t.id, Status::Permission);
+    assert_eq!((&again.folder, &again.session), (&t.folder, &t.session));
+    let copy = Path::new(&t.folder);
+    assert_eq!(fs::read_to_string(copy.join(".env")).unwrap(), "KEY=2");
+    assert_eq!(fs::read_to_string(copy.join("new.txt")).unwrap().lines().count(), 2);
+    // Working again, nobody takes its copy away.
+    m.engine.release_copies();
+    assert!(copy.join("new.txt").exists());
+}
+
+#[test]
+fn a_copy_that_something_has_open_stays_whole_until_it_is_free() {
+    let m = bench(4);
+    let t = m.wait_for(&m.create("fix it").id, Status::Review);
+    let copy = Path::new(&t.folder);
+    let open = fs::OpenOptions::new().read(true).share_mode(1).open(copy.join("new.txt")).unwrap();
+    m.engine.close(&t.id, true).unwrap();
+    // What the person writes there meanwhile is not lost either.
+    fs::write(copy.join("late.txt"), "late").unwrap();
+    m.engine.release_copies();
+    assert_eq!(m.engine.db().task(&t.id).unwrap().status, Status::Done);
+    assert!(copy.join("README.md").exists() && copy.join(".git").exists());
+    let trouble = |e: &Event| matches!(e, Event::Trouble(_));
+    assert!(!m.events.lock().unwrap().iter().any(trouble), "it is nothing the person must solve");
+    drop(open);
+    m.engine.release_copies();
+    assert!(!copy.exists());
+    assert_eq!(m.engine.work(&t.id, |work, _| work.read("late.txt")).unwrap(), "late");
+}
+
+#[test]
+fn a_task_whose_work_cannot_be_saved_stays_open_and_keeps_it() {
+    let m = bench(4);
+    let t = m.wait_for(&m.create("fix it").id, Status::Review);
+    let file = Path::new(&t.folder).join("new.txt");
+    let taken = fs::OpenOptions::new().read(true).share_mode(0).open(&file).unwrap();
+    let e = m.engine.close(&t.id, true).unwrap_err();
+    assert!(e.reason == Reason::WorkNotSaved && e.detail.contains("new.txt"), "{e:?}");
+    assert_eq!(m.engine.db().task(&t.id).unwrap().status, Status::Review);
+    drop(taken);
+    m.engine.release_copies();
+    assert!(file.exists(), "it is still open: its copy is not to be touched");
+}
+
+#[test]
+fn a_copy_that_git_could_not_give_back_is_never_deleted() {
+    let m = bench(4);
+    let (a, b) = (m.create("fix it"), m.create("fix that"));
+    let (a, b) = (m.wait_for(&a.id, Status::Review), m.wait_for(&b.id, Status::Review));
+    // Another repository inside, as when the agent brings a library to read it.
+    let library = Path::new(&a.folder).join("library");
+    fs::create_dir(&library).unwrap();
+    git_in(&library, &["init", "-q"]);
+    git_in(&library, &["commit", "-q", "--allow-empty", "-m", "theirs"]);
+    m.engine.close(&a.id, true).unwrap();
+    m.engine.release_copies();
+    assert!(library.exists());
+    // The person moved the project: the copy no longer belongs to anything.
+    fs::rename(m.dir.join("shop"), m.dir.join("moved")).unwrap();
+    m.engine.close(&b.id, true).unwrap();
+    m.engine.release_copies();
+    assert_eq!(m.engine.db().task(&b.id).unwrap().status, Status::Done);
+    assert!(Path::new(&b.folder).join("new.txt").exists());
+}
+
+#[test]
+fn without_its_branch_a_closed_task_says_so_and_no_other_takes_its_place() {
+    let m = bench(4);
+    let t = m.wait_for(&m.create("fix it").id, Status::Review);
+    m.engine.close(&t.id, true).unwrap();
+    m.engine.release_copies();
+    // The person merged it and deleted it.
+    git_in(&m.dir.join("shop"), &["branch", "-D", &t.branch]);
+    let gone = Reason::BranchMissing.with(&t.branch);
+    assert_eq!(m.engine.work(&t.id, |work, base| work.changes(base)).unwrap_err(), gone);
+    let more = Prompt { text: "go on".into(), ..Default::default() };
+    assert_eq!(m.engine.send(&t.id, more).unwrap_err(), gone);
+    assert_eq!(m.engine.db().task(&t.id).unwrap().status, Status::Done);
+    // With its folder, the old one would show and delete the work of the new one.
+    let new = m.create("fix it");
+    assert_ne!(new.folder, t.folder);
 }
 
 #[test]
@@ -563,7 +721,7 @@ fn hostile_input_is_refused() {
     let t = m.engine.create(&m.project, img("image/png")).unwrap();
     let t = m.wait_for(&t.id, Status::Review);
     assert!(m.engine.conversation(&t.id).unwrap()[1].text.contains("1.png"));
-    assert!(git::read_file(Path::new(&t.folder), "../../../lacrax.db").is_err());
+    assert!(Work::Copy(Path::new(&t.folder)).read("../../../lacrax.db").is_err());
     assert!(m.engine.add_project(&std::env::temp_dir()).is_err());
     assert!(
         m.engine

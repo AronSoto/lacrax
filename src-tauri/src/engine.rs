@@ -4,7 +4,7 @@ use crate::{
     Res,
     claude::{self, Account, Doing, EventReader, Launch, Limit, Message, MessageKind},
     db::{Db, Project, Settings, Status, Task, Turn},
-    git,
+    git::{self, Work},
     log::Log,
     now, permissions,
     problem::{Problem, Reason},
@@ -21,6 +21,8 @@ use std::{
     sync::{Mutex, MutexGuard},
 };
 use uuid::Uuid;
+
+mod copies;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Event {
@@ -111,6 +113,8 @@ pub struct Engine {
     step: Mutex<()>,
     /// Two tasks with the same name never pick the same branch.
     creating: Mutex<()>,
+    /// The copies of closed tasks: taken before `step`, never after.
+    copies: Mutex<()>,
     notify: Box<dyn Fn(Event) + Send + Sync>,
 }
 
@@ -137,6 +141,7 @@ impl Engine {
             readers: Mutex::default(),
             step: Mutex::default(),
             creating: Mutex::default(),
+            copies: Mutex::default(),
             notify: Box::new(notify),
         })
     }
@@ -213,15 +218,22 @@ impl Engine {
             .ok_or(Reason::ProjectMissing)?;
         let repo = Path::new(&proj.path);
         let turn = self.prepare_turn(text, &p.images)?;
+        let copies = self.home.join("worktrees").join(&proj.id[..8]);
         let creating = self.creating.lock().unwrap_or_else(|e| e.into_inner());
         let title = claude::truncate_text(text.lines().next().unwrap_or(text).trim(), 90);
         let (id, short) = (Uuid::new_v4().to_string(), slug(&title));
+        // A closed task keeps its place, also when the person has merged and deleted its branch.
+        let taken: Vec<String> = self.db().tasks()?.into_iter().map(|t| t.folder).collect();
+        let is_free = |n: &String| {
+            !git::branch_exists(repo, &format!("lacrax/{n}"))
+                && !taken.iter().any(|t| Path::new(t) == copies.join(n))
+        };
         let name = (1..)
             .map(|n| if n == 1 { short.clone() } else { format!("{short}-{n}") })
-            .find(|n| !git::branch_exists(repo, &format!("lacrax/{n}")))
+            .find(is_free)
             .unwrap_or_default();
         let branch = format!("lacrax/{name}");
-        let target = self.home.join("worktrees").join(&proj.id[..8]).join(&name);
+        let target = copies.join(&name);
         let base = git::create_worktree(repo, &target, &branch)?;
         let task = Task {
             id: id.clone(),
@@ -259,14 +271,18 @@ impl Engine {
 
     /// Continues a task that waits for the person or has already ended.
     pub fn send(&self, id: &str, p: Prompt) -> Res<()> {
-        let _step = self.lock_step();
-        if self.db().task(id)?.status.is_open() {
+        let _copies = self.lock_copies();
+        let t = self.db().task(id)?;
+        if t.status.is_open() {
             return Err(Reason::TaskBusy.into());
         }
         let text = p.text.trim();
         if text.is_empty() {
             return Err(Reason::PromptEmpty.into());
         }
+        // Before `step`: in a large project it takes a while, and the watcher goes on.
+        self.restore_copy(&t)?;
+        let _step = self.lock_step();
         let turn = self.prepare_turn(text, &p.images)?;
         {
             let db = self.db();
@@ -373,22 +389,6 @@ impl Engine {
         let turn = self.last_turn(id)?;
         claude::stop(turn.pid, turn.started_at);
         self.finish_turn(&t, &turn, Status::Stopped, json!(Problem::from(Reason::StoppedByPerson)))
-    }
-
-    /// Closes a task that needs nothing else: done or cancelled.
-    pub fn close(&self, id: &str, done: bool) -> Res<()> {
-        let _step = self.lock_step();
-        if self.db().task(id)?.status.is_open() {
-            return Err(Reason::TaskOpen.into());
-        }
-        self.db().set_status(
-            id,
-            if done { Status::Done } else { Status::Cancelled },
-            &Value::Null,
-        )?;
-        (self.notify)(Event::Tasks);
-        (self.notify)(Event::Settled(id.into()));
-        Ok(())
     }
 
     fn last_turn(&self, task: &str) -> Res<Turn> {
@@ -580,7 +580,7 @@ impl Engine {
     }
 
     fn count_changes(&self, t: &Task) -> Res<()> {
-        if let Ok(c) = git::changes(Path::new(&t.folder), &t.base) {
+        if let Ok(c) = Work::Copy(Path::new(&t.folder)).changes(&t.base) {
             self.db().set_counts(
                 &t.id,
                 c.iter().map(|x| x.added).sum(),
