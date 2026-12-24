@@ -5,25 +5,26 @@ import { pullRequestProblems, titleProblem } from './check-pr.mjs';
 const develop = { version: '0.1.0', changelog: '# Changelog\n' };
 const problems = (change) =>
   pullRequestProblems({
-    title: 'feat: Close to the tray',
+    title: '[Feat]: Close to the tray',
     before: develop,
     after: develop,
     ...change,
   });
 
 test('a title says its kind and one short idea', () => {
-  for (const kind of ['feat', 'fix', 'docs', 'test', 'chore']) {
-    assert.equal(titleProblem(`${kind}: See all for assets past 100`), undefined);
+  for (const kind of ['Feat', 'Fix', 'Doc', 'Test', 'Chore']) {
+    assert.equal(titleProblem(`[${kind}]: See all for assets past 100`), undefined);
   }
-  for (const bad of ['', 'Update', 'Feat: close', '[Feat]: close', 'feat close', 'feat: ']) {
-    assert.match(titleProblem(bad), /does not start with/, bad);
+  const bad = ['', 'Update', 'feat: close', 'Feat: close', '[feat]: close', '[Feat] close'];
+  for (const title of [...bad, '[Feat]: ', '[Docs]: close', 'So [Feat]: close']) {
+    assert.match(titleProblem(title), /does not start with/, title);
   }
-  assert.match(titleProblem(`feat: ${'long '.repeat(14)}end`), /72 at most/);
-  assert.match(titleProblem('fix: One thing.'), /period/);
+  assert.match(titleProblem(`[Feat]: ${'long '.repeat(14)}end`), /72 at most/);
+  assert.match(titleProblem('[Fix]: One thing.'), /period/);
 });
 
 test('Dependabot may need a longer title', () => {
-  const title = `chore: bump the small group with 9 updates in ${'folder/'.repeat(5)}`;
+  const title = `[Chore]: bump the small group with 9 updates in ${'folder/'.repeat(5)}`;
   assert.match(titleProblem(title), /at most/);
   assert.equal(titleProblem(title, 'dependabot/npm_and_yarn/small-1'), undefined);
 });

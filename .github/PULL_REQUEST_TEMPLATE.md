@@ -10,7 +10,7 @@ Closes #
 
 ## Checklist
 
-- [ ] Targets `develop`, with a title like `fix: One short idea`
+- [ ] Targets `develop`, with a title like `[Fix]: One short idea`
 - [ ] `pnpm check` green
 - [ ] Behavior changes come with tests
 - [ ] Interface changes come with a screenshot in light and in dark
