@@ -8,7 +8,6 @@ import { AiRow } from '@lacrax/features/ais/AiRow';
 import { classes } from '@lacrax/utils/classes';
 import { needsYou } from '@lacrax/utils/tasks';
 import { Section } from './Section';
-import { UpdateCard } from './UpdateCard';
 import styles from './Sidebar.module.css';
 
 const VIEWS = [
@@ -122,7 +121,6 @@ export function Sidebar({ width }: { width: number }) {
         <h2 id="sidebar-ais" className={classes(styles.aisTitle, 'label')}>{t`Your AIs`}</h2>
         <AiRow />
       </section>
-      <UpdateCard />
       <Option title={`${settings} (Ctrl ,)`} onClick={() => app.openDialog('settings')}>
         <SlidersHorizontal size={16} aria-hidden />
         <span className="label">{settings}</span>

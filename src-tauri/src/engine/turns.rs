@@ -79,14 +79,18 @@ impl Engine {
         if t.status.is_open() {
             return Err(Reason::TaskBusy.into());
         }
-        let text = p.text.trim();
+        let mut text = p.text.trim().to_owned();
+        if !t.session_started {
+            // Its agent never got to read what it was asked for: both go together.
+            text = format!("{}\n\n{text}", self.last_turn(id)?.instruction).trim().to_owned();
+        }
         if text.is_empty() {
             return Err(Reason::PromptEmpty.into());
         }
         // Before `step`: in a large project it takes a while, and the watcher goes on.
         self.restore_copy(&t)?;
         let _step = self.lock_step();
-        let turn = self.prepare_turn(text, &p.images)?;
+        let turn = self.prepare_turn(&text, &p.images)?;
         {
             let db = self.db();
             db.set_options(id, &p.model, &p.effort, valid_mode(&p.permissions)?)?;
@@ -100,25 +104,12 @@ impl Engine {
         Ok(())
     }
 
-    /// `text` is what the agent reads to go on, in the person's language.
-    pub fn resume(&self, id: &str, text: &str) -> Res<()> {
-        let t = self.db().task(id)?;
-        let text = if t.session_started {
-            text.to_owned()
-        } else {
-            // It never got to start: the original instruction goes again.
-            self.db().turns(id)?.first().map(|t| t.instruction.clone()).unwrap_or_default()
-        };
-        self.send(
-            id,
-            Prompt {
-                text,
-                model: t.model,
-                effort: t.effort,
-                permissions: t.permissions,
-                ..Default::default()
-            },
-        )
+    /// If the person wrote nothing the agent reads `otherwise`, which comes in their language.
+    pub fn resume(&self, id: &str, mut p: Prompt, otherwise: &str) -> Res<()> {
+        if p.text.trim().is_empty() && self.db().task(id)?.session_started {
+            p.text = otherwise.into();
+        }
+        self.send(id, p)
     }
 
     /// Writes to disk what Claude will receive.

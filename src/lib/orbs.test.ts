@@ -10,13 +10,17 @@ let card = true;
 // Stands in for the graphics card: it takes any call, and says yes to every question.
 const webgl = new Proxy(
   {},
-  { get: (_, name) => (name === 'isContextLost' ? () => !card : () => 1) },
+  {
+    get: (_, name) => () => {
+      if (name === 'drawArrays') pictures++;
+      return name === 'isContextLost' ? !card : 1;
+    },
+  },
 );
 const plain = new Proxy(
   {},
   {
     get: (_, name) => () => {
-      if (name === 'drawImage') pictures++;
       if (name === 'arc') flat++;
     },
     set: () => true,
@@ -45,8 +49,9 @@ async function open(state: AiState, withCard = true) {
   const { showOrb } = await import('./orbs');
   surface = create.mock.results[0]!.value as HTMLCanvasElement;
   create.mockRestore();
-  const canvas = document.createElement('canvas');
-  return showOrb({ canvas, ai: 'claude', state, size: 16 });
+  const show = (size: number) =>
+    showOrb({ canvas: document.createElement('canvas'), ai: 'claude', state, size });
+  return Object.assign(show(16), { show });
 }
 
 test('a sphere at rest is drawn once, and then asks the machine for nothing', async () => {
@@ -55,6 +60,14 @@ test('a sphere at rest is drawn once, and then asks the machine for nothing', as
   vi.advanceTimersByTime(5000);
   expect(pictures).toBe(1);
   expect(vi.getTimerCount()).toBe(0);
+});
+
+test('the equal ones share a picture, as in a history of hundreds of tasks', async () => {
+  const { show } = await open('rest');
+  for (let i = 0; i < 300; i++) show(16);
+  expect(pictures).toBe(1);
+  show(20);
+  expect(pictures).toBe(2);
 });
 
 test('it turns while its agent works, some 20 pictures a second, and stops with it', async () => {

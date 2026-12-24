@@ -1,30 +1,30 @@
 import { useT } from '@verbaly/react';
-import { LoaderCircle, RotateCw } from 'lucide-react';
-import { useEffect, useEffectEvent, useState } from 'react';
+import { RotateCw, TriangleAlert } from 'lucide-react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { useApp } from '@lacrax/app/context';
 import { Button } from '@lacrax/components/ui/Button';
 import { api } from '@lacrax/lib/api';
-import { classes } from '@lacrax/utils/classes';
 import { releasePage } from '@lacrax/utils/links';
 import { explain, type Problem, toProblem } from '@lacrax/utils/problems';
-import styles from './UpdateCard.module.css';
+import styles from './UpdateButton.module.css';
 
 const EVERY = 6 * 60 * 60 * 1000;
 // What the frame of the logo takes to be drawn: `cover-draw` in cover.css
 const DRAWS_IN = 900;
 
-type Stage = 'none' | 'bringing' | 'ready' | 'restarting' | Problem;
+type Stage = 'none' | 'bringing' | 'ready' | 'retrying' | 'restarting' | Problem;
 
-// A newer Lacrax comes on its own. Not in orange: no agent is waiting for it.
-export function UpdateCard() {
+// A newer Lacrax comes on its own, and is told once it is here. Not in orange: nobody waits for it.
+export function UpdateButton() {
   const app = useApp();
   const t = useT();
   const enabled = app.settings.check_updates;
   const [version, setVersion] = useState('');
   const [stage, setStage] = useState<Stage>('none');
+  const panel = useRef<HTMLElement>(null);
 
   const bring = async () => {
-    setStage((now) => (now === 'ready' ? now : 'bringing'));
     try {
       await api.downloadUpdate();
       setStage('ready');
@@ -35,7 +35,7 @@ export function UpdateCard() {
   const onFound = useEffectEvent((found: string | null) => {
     if (!found) return;
     // An even newer one: what was ready no longer is.
-    if (found !== version) setStage('bringing');
+    if (found !== version || stage !== 'ready') setStage('bringing');
     setVersion(found);
     void bring();
   });
@@ -48,55 +48,68 @@ export function UpdateCard() {
     return () => clearInterval(i);
   }, [enabled]);
 
+  const retry = () => {
+    setStage('retrying');
+    void bring();
+  };
   const restart = async () => {
     setStage('restarting');
     await new Promise((done) => setTimeout(done, DRAWS_IN));
     try {
       await api.installUpdate(app.selected?.id ?? '');
     } catch (e) {
-      setStage(toProblem(e));
+      flushSync(() => setStage(toProblem(e)));
+      // The person asked for it, and the cover took its place: this is the answer.
+      panel.current?.showPopover?.();
     }
   };
 
-  if (!enabled || !version || stage === 'none') return null;
-  if (stage === 'bringing')
-    return (
-      <p className={classes(styles.coming, 'muted')} role="status">
-        <LoaderCircle size={14} className="spin" aria-hidden />
-        <span className="label">{t`Getting ${version} ready`}</span>
-      </p>
-    );
+  if (!enabled || !version || stage === 'none' || stage === 'bringing') return null;
   if (stage === 'restarting') return <UpdatingCover version={version} />;
   const problem = typeof stage === 'object' ? stage : null;
   return (
-    <section className={styles.update} aria-label={t`New version`}>
-      <h2>{problem ? `Lacrax ${version}` : t`Lacrax ${version} is ready`}</h2>
-      {problem ? (
-        <p className="red selectable" role="alert">
-          {explain(t, problem)}
-        </p>
-      ) : (
-        <p className="muted" role="status">
-          {t`It takes a few seconds and your agents keep working. If not now, it goes in when you close Lacrax.`}
-        </p>
-      )}
-      <div className={styles.actions}>
-        <Button
-          title={problem ? explain(t, problem) : t`Lacrax ${version} is ready`}
-          onClick={() => void (problem ? bring() : restart())}
-        >
-          <RotateCw size={14} aria-hidden />
-          <span className="label">{problem ? t`Try again` : t`Restart`}</span>
-        </Button>
-        <Button
-          variant="quiet"
-          className={styles.changes}
-          onClick={() => void app.run(() => api.openLink(releasePage(version)))}
-        >
-          {t`What changes`}
-        </Button>
-      </div>
-    </section>
+    <>
+      <Button className={styles.button} popoverTarget="update" aria-haspopup="dialog">
+        {problem ? <TriangleAlert size={14} aria-hidden /> : <RotateCw size={14} aria-hidden />}
+        {t`Update`}
+      </Button>
+      <section
+        ref={panel}
+        id="update"
+        popover="auto"
+        role="dialog"
+        className={styles.panel}
+        aria-label={t`New version`}
+      >
+        <h2>{stage === 'ready' ? t`Lacrax ${version} is ready` : `Lacrax ${version}`}</h2>
+        {problem ? (
+          <p className="red selectable" role="alert">
+            {explain(t, problem)}
+          </p>
+        ) : (
+          <p className="muted" role="status">
+            {stage === 'ready'
+              ? t`It takes a few seconds and your agents keep working. If not now, it goes in when you close Lacrax.`
+              : t`Getting ${version} ready`}
+          </p>
+        )}
+        <div className={styles.actions}>
+          <Button
+            variant="primary"
+            disabled={stage === 'retrying'}
+            onClick={() => (stage === 'ready' ? void restart() : retry())}
+          >
+            {stage === 'ready' ? t`Restart now` : t`Try again`}
+          </Button>
+          <Button
+            variant="quiet"
+            onClick={() => void app.run(() => api.openLink(releasePage(version)))}
+          >
+            {t`What changes`}
+          </Button>
+        </div>
+      </section>
+    </>
   );
 }
 

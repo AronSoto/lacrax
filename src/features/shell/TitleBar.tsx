@@ -5,6 +5,7 @@ import { useApp } from '@lacrax/app/context';
 import { IconButton } from '@lacrax/components/ui/IconButton';
 import { classes } from '@lacrax/utils/classes';
 import { Logo } from './Logo';
+import { UpdateButton } from './UpdateButton';
 import styles from './TitleBar.module.css';
 
 export function TitleBar() {
@@ -39,16 +40,19 @@ export function TitleBar() {
       ) : (
         <span />
       )}
-      <div className={styles.controls} data-tauri-drag-region>
-        <IconButton name={t`Minimize`} onClick={() => void v.minimize()}>
-          <Minus size={16} />
-        </IconButton>
-        <IconButton name={t`Maximize or restore`} onClick={() => void v.toggleMaximize()}>
-          <Square size={12} />
-        </IconButton>
-        <IconButton name={t`Close`} className={styles.close} onClick={() => void v.close()}>
-          <X size={16} />
-        </IconButton>
+      <div className={styles.end} data-tauri-drag-region>
+        {app && <UpdateButton />}
+        <div className={styles.controls}>
+          <IconButton name={t`Minimize`} onClick={() => void v.minimize()}>
+            <Minus size={16} />
+          </IconButton>
+          <IconButton name={t`Maximize or restore`} onClick={() => void v.toggleMaximize()}>
+            <Square size={12} />
+          </IconButton>
+          <IconButton name={t`Close`} className={styles.close} onClick={() => void v.close()}>
+            <X size={16} />
+          </IconButton>
+        </div>
       </div>
     </header>
   );

@@ -24,6 +24,10 @@ const SETTLES_IN = 260;
 // Narrower than this, an open sidebar leaves no room to read the code.
 const NARROW = '(max-width: 1279px)';
 
+// A review starts in what changed: it is what there is to look at.
+const firstTab = (task?: Task): TabName =>
+  task?.status === 'review' && task.added + task.removed > 0 ? 'changes' : 'conversation';
+
 // Everything the window knows: the backend's data, what is on screen and the last notice.
 export function useAppState() {
   const t = useT();
@@ -54,7 +58,8 @@ export function useAppState() {
       setData(state);
       // After an update, the task that was open.
       const before = state.reopen;
-      if (before) setOpened((now) => (now.id ? now : { ...now, id: before }));
+      const tab = firstTab(state.tasks.find((x) => x.id === before));
+      if (before) setOpened((now) => (now.id ? now : { id: before, tab }));
     } catch (e) {
       setError(toProblem(e));
     }
@@ -87,7 +92,7 @@ export function useAppState() {
   useBackendEvent<Notice>('notice', (n) =>
     api.notify({ task: n.task, project: n.project, ...noticeWords(t, n) }),
   );
-  const openTask = useCallback((id: string, tab: TabName = 'conversation') => {
+  const openTask = useCallback((id: string, tab?: TabName) => {
     const task = latest.current.find((x) => x.id === id);
     setView((now) => {
       if (!task) return 'inbox';
@@ -95,7 +100,7 @@ export function useAppState() {
       return queue([task], 'inbox').length ? 'inbox' : 'history';
     });
     filterByProject((project) => (!task || task.project === project ? project : ''));
-    setOpened({ id, tab });
+    setOpened({ id, tab: tab ?? firstTab(task) });
   }, []);
 
   // A click on a Windows notice.
@@ -152,7 +157,8 @@ export function useAppState() {
   const listed = groups.flatMap((group) => group.tasks);
   const selected = listed.find((x) => x.id === opened.id) ?? listed[0];
   // It stays the same one while the list changes around it.
-  if (selected && selected.id !== opened.id) setOpened({ id: selected.id, tab: 'conversation' });
+  if (selected && selected.id !== opened.id)
+    setOpened({ id: selected.id, tab: firstTab(selected) });
 
   const waiting = useRef<Task[]>([]);
   useEffect(() => {
@@ -161,7 +167,7 @@ export function useAppState() {
   const goOn = useCallback((from: string) => {
     setTimeout(() => {
       const next = waiting.current.find((x) => x.id !== from);
-      if (next) setOpened((now) => (now.id === from ? { id: next.id, tab: 'conversation' } : now));
+      if (next) setOpened((now) => (now.id === from ? { id: next.id, tab: firstTab(next) } : now));
     }, SETTLES_IN);
   }, []);
 

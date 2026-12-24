@@ -1,28 +1,44 @@
+/* There may be two at once, the one of a task and the one of a new task: each has its own anchor. */
 .model {
-  position: relative;
+  anchor-scope: --model;
 }
-.menu {
-  position: absolute;
-  bottom: calc(100% + 6px);
-  left: 0;
-  z-index: 5;
-  width: 290px;
+.button {
+  anchor-name: --model;
+}
+.panel {
+  inset: auto;
+  width: 300px;
+  max-height: 100%;
+  margin: 6px 0;
   padding: 6px;
+  border: 0;
   border-radius: var(--radius-l);
   background: var(--panel);
+  color: inherit;
   box-shadow: var(--shadow-l);
-}
-.menu p {
-  margin-top: 4px;
-  padding: 8px 10px 4px;
-  border-top: 1px solid var(--border);
-  font-size: var(--text-s);
-  color: var(--muted);
+  overflow-y: auto;
+  position-anchor: --model;
+  position-area: top span-right;
+  position-try-fallbacks: flip-inline;
 }
 .choice {
-  padding: 7px 10px;
+  padding: 6px 10px;
 }
 .choice b {
   display: block;
   font-weight: 500;
+}
+.setting {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 4px 0 10px;
+}
+.setting:first-of-type {
+  margin-top: 6px;
+}
+.panel p {
+  padding: 10px 10px 4px;
+  font-size: var(--text-s);
+  color: var(--muted);
 }

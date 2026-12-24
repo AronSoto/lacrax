@@ -94,8 +94,8 @@ pub fn stop_task(engine: Backend, task: String) -> Res<()> {
 }
 
 #[tauri::command(async)]
-pub fn resume_task(engine: Backend, task: String, text: String) -> Res<()> {
-    engine.resume(&task, &text)
+pub fn resume_task(engine: Backend, task: String, prompt: Prompt, otherwise: String) -> Res<()> {
+    engine.resume(&task, prompt, &otherwise)
 }
 
 #[tauri::command(async)]

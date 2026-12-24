@@ -1,0 +1,126 @@
+import { useT } from '@verbaly/react';
+import { Button } from '@lacrax/components/ui/Button';
+import { useDraft } from '@lacrax/hooks/useDraft';
+import { api, type Prompt, type Task } from '@lacrax/lib/api';
+import { explain, toProblem } from '@lacrax/utils/problems';
+import { emptyPrompt, isClosed } from '@lacrax/utils/tasks';
+import { Composer } from './Composer';
+import { DecisionCard } from './DecisionCard';
+import { useSettle } from './useSettle';
+import styles from './MessageTurn.module.css';
+
+// One box while it works, when it ends and once closed: nobody loses what they were writing.
+export function MessageTurn({ task, onStop }: { task: Task; onStop: () => void }) {
+  const t = useT();
+  const { status, branch } = task;
+  const [prompt, write, clear] = useDraft<Prompt>(task.id, emptyPrompt(task));
+  const { busy, settled, settle } = useSettle(task);
+  const isWritten = !!prompt.text.trim();
+  const isWorking = status === 'running' || status === 'queued';
+  const hasChanges = task.added + task.removed > 0;
+
+  const done = () => clear(emptyPrompt(prompt));
+  const send = () =>
+    isWritten && void settle(() => api.send(task.id, prompt), t`Message sent.`, done);
+  const resume = () =>
+    void settle(
+      () => api.resume(task.id, prompt, t`Go on from where you left off.`),
+      t`Task resumed.`,
+      done,
+    );
+  const close = (approved: boolean) => {
+    const notice = approved
+      ? hasChanges
+        ? t`Done. Its changes are in the branch ${branch}.`
+        : t`Done.`
+      : hasChanges
+        ? t`Task cancelled. Its changes are in the branch ${branch}.`
+        : t`Task cancelled.`;
+    // What was written stays: it is what picks the task up again.
+    void settle(
+      () => api.close(task.id, approved),
+      notice,
+      () => {},
+    );
+  };
+
+  const box = {
+    prompt,
+    onChange: write,
+    label: t`Instruction for the agent`,
+    note: t`It applies from your next message.`,
+  };
+  if (status === 'review' || status === 'stopped') {
+    const isReview = status === 'review';
+    return (
+      <DecisionCard
+        title={isReview ? t`Finished and waits for your review` : t`The task stopped`}
+        about={
+          !isReview && <p className={styles.reason}>{explain(t, toProblem(task.decision ?? {}))}</p>
+        }
+        busy={busy}
+        settled={settled}
+      >
+        <Composer
+          {...box}
+          send={isReview ? send : () => isWritten && resume()}
+          placeholder={
+            isReview ? t`Ask for an adjustment` : t`Tell it how to go on, if it needs it`
+          }
+          before={
+            isReview ? (
+              <>
+                <Button variant="primary" disabled={busy} onClick={() => close(true)}>
+                  {t`Mark as done`}
+                </Button>
+                <Button disabled={busy || !isWritten} onClick={send}>
+                  {t`Ask for the adjustment`}
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button variant="primary" disabled={busy} onClick={resume}>
+                  {t`Resume`}
+                </Button>
+                <Button disabled={busy} onClick={() => close(false)}>
+                  {t`Cancel task`}
+                </Button>
+              </>
+            )
+          }
+        />
+      </DecisionCard>
+    );
+  }
+  return (
+    <DecisionCard
+      waits={false}
+      about={
+        status === 'queued' && (
+          <p className="muted">{t`All slots are taken. It starts on its own as soon as one is free.`}</p>
+        )
+      }
+      busy={busy}
+      settled={settled}
+    >
+      <Composer
+        {...box}
+        send={isWorking ? undefined : send}
+        only={isWorking ? 'images' : undefined}
+        placeholder={
+          isClosed(task)
+            ? t`Write to pick this task up again`
+            : t`Write what comes next: you send it when the agent finishes`
+        }
+        after={
+          <>
+            {isWorking && <Button onClick={onStop}>{t`Stop`}</Button>}
+            <Button variant="primary" disabled={busy || isWorking || !isWritten} onClick={send}>
+              {t`Send`}
+            </Button>
+          </>
+        }
+      />
+    </DecisionCard>
+  );
+}

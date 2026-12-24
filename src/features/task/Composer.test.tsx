@@ -8,7 +8,7 @@ import { account, emptyPrompt } from '@lacrax/test/backend';
 import { toProblem } from '@lacrax/utils/problems';
 import { Composer } from './Composer';
 
-function open(onBack?: () => void) {
+function open(only?: 'text' | 'images') {
   const send = vi.fn();
   const problems: string[] = [];
   let written: Prompt = emptyPrompt;
@@ -30,10 +30,10 @@ function open(onBack?: () => void) {
         <Composer
           prompt={prompt}
           onChange={setPrompt}
-          send={send}
-          submitLabel="Send"
+          send={only ? undefined : send}
+          label="Write"
           placeholder="Write"
-          onBack={onBack}
+          only={only}
         />
       </AppContext>
     );
@@ -60,22 +60,19 @@ test('choosing a word in a Japanese or Chinese keyboard does not send', () => {
   expect(send).not.toHaveBeenCalled();
 });
 
-test('with nothing written there is nothing to send', async () => {
-  const { field, person } = open();
-  const button = screen.getByRole<HTMLButtonElement>('button', { name: 'Send' });
-  await person.type(field, '   ');
-  expect(button.disabled).toBe(true);
-  await person.type(field, 'x');
-  expect(button.disabled).toBe(false);
+test('where a key must send nothing, Enter is a new line', async () => {
+  const { send, field, person } = open('text');
+  await person.type(field, 'one{Enter}two');
+  expect(send).not.toHaveBeenCalled();
+  expect(field.value).toBe('one\ntwo');
 });
 
-test('where it took the place of something else, there is a way back', async () => {
-  const back = vi.fn();
-  const { field, person, prompt } = open(back);
-  await person.type(field, 'later{Escape}');
-  await person.click(screen.getByRole('button', { name: 'Back' }));
-  expect(back).toHaveBeenCalledTimes(2);
-  expect(prompt().text).toBe('later');
+test('where only text goes, an image is not taken', async () => {
+  const { paste, prompt } = open('text');
+  paste(png());
+  await new Promise((done) => setTimeout(done, 50));
+  expect(prompt().images).toEqual([]);
+  expect(screen.queryByRole('button', { name: 'Attach an image' })).toBeNull();
 });
 
 test('a pasted image is attached, and can be taken out', async () => {

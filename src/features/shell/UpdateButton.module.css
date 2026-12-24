@@ -1,0 +1,29 @@
+.button {
+  height: 28px;
+  anchor-name: --update;
+}
+.panel {
+  inset: auto;
+  width: 330px;
+  margin: 8px 0 0;
+  padding: 16px 18px;
+  border: 0;
+  border-radius: var(--radius-l);
+  background: var(--panel);
+  color: inherit;
+  box-shadow: var(--shadow-l);
+  position-anchor: --update;
+  position-area: bottom span-left;
+}
+.panel h2 {
+  font-size: var(--text-l);
+  font-weight: 600;
+}
+.panel p {
+  margin: 4px 0 14px;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

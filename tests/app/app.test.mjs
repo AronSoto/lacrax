@@ -72,9 +72,8 @@ describe.for([
   walk('denying runs nothing, and the conversation tells it', async () => {
     await create('permission rm all');
     await app.see('Wants to run a command');
-    await app.press('Deny');
-    await app.write('What it should do instead', 'leave it as it is');
-    await app.decide('Deny');
+    await app.write('Or tell it what to do instead', 'leave it as it is');
+    await app.decide('Deny and send');
     await app.see('Finished and waits for your review');
     expect(ran(await app.task('permission rm all', 'review'))).toBeNull();
     await app.press('Asked rm all');
@@ -126,7 +125,7 @@ describe.for([
   walk('the review shows what changed, line by line', async () => {
     await create('change the title');
     await app.see('Finished and waits for your review');
-    await app.press('See changes');
+    await app.press('Changes');
     await app.see('# Shop');
     await app.see('# Changed');
     await app.press('new.txt');
@@ -151,7 +150,7 @@ describe.for([
       await app.press('Changes');
       await app.see('# Changed');
       await app.write('Instruction for the agent', 'permission npm run again');
-      await app.press('Send');
+      await app.decide('Send');
       await app.task('change the title', 'permission');
       expect(existsSync(join(folder, 'new.txt'))).toBe(true);
       await app.press('Inbox');

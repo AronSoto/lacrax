@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { expect, test, vi } from 'vitest';
 import { AppContext, type AppValue } from '@lacrax/app/context';
 import { backend, failure, settings, task } from '@lacrax/test/backend';
-import { UpdateCard } from './UpdateCard';
+import { UpdateButton } from './UpdateButton';
 
 function open(answers: Record<string, unknown>, check_updates = true) {
   const rust = backend(answers);
@@ -11,12 +11,12 @@ function open(answers: Record<string, unknown>, check_updates = true) {
   const app = { settings: { ...settings, check_updates }, tasks, selected: tasks[1] } as AppValue;
   render(
     <AppContext value={app}>
-      <UpdateCard />
+      <UpdateButton />
     </AppContext>,
   );
   return rust;
 }
-const card = () => screen.queryByRole('region', { name: 'New version' });
+const button = () => screen.queryByRole('button', { name: 'Update' });
 
 test('a new version comes on its own, and goes in only when asked', async () => {
   let arrived: () => void = () => {};
@@ -25,12 +25,14 @@ test('a new version comes on its own, and goes in only when asked', async () => 
     download_update: () => new Promise<void>((done) => (arrived = done)),
     install_update: () => new Promise(() => {}),
   });
-  expect((await screen.findByRole('status')).textContent).toBe('Getting 0.2.0 ready');
-  expect(card()).toBeNull();
+  // Until it is here there is nothing to do about it, so nothing is said
+  await waitFor(() => expect(rust.asked('download_update')).toHaveLength(1));
+  expect(button()).toBeNull();
   arrived();
-  expect((await screen.findByRole('heading')).textContent).toBe('Lacrax 0.2.0 is ready');
+  expect(await screen.findByRole('button', { name: 'Update' })).toBeTruthy();
+  expect(screen.getByRole('heading').textContent).toBe('Lacrax 0.2.0 is ready');
   expect(rust.asked('install_update')).toEqual([]);
-  await userEvent.click(screen.getByRole('button', { name: 'Restart' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Restart now' }));
   const cover = screen.getByRole('status');
   expect(cover.textContent).toContain('Updating to 0.2.0');
   expect(cover.textContent).toContain('Your agent keeps working');
@@ -42,41 +44,46 @@ test('a new version comes on its own, and goes in only when asked', async () => 
 test('up to date or with no connection, it stays quiet', async () => {
   const current = open({ check_update: null });
   await waitFor(() => expect(current.asked('check_update')).toHaveLength(1));
-  expect(card()).toBeNull();
+  expect(button()).toBeNull();
   const offline = open({ check_update: failure('update_unknown', 'no network') });
   await waitFor(() => expect(offline.asked('check_update')).toHaveLength(1));
-  expect(card()).toBeNull();
+  expect(button()).toBeNull();
   expect(offline.asked('download_update')).toEqual([]);
 });
 
 test('turned off, it does not even ask', () => {
   expect(open({ check_update: '0.2.0' }, false).asked('check_update')).toEqual([]);
-  expect(card()).toBeNull();
+  expect(button()).toBeNull();
 });
 
 test('a download without our signature is refused, and can be tried again', async () => {
   const rust = open({ check_update: '0.2.0', download_update: failure('update_unsigned', 'x') });
   expect((await screen.findByRole('alert')).textContent).toContain('nothing was installed');
+  expect(screen.queryByRole('button', { name: 'Restart now' })).toBeNull();
+  let arrived: () => void = () => {};
+  rust.answer('download_update', () => new Promise<void>((done) => (arrived = done)));
   await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
-  await waitFor(() => expect(rust.asked('download_update')).toHaveLength(2));
-  expect(screen.queryByRole('button', { name: 'Restart' })).toBeNull();
+  // Asked for by the person, who sees it come
+  expect(screen.getByRole('status').textContent).toBe('Getting 0.2.0 ready');
+  arrived();
+  expect(await screen.findByRole('button', { name: 'Restart now' })).toBeTruthy();
 });
 
 test('an even newer version is not offered until it is here too', async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   const rust = open({ check_update: '0.2.0' });
-  await screen.findByRole('button', { name: 'Restart' });
+  await screen.findByRole('button', { name: 'Restart now' });
   rust.answer('check_update', '0.3.0');
   rust.answer('download_update', () => new Promise(() => {}));
   await act(() => vi.advanceTimersByTimeAsync(6 * 60 * 60 * 1000));
-  expect(screen.getByRole('status').textContent).toBe('Getting 0.3.0 ready');
-  expect(screen.queryByRole('button', { name: 'Restart' })).toBeNull();
+  expect(rust.asked('download_update')).toHaveLength(2);
+  expect(button()).toBeNull();
   vi.useRealTimers();
 });
 
 test('if it cannot go in, Lacrax is still there and says why', async () => {
   open({ check_update: '0.2.0', install_update: failure('update_failed', 'disk full') });
-  await userEvent.click(await screen.findByRole('button', { name: 'Restart' }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Restart now' }));
   const alert = await screen.findByRole('alert', {}, { timeout: 2000 });
   expect(alert.textContent).toContain('disk full');
   expect(screen.queryByText(/Updating to/)).toBeNull();

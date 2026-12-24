@@ -1,6 +1,7 @@
 .bar {
   display: grid;
   grid-template-columns: 1fr minmax(180px, 420px) 1fr;
+  column-gap: 12px;
   align-items: center;
 }
 .start {
@@ -35,9 +36,15 @@
 .hint {
   text-align: left;
 }
+.end {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  height: 100%;
+}
 .controls {
   display: flex;
-  justify-content: flex-end;
   height: 100%;
 }
 .controls button {

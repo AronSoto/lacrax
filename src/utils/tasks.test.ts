@@ -2,7 +2,7 @@ import { verbaly } from 'verbaly/app';
 import { expect, test } from 'vitest';
 import type { Message, Status } from '@lacrax/lib/api';
 import { task } from '@lacrax/test/backend';
-import { isActive, isClosed, modelName, needsYou, requestTitle, verbFor } from './tasks';
+import { isActive, isClosed, modelName, needsYou, requestTitle, taskLine, verbFor } from './tasks';
 
 const { t } = verbaly;
 const STATUSES: Status[] = [
@@ -39,6 +39,22 @@ test('a request is announced by what it wants to do', () => {
   expect(requestTitle(t, { kind: 'command' })).toBe('Wants to run a command');
   expect(requestTitle(t, { kind: 'web_page' })).toBe('Wants to open a web page');
   expect(requestTitle(t, {})).toBe('Wants to use a tool');
+});
+
+test('a task says in its line what it needs and where, or what its agent is on', () => {
+  const line = (...of: Parameters<typeof task>) => taskLine(t, task(...of), 'shop');
+  expect(line('permission')).toBe('Permission in shop');
+  expect(line('question')).toBe('Question in shop');
+  expect(line('review')).toBe('To review in shop');
+  expect(line('stopped')).toBe('Stopped in shop');
+  expect(line('queued')).toBe('Waits its turn in shop');
+  expect(line('running')).toBe('Thinking…');
+  // A file is known by its name; a command is told as it is
+  expect(line('running', { doing: { verb: 'edit', text: 'src/a/cart.ts' } })).toBe('Edits cart.ts');
+  expect(line('running', { doing: { verb: 'run', text: 'node a/b.js' } })).toBe('Runs node a/b.js');
+  expect(line('done', { added: 1 })).toBe('In its branch, shop');
+  expect(line('done')).toBe('Done in shop');
+  expect(line('cancelled', { added: 1 })).toBe('Cancelled in shop');
 });
 
 test('an action that was denied is never told as done', () => {

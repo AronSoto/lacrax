@@ -38,6 +38,8 @@ let time = 28;
 let last = 0;
 let planned = false;
 let card: ReturnType<typeof prepare> | undefined;
+// The equal ones share a picture: a long history has hundreds of them.
+const pictures = new Map<string, { canvas: HTMLCanvasElement; time: number }>();
 
 function prepare() {
   const gl = surface.getContext('webgl', {
@@ -98,19 +100,38 @@ function paint({ canvas, ai, state, size }: Orb) {
     else context.fill();
     return;
   }
+  const key = `${ai} ${state} ${side}`;
+  let picture = pictures.get(key);
+  if (!picture)
+    pictures.set(key, (picture = { canvas: document.createElement('canvas'), time: -1 }));
+  if (picture.time !== time) {
+    picture.time = time;
+    draw(card, picture.canvas, side, { seed, turn, state, colors });
+  }
+  context.drawImage(picture.canvas, 0, 0);
+}
+
+function draw(
+  { gl, number, color }: NonNullable<ReturnType<typeof prepare>>,
+  canvas: HTMLCanvasElement,
+  side: number,
+  look: { seed: number; turn: number; state: AiState; colors: Record<string, string> },
+) {
   // Drawn three times larger and shrunk: its lines stay clean.
   const large = side * 3;
   if (surface.width < large) surface.width = surface.height = large;
-  const { gl, number, color } = card;
   gl.viewport(0, 0, large, large);
   number('size', large);
   number('time', time);
-  number('seed', seed);
-  number('turn', turn);
-  number('spent', state === 'spent' ? 1 : 0);
-  number('off', state === 'off' ? 1 : 0);
-  for (const [name, hex] of Object.entries(colors)) color(name, hex);
+  number('seed', look.seed);
+  number('turn', look.turn);
+  number('spent', look.state === 'spent' ? 1 : 0);
+  number('off', look.state === 'off' ? 1 : 0);
+  for (const [name, hex] of Object.entries(look.colors)) color(name, hex);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
+  // Its size also cleans what it had.
+  canvas.width = canvas.height = side;
+  const context = canvas.getContext('2d')!;
   context.imageSmoothingQuality = 'high';
   context.drawImage(surface, 0, surface.height - large, large, large, 0, 0, side, side);
 }
@@ -140,6 +161,7 @@ addEventListener('resize', paintAll);
 surface.addEventListener('webglcontextlost', (e) => e.preventDefault());
 surface.addEventListener('webglcontextrestored', () => {
   card = undefined;
+  pictures.clear();
   paintAll();
 });
 

@@ -1,96 +1,111 @@
 import { useT } from '@verbaly/react';
 import { Check, ChevronDown } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { type KeyboardEvent, useId, useRef } from 'react';
 import { useApp } from '@lacrax/app/context';
 import { AiOrb } from '@lacrax/components/AiOrb';
 import { Button } from '@lacrax/components/ui/Button';
 import { Option } from '@lacrax/components/ui/Option';
-import { modelsOf } from '@lacrax/utils/ais';
+import { Select } from '@lacrax/components/ui/Select';
+import type { Prompt } from '@lacrax/lib/api';
+import { effortFor, effortsOf, modelsOf } from '@lacrax/utils/ais';
+import { permissionModes } from '@lacrax/utils/tasks';
 import styles from './ModelMenu.module.css';
 
+// How the agent will work: with which model, how hard it tries and what it can do on its own.
 export function ModelMenu({
-  value,
+  prompt,
   note,
   onChange,
 }: {
-  value: string;
+  prompt: Prompt;
   note?: string;
-  onChange: (m: string) => void;
+  onChange: (p: Prompt) => void;
 }) {
+  const { account } = useApp();
   const t = useT();
-  const models = modelsOf(t, useApp().account);
-  const name = models.find((m) => m.id === value)?.name ?? value;
-  const [open, setOpen] = useState(false);
-  const container = useRef<HTMLDivElement>(null);
-  const buttonRef = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    container.current?.querySelector<HTMLElement>('[aria-checked=true]')?.focus();
-    const onOutside = (e: PointerEvent) => {
-      if (!container.current?.contains(e.target as Node)) setOpen(false);
-    };
-    addEventListener('pointerdown', onOutside);
-    return () => removeEventListener('pointerdown', onOutside);
-  }, [open]);
-  const closeMenu = () => {
-    setOpen(false);
-    buttonRef.current?.focus();
+  const id = useId();
+  const panel = useRef<HTMLDivElement>(null);
+  const models = modelsOf(t, account);
+  const name = models.find((m) => m.id === prompt.model)?.name ?? prompt.model;
+  const about = t`Model, effort and permissions`;
+  const moveFocus = (e: KeyboardEvent<HTMLElement>) => {
+    const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    const all = [...e.currentTarget.children] as HTMLElement[];
+    const now = all.indexOf(document.activeElement as HTMLElement);
+    all[(now + step + all.length) % all.length]?.focus();
   };
   return (
-    <div
-      ref={container}
-      className={styles.model}
-      onKeyDown={(e) => {
-        if (!open) return;
-        const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
-        if (e.key === 'Escape') {
-          e.preventDefault();
-          e.stopPropagation();
-          closeMenu();
-        } else if (e.key === 'Tab') setOpen(false);
-        else if (step) {
-          e.preventDefault();
-          const o = [...container.current!.querySelectorAll<HTMLElement>('[role=menuitemradio]')];
-          o[
-            (o.indexOf(document.activeElement as HTMLElement) + step + o.length) % o.length
-          ]?.focus();
-        }
-      }}
-    >
+    <div className={styles.model}>
       <Button
-        ref={buttonRef}
-        aria-haspopup="menu"
-        aria-expanded={open}
+        variant="quiet"
+        className={styles.button}
+        popoverTarget={id}
+        aria-haspopup="dialog"
         aria-label={t`Model: ${name}`}
-        onClick={() => setOpen(!open)}
+        title={about}
       >
         <AiOrb ai="claude" />
         {name}
         <ChevronDown size={14} aria-hidden />
       </Button>
-      {open && (
-        <div className={styles.menu} role="menu" aria-label={t`Model`}>
-          {models.map((x) => (
+      <div
+        ref={panel}
+        id={id}
+        popover="auto"
+        role="dialog"
+        aria-label={about}
+        className={styles.panel}
+        onToggle={(e) => {
+          if (e.newState === 'open')
+            panel.current?.querySelector<HTMLElement>('[aria-checked=true]')?.focus();
+        }}
+      >
+        <div role="menu" aria-label={t`Model`} onKeyDown={moveFocus}>
+          {models.map((m) => (
             <Option
-              key={x.id}
+              key={m.id}
               role="menuitemradio"
-              aria-checked={x.id === value}
+              aria-checked={m.id === prompt.model}
               className={styles.choice}
               onClick={() => {
-                onChange(x.id);
-                closeMenu();
+                const effort = effortFor(t, account, m.id, prompt.effort);
+                onChange({ ...prompt, model: m.id, effort });
+                // Where there are no popovers, as in the tests, there is nothing to hide
+                panel.current?.hidePopover?.();
               }}
             >
               <span className="grow">
-                <b>{x.name}</b>
-                <small className="muted">{x.note}</small>
+                <b>{m.name}</b>
+                <small className="muted">{m.note}</small>
               </span>
-              {x.id === value && <Check size={16} aria-hidden />}
+              {m.id === prompt.model && <Check size={16} aria-hidden />}
             </Option>
           ))}
-          {note && <p>{note}</p>}
         </div>
-      )}
+        <div className={styles.setting}>
+          <span className="grow">{t`Effort`}</span>
+          <Select
+            variant="quiet"
+            aria-label={t`Effort`}
+            options={effortsOf(t, account, prompt.model)}
+            value={prompt.effort}
+            onChange={(e) => onChange({ ...prompt, effort: e.target.value })}
+          />
+        </div>
+        <div className={styles.setting}>
+          <span className="grow">{t`Permissions`}</span>
+          <Select
+            variant="quiet"
+            aria-label={t`Permissions`}
+            options={permissionModes(t)}
+            value={prompt.permissions}
+            onChange={(e) => onChange({ ...prompt, permissions: e.target.value })}
+          />
+        </div>
+        {note && <p>{note}</p>}
+      </div>
     </div>
   );
 }

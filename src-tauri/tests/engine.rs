@@ -511,8 +511,24 @@ fn errors_and_crashes_end_stopped() {
     assert_eq!(m.wait_for(&e.id, Status::Stopped).decision["detail"], "Limit reached");
     assert_eq!(m.wait_for(&c.id, Status::Stopped).decision["reason"], "process_closed");
     assert_eq!(m.wait_for(&engine.id, Status::Stopped).decision["detail"], "Invalid API key");
-    m.engine.resume(&c.id, "Go on").unwrap();
-    m.wait_for(&c.id, Status::Review);
+    let chosen = Prompt { model: "haiku".into(), ..Default::default() };
+    m.engine.resume(&c.id, chosen, "Go on").unwrap();
+    assert_eq!(m.wait_for(&c.id, Status::Review).model, "haiku");
+    assert_eq!(m.engine.conversation(&c.id).unwrap().last().unwrap().text, "Got: Go on");
+}
+
+#[test]
+fn what_never_got_to_start_keeps_its_instruction() {
+    let m = bench(4);
+    let t = m.create("silent one");
+    let said = |text: &str| {
+        m.wait_for(&t.id, Status::Stopped);
+        m.engine.resume(&t.id, Prompt { text: text.into(), ..Default::default() }, "Go on")?;
+        m.engine.db().turns(&t.id).map(|all| all.last().unwrap().instruction.clone())
+    };
+    assert_eq!(said("").unwrap(), "silent one");
+    assert_eq!(said("and be brief").unwrap(), "silent one\n\nand be brief");
+    assert_eq!(said("in English").unwrap(), "silent one\n\nand be brief\n\nin English");
 }
 
 #[test]

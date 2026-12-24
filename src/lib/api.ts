@@ -28,7 +28,8 @@ export const api = {
   answer: (task: string, request: string, allow: boolean, message = '', always = false) =>
     invoke<void>('answer_permission', { task, request, allow, message, always }),
   stop: (task: string) => invoke<void>('stop_task', { task }),
-  resume: (task: string, text: string) => invoke<void>('resume_task', { task, text }),
+  resume: (task: string, prompt: Prompt, otherwise: string) =>
+    invoke<void>('resume_task', { task, prompt, otherwise }),
   close: (task: string, done: boolean) => invoke<void>('close_task', { task, done }),
   conversation: (task: string) => invoke<Message[]>('conversation', { task }),
   changes: (task: string) => invoke<FileChange[]>('list_changes', { task }),

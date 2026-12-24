@@ -22,6 +22,7 @@ const choose = (person: ReturnType<typeof userEvent.setup>, title: string) =>
   person.click(list().getByText(title));
 const opened = () => screen.getByRole('main').querySelector('h1')!.textContent;
 const decision = () => within(screen.getByRole('region', { name: 'Pending decision' }));
+const box = () => within(screen.getByRole('main')).getByRole<HTMLTextAreaElement>('textbox');
 
 test('if the history does not open, it says why and offers the versions', async () => {
   const rust = backend({ load_state: failure('history_newer') });
@@ -76,18 +77,39 @@ test('no single key approves anything', async () => {
   expect(rust.asked('answer_permission')).toEqual([]);
 });
 
-test('denying can say what to do instead', async () => {
+test('denying takes one click', async () => {
   const { rust, person } = await open({ load_state: state([permission()]) });
-  await choose(person, 'A task in permission');
   await person.click(decision().getByRole('button', { name: 'Deny' }));
+  expect(rust.asked('answer_permission')).toEqual([
+    { task: 'permission', request: 'request-1', allow: false, message: '', always: false },
+  ]);
+});
+
+test('what is written goes with the denial, and no key sends it', async () => {
+  const { rust, person } = await open({ load_state: state([permission()]) });
+  await person.type(decision().getByRole('textbox'), 'use the test database{Enter}');
   expect(rust.asked('answer_permission')).toEqual([]);
-  await person.type(decision().getByRole('textbox'), 'use the test database');
-  await person.click(decision().getByRole('button', { name: 'Deny' }));
+  await person.click(decision().getByRole('button', { name: 'Deny and send' }));
   expect(rust.asked('answer_permission')[0]).toMatchObject({
     allow: false,
     message: 'use the test database',
     always: false,
   });
+});
+
+test.each([
+  ['Allow', 'running'],
+  ['Stop', 'stopped'],
+] as const)('what was written is not lost by pressing %s', async (name, status) => {
+  const { rust, person } = await open({ load_state: state([permission({ id: name })]) });
+  await person.type(decision().getByRole('textbox'), 'And then the tests');
+  await person.click(decision().getByRole('button', { name }));
+  expect(rust.asked('answer_permission').map(({ message }) => message)).toEqual(
+    name === 'Allow' ? [''] : [],
+  );
+  rust.answer('load_state', state([task(status, { id: name })]));
+  await rust.tell('tasks');
+  await waitFor(() => expect(box().value).toBe('And then the tests'));
 });
 
 test('"Always allow" exists only for commands', async () => {
@@ -269,24 +291,93 @@ test('who moved to another task is not taken from it', async () => {
 
 test('what was being written is there again after looking at another task', async () => {
   const review = task('review', { id: 'draft' });
-  const { person } = await open({ load_state: state([review, task('done')]) });
-  await person.click(decision().getByRole('button', { name: 'Ask for adjustments' }));
-  await person.type(screen.getByRole('textbox'), 'Shorter names');
+  const { rust, person } = await open({ load_state: state([review, task('done')]) });
+  await person.type(box(), 'Shorter names');
   await choose(person, 'A task in done');
-  expect(screen.getByRole<HTMLTextAreaElement>('textbox').value).toBe('');
+  expect(box().value).toBe('');
   await choose(person, 'A task in review');
-  expect(screen.getByRole<HTMLTextAreaElement>('textbox').value).toBe('Shorter names');
-  await person.click(screen.getByRole('button', { name: 'Back' }));
+  expect(box().value).toBe('Shorter names');
   expect(decision().getByRole('button', { name: 'Mark as done' })).toBeTruthy();
+  await person.click(decision().getByRole('button', { name: 'Ask for the adjustment' }));
+  expect(rust.asked('send_message')[0]).toMatchObject({ prompt: { text: 'Shorter names' } });
 });
 
-test('a working agent says what it is on, and offers only to stop it', async () => {
+test('a working agent says what it is on, and cannot be written to yet', async () => {
   const doing = { verb: 'edit', text: 'src/cart.ts' } as const;
-  await open({ load_state: state([task('running', { doing })]) });
-  expect(list().getByText('Edits src/cart.ts')).toBeTruthy();
+  const { rust, person } = await open({ load_state: state([task('running', { doing })]) });
+  expect(list().getByText('Edits cart.ts')).toBeTruthy();
   const main = within(screen.getByRole('main'));
   expect(main.getByRole('button', { name: 'Stop' })).toBeTruthy();
-  expect(main.queryByRole('textbox')).toBeNull();
+  await person.type(box(), 'And the tests{Enter}');
+  expect(main.getByRole<HTMLButtonElement>('button', { name: 'Send' }).disabled).toBe(true);
+  expect(rust.asked('send_message')).toEqual([]);
+});
+
+test('what is written while it works is there to send when it finishes', async () => {
+  const at = (status: 'running' | 'review', since: number) =>
+    state([task(status, { id: 'finishes', since, added: 3 })]);
+  const { rust, person } = await open({ load_state: at('running', 1) });
+  await person.type(box(), 'And the');
+  rust.answer('load_state', at('review', 2));
+  await rust.tell('tasks');
+  await screen.findByRole('region', { name: 'Pending decision' });
+  // Still writing: neither the box nor the tab moved from under the person
+  await person.keyboard(' tests');
+  expect(box().value).toBe('And the tests');
+  expect(screen.getByRole('tab', { name: 'Conversation', selected: true })).toBeTruthy();
+  await person.keyboard('{Enter}');
+  expect(rust.asked('send_message')[0]).toMatchObject({ prompt: { text: 'And the tests' } });
+});
+
+test('a review opens in what changed, if something did', async () => {
+  const tasks = [
+    task('review', { id: 'code', title: 'With code', since: 1, added: 3 }),
+    task('review', { id: 'words', title: 'Only words', since: 2 }),
+  ];
+  const { person } = await open({ load_state: state(tasks) });
+  expect(opened()).toBe('With code');
+  expect(screen.getByRole('tab', { name: /^Changes/, selected: true })).toBeTruthy();
+  await choose(person, 'Only words');
+  expect(screen.getByRole('tab', { name: 'Conversation', selected: true })).toBeTruthy();
+  await choose(person, 'With code');
+  expect(screen.getByRole('tab', { name: /^Changes/, selected: true })).toBeTruthy();
+});
+
+test('a stopped task goes on with what was written, or with nothing', async () => {
+  const stopped = (since: number) => state([task('stopped', { since })]);
+  const { rust, person } = await open({ load_state: stopped(1) });
+  await person.click(decision().getByRole('button', { name: 'Resume' }));
+  rust.answer('load_state', stopped(2));
+  await rust.tell('tasks');
+  await person.type(box(), 'Skip the emails');
+  await person.click(decision().getByRole('button', { name: 'Resume' }));
+  const texts = rust.asked('resume_task').map(({ prompt }) => (prompt as { text: string }).text);
+  expect(texts).toEqual(['', 'Skip the emails']);
+  expect(rust.asked('resume_task')[0]!.otherwise).toBeTruthy();
+});
+
+test('a new task keeps what was written until it is created', async () => {
+  const projects = ['shop', 'blog'].map((id) => ({ id, name: id, path: `C:/${id}` }));
+  const { rust, person } = await open({
+    load_state: state([permission()], { projects }),
+    create_task: task('queued'),
+  });
+  const dialog = () => within(screen.getByRole('dialog', { name: 'New task' }));
+  const start = () => person.click(screen.getByRole('button', { name: 'New task' }));
+  await start();
+  await person.selectOptions(dialog().getByRole('combobox', { name: 'Project' }), 'blog');
+  await person.type(dialog().getByRole('textbox'), 'Rework the prices');
+  await person.click(dialog().getByRole('button', { name: 'Close' }));
+  await start();
+  expect(dialog().getByRole<HTMLTextAreaElement>('textbox').value).toBe('Rework the prices');
+  await person.click(dialog().getByRole('button', { name: 'Create task' }));
+  expect(rust.asked('create_task')[0]).toMatchObject({
+    project: 'blog',
+    prompt: { text: 'Rework the prices' },
+  });
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'New task' })).toBeNull());
+  await start();
+  expect(dialog().getByRole<HTMLTextAreaElement>('textbox').value).toBe('');
 });
 
 test('the news of a version are shown until they are read, on the task that was open', async () => {

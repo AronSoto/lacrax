@@ -1,7 +1,7 @@
 import { useT } from '@verbaly/react';
 import { type KeyboardEvent, useRef } from 'react';
 import { useApp } from '@lacrax/app/context';
-import { StatusIcon } from '@lacrax/components/StatusIcon';
+import { Face } from '@lacrax/components/Face';
 import { useNow } from '@lacrax/hooks/useNow';
 import { classes } from '@lacrax/utils/classes';
 import { formatDuration, formatMoment } from '@lacrax/utils/format';
@@ -60,13 +60,16 @@ export function Queue({ width }: { width: number }) {
               aria-current={app.selected?.id === task.id}
               onClick={() => app.openTask(task.id)}
             >
-              <StatusIcon status={task.status} />
-              <b className="truncate">{task.title}</b>
+              <Face works={task.status === 'running'} waits={needsYou(task)} />
+              <b>{task.title}</b>
               <small>
-                {isClosed(task) ? formatMoment(task.since) : formatDuration(t, now - task.since)}
+                <span className="truncate">
+                  {taskLine(t, task, app.project(task.project)?.name ?? '')}
+                </span>
+                <time>
+                  {isClosed(task) ? formatMoment(task.since) : formatDuration(t, now - task.since)}
+                </time>
               </small>
-              <span className={classes(styles.line, 'truncate')}>{taskLine(t, task)}</span>
-              {needsYou(task) && <i className={classes('piece', styles.piece)} aria-hidden />}
             </button>
           ))}
         </section>

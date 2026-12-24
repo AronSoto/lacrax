@@ -1,6 +1,5 @@
 import type { Decision, Message, Prompt, RequestKind, Status, Task, Verb } from '@lacrax/lib/api';
 import type { T } from '@lacrax/lib/i18n';
-import { explain, toProblem } from './problems';
 
 export const permissionModes = (t: T) =>
   [
@@ -33,6 +32,12 @@ export const emptyPrompt = (o: Pick<Prompt, 'model' | 'effort' | 'permissions'>)
   model: o.model,
   effort: o.effort,
   permissions: o.permissions,
+});
+
+export const joinPrompts = (before: Prompt, after: Prompt): Prompt => ({
+  ...before,
+  text: [before.text, after.text].filter((text) => text.trim()).join('\n\n'),
+  images: [...before.images, ...after.images],
 });
 
 // "claude-haiku-4-5-20251001" becomes "Haiku 4.5".
@@ -76,24 +81,31 @@ const verbs = (t: T): Record<Verb, [now: string, done: string]> => ({
 export const verbFor = (t: T, x: Message) =>
   x.denied ? t`Asked` : verbs(t)[x.verb ?? 'use'][x.live ? 0 : 1];
 
-// The second line of a task in the queue: what it needs, or what its agent is on.
-export function taskLine(t: T, x: Task): string {
-  const d = x.decision ?? {};
-  const label = statusLabels(t)[x.status];
+const OF_A_FILE: Verb[] = ['read', 'edit', 'write'];
+
+function doingLine(t: T, { verb, text }: NonNullable<Task['doing']>) {
+  const what = OF_A_FILE.includes(verb) ? text.split(/[\\/]/).pop() : text;
+  return `${verbs(t)[verb][0]} ${what}`.trim();
+}
+
+// The second line of a task in the queue: what it needs and where, or what its agent is on.
+export function taskLine(t: T, x: Task, project: string): string {
   switch (x.status) {
     case 'permission':
-      return d.subject ? `${label}: ${d.subject}` : label;
+      return t`Permission in ${project}`;
     case 'question':
-      return d.question ? `${label}: ${d.question}` : label;
+      return t`Question in ${project}`;
     case 'review':
-      return x.added + x.removed ? `${label}: +${x.added} −${x.removed}` : label;
+      return t`To review in ${project}`;
     case 'stopped':
-      return `${label}: ${explain(t, toProblem(d))}`;
+      return t`Stopped in ${project}`;
     case 'running':
-      return x.doing ? `${verbs(t)[x.doing.verb][0]} ${x.doing.text}`.trim() : t`Thinking…`;
+      return x.doing ? doingLine(t, x.doing) : t`Thinking…`;
     case 'queued':
-      return t`Waiting for a free slot`;
-    default:
-      return label;
+      return t`Waits its turn in ${project}`;
+    case 'done':
+      return x.added + x.removed ? t`In its branch, ${project}` : t`Done in ${project}`;
+    case 'cancelled':
+      return t`Cancelled in ${project}`;
   }
 }
