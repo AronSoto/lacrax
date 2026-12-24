@@ -20,6 +20,7 @@ import { queue, type ViewName } from '@lacrax/utils/queue';
 import { hasChanges, hasWork } from '@lacrax/utils/tasks';
 import type { AppValue, DialogName, TabName } from './context';
 import { useGithub } from './useGithub';
+import { useTray } from './useTray';
 
 // Enough to see the piece go into its place before the next decision takes it.
 const SETTLES_IN = 260;
@@ -50,6 +51,7 @@ export function useAppState() {
   const [dialog, setDialog] = useState<DialogName>('');
   const [offered, offerMerge] = useState('');
   const closeFinished = useCallback(() => offerMerge(''), []);
+  const [newVersion, offerVersion] = useState('');
   const [notice, setNotice] = useState('');
   const [error, setError] = useState<Problem | null>(null);
   const systemIsLight = useMedia('(prefers-color-scheme: light)');
@@ -216,6 +218,8 @@ export function useAppState() {
       openTask,
       goOn,
       offerMerge,
+      newVersion,
+      offerVersion,
       showView: setView,
       openDialog: setDialog,
       project: (id) => data.projects.find((p) => p.id === id),
@@ -246,7 +250,9 @@ export function useAppState() {
     run,
     openTask,
     goOn,
+    newVersion,
   ]);
+  useTray(value);
 
   const onShortcut = useEffectEvent((e: KeyboardEvent) => {
     if (!e.ctrlKey || e.altKey || e.shiftKey) return;

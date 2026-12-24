@@ -14,6 +14,9 @@ impl Engine {
     /// One round of the watcher: rebuilds every status from disk, also after reopening.
     pub fn tick(&self) {
         let _step = self.lock_step();
+        if self.is_leaving() {
+            return;
+        }
         self.guard("watching", || {
             let tasks = self.db().open_tasks()?;
             for t in tasks.iter().filter(|t| t.status != Status::Queued) {
@@ -29,7 +32,7 @@ impl Engine {
         self.dispatch_now();
     }
 
-    fn check(&self, t: &Task) -> Res<()> {
+    pub(super) fn check(&self, t: &Task) -> Res<()> {
         let turn = self.last_turn(&t.id)?;
         let run = self.run(&turn.id);
         // Checked before reading: otherwise an ending written in between is lost.
@@ -169,7 +172,7 @@ impl Engine {
             Status::Stopped => a.notify_error,
             _ => false,
         };
-        if wanted {
+        if wanted && !self.is_leaving() {
             let (task, title) = (t.id.clone(), t.title.clone());
             let project = self.db().project(&t.project).map(|p| p.name).unwrap_or_default();
             (self.notify)(Event::Notice(Notice { task, title, project, status, decision }));
@@ -179,6 +182,9 @@ impl Engine {
 
     /// Starts queued tasks while there is room. One that waits for the person takes none.
     pub(super) fn dispatch_now(&self) {
+        if self.is_leaving() {
+            return;
+        }
         self.guard("starting tasks", || {
             let (tasks, max_running) = {
                 let db = self.db();

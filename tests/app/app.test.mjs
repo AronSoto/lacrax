@@ -44,7 +44,7 @@ describe.for([
     await prepare(app);
   });
   afterAll(async () => {
-    await app?.close().catch(() => {});
+    await app?.quit().catch(() => {});
     await clean(place);
   });
 
@@ -226,16 +226,29 @@ describe.for([
     expect(place.picture()).toEqual(before);
   });
 
-  walk('closing the window does not stop an agent, and its request waits for you', async () => {
+  walk('closing the window leaves Lacrax and its agents there, and it comes back', async () => {
     await create('permission npm run build');
     await app.see('Wants to run a command');
     const { id } = (await app.task('permission npm run build', 'permission')).decision;
     const left = await app.move({ x: 140, y: 90, width: 1010, height: 690 });
-    await app.close();
-    expect(processesOf(place.folder).join()).toContain('fake-claude');
+    await app.hide();
+    // It stops drawing and asking what nobody sees
+    expect(await app.hiddenPage()).toBe(true);
+    // Somebody is still there to see what the agents ask for
+    expect((await app.task('permission npm run build', 'permission')).decision.id).toBe(id);
+    await app.openAgain();
+    expect(await app.hiddenPage()).toBe(false);
+    expect(await app.place()).toEqual(left);
+    await app.opened('permission npm run build');
+  });
 
+  walk('if Lacrax dies, its agents go on, and their requests wait for you', async () => {
+    const left = await app.place();
+    const { id } = (await app.task('permission npm run build', 'permission')).decision;
+    await app.crash();
+    expect(processesOf(place.folder).join()).toContain('fake-claude');
     app = await open(place, size);
-    // The window comes back where it was, on the task that waits
+    // The window comes back where it was closed, on the task that waits
     expect(await app.place()).toEqual(left);
     await app.opened('permission npm run build');
     const after = (await app.task('permission npm run build', 'permission')).decision;
@@ -243,6 +256,39 @@ describe.for([
     await app.decide('Allow');
     expect(ran(await app.task('permission npm run build', 'review'))).toBe('npm run build');
     await app.decide('Mark as done');
+  });
+
+  walk('quitting asks first, stops the agents, and they go on another day', async () => {
+    const stayOpen = async (stay_open) => {
+      const { settings } = await app.ask('load_state');
+      await app.ask('save_settings', { settings: { ...settings, stay_open } });
+      await app.reload();
+    };
+    await stayOpen(false);
+    await create('permission npm run deploy');
+    await app.see('Wants to run a command');
+    app.pressX();
+    await app.see('1 agent is still active');
+    expect(processesOf(place.folder).join()).toContain('fake-claude');
+    await app.press('Stop and quit');
+    await app.ended();
+    expect(processesOf(place.folder)).toEqual([]);
+
+    app = await open(place, size);
+    await app.opened('permission npm run deploy');
+    await app.see('You stopped it.');
+    await app.write('Instruction for the agent', 'permission npm run again');
+    await app.decide('Resume');
+    await app.see('Wants to run a command');
+    await app.decide('Allow');
+    const task = await app.task('permission npm run deploy', 'review');
+    expect(ran(task)).toBe('npm run again');
+    await app.decide('Mark as done');
+    // With nobody at work there is nothing to ask
+    app.pressX();
+    await app.ended();
+    app = await open(place, size);
+    await stayOpen(true);
   });
 
   walk('stopping an agent leaves nothing running', async () => {
@@ -264,7 +310,7 @@ describe.for([
   });
 
   walk('what was closed is in the history, also after opening it again', async () => {
-    await app.close();
+    await app.quit();
     app = await open(place, size);
     await app.press('History');
     await app.see('permission rm all');

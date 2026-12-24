@@ -20,6 +20,7 @@ import type {
   PullTarget,
   Settings,
   Task,
+  TrayWords,
 } from './backend';
 
 export type * from './backend';
@@ -68,4 +69,8 @@ export const api = {
   downloadUpdate: () => invoke<void>('download_update'),
   installUpdate: (task: string) => invoke<void>('install_update', { task }),
   dismissNews: () => invoke<void>('dismiss_news'),
+  updateTray: (words: TrayWords) => invoke<void>('update_tray', { words }),
+  stayOpen: () => invoke<void>('stay_open'),
+  quit: () => invoke<void>('quit'),
+  diagnosis: () => invoke<string>('diagnosis'),
 };

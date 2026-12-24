@@ -46,6 +46,12 @@ fn git(folder: &Path, args: &[&str]) -> Res<String> {
     output(folder, args).map(|s| String::from_utf8_lossy(&s).into_owned())
 }
 
+/// "2.56.0.windows.1"
+pub fn version() -> Res<String> {
+    let said = git(&std::env::temp_dir(), &["--version"])?;
+    Ok(said.trim().trim_start_matches("git version ").to_owned())
+}
+
 /// The root of the repo that holds the folder.
 pub fn root(folder: &Path) -> Res<String> {
     let r = git(folder, &["rev-parse", "--show-toplevel"]).map_err(|_| Reason::NotARepo)?;

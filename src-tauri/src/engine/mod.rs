@@ -12,7 +12,10 @@ use std::{
     fs,
     panic::{AssertUnwindSafe, catch_unwind},
     path::{Path, PathBuf},
-    sync::{Mutex, MutexGuard},
+    sync::{
+        Mutex, MutexGuard,
+        atomic::{AtomicBool, Ordering},
+    },
 };
 use uuid::Uuid;
 
@@ -128,6 +131,8 @@ pub struct Engine {
     copies: Mutex<()>,
     /// Two uploads of the same task never make two pull requests.
     publishing: Mutex<()>,
+    /// Lacrax is closing for good: nothing else starts, and nobody is told.
+    leaving: AtomicBool,
     notify: Box<dyn Fn(Event) + Send + Sync>,
 }
 
@@ -157,6 +162,7 @@ impl Engine {
             creating: Mutex::default(),
             copies: Mutex::default(),
             publishing: Mutex::default(),
+            leaving: AtomicBool::default(),
             notify: Box::new(notify),
         })
     }
@@ -241,6 +247,43 @@ impl Engine {
 
     pub fn stop(&self, id: &str) -> Res<()> {
         let _step = self.lock_step();
+        self.stop_now(id)
+    }
+
+    /// The agents that are alive: at work, or waiting for a permission.
+    pub fn active(&self) -> usize {
+        let open = self.db().open_tasks().unwrap_or_default();
+        open.iter().filter(|t| t.status != Status::Queued).count()
+    }
+
+    /// Before Lacrax closes for good: no agent goes on where nobody would see it.
+    pub fn stop_all(&self) {
+        let _step = self.lock_step();
+        // Each one that stops leaves room, and a task that waits its turn would take it.
+        self.leaving.store(true, Ordering::Relaxed);
+        self.guard("stopping everything", || {
+            let open = self.db().open_tasks()?;
+            for t in open.iter().filter(|t| t.status != Status::Queued) {
+                self.guard(&format!("task {}", t.id), || {
+                    // One that has just ended keeps its ending. If it cannot be read, it stops too.
+                    let read = self.check(t);
+                    self.stop_now(&t.id).and(read)
+                });
+            }
+            Ok(())
+        });
+    }
+
+    /// When and what, the oldest first: never the detail, which can name what is private.
+    pub fn last_problems(&self, most: usize) -> Vec<String> {
+        self.log.last(most)
+    }
+
+    fn is_leaving(&self) -> bool {
+        self.leaving.load(Ordering::Relaxed)
+    }
+
+    fn stop_now(&self, id: &str) -> Res<()> {
         let t = self.db().task(id)?;
         if !t.status.is_open() {
             return Ok(());

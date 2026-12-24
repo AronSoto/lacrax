@@ -19,6 +19,7 @@ type Stage = 'none' | 'bringing' | 'ready' | 'retrying' | 'restarting' | Problem
 export function UpdateButton() {
   const app = useApp();
   const t = useT();
+  const { offerVersion } = app;
   const enabled = app.settings.check_updates;
   const [version, setVersion] = useState('');
   const [stage, setStage] = useState<Stage>('none');
@@ -47,6 +48,10 @@ export function UpdateButton() {
     const i = setInterval(look, EVERY);
     return () => clearInterval(i);
   }, [enabled]);
+
+  // The menu next to the clock offers it too.
+  const ready = enabled && stage === 'ready' ? version : '';
+  useEffect(() => offerVersion(ready), [offerVersion, ready]);
 
   const retry = () => {
     setStage('retrying');
@@ -89,7 +94,7 @@ export function UpdateButton() {
         ) : (
           <p className="muted" role="status">
             {stage === 'ready'
-              ? t`It takes a few seconds and your agents keep working. If not now, it goes in when you close Lacrax.`
+              ? t`It takes a few seconds and your agents keep working. If not now, it goes in when you close the window.`
               : t`Getting ${version} ready`}
           </p>
         )}

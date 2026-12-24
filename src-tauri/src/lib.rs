@@ -7,7 +7,7 @@ pub mod git;
 pub mod github;
 
 use common::{Problem, Reason, Res};
-use desktop::{commands, notices, update, window};
+use desktop::{closing, commands, notices, tray, update, window};
 use engine::{Engine, Event};
 use std::{path::PathBuf, sync::Arc, thread, time::Duration};
 use tauri::{Emitter, Manager};
@@ -54,10 +54,12 @@ fn open_engine(app: &tauri::App) -> Res<Arc<Engine>> {
 fn start(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let mut theme = String::from("system");
     let mut place = None;
+    let mut stays_hidden = false;
     match open_engine(app) {
         Ok(engine) => {
             theme = engine.db().settings().theme;
             place = engine.db().data("window");
+            stays_hidden = update::is_back_hidden(&engine);
             app.manage(engine.clone());
             // What was in use, or half done, when Lacrax closed.
             let copies = engine.clone();
@@ -74,10 +76,7 @@ fn start(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         }
     }
     // Here and not by Tauri ("create": false): it asks for the engine as soon as it opens.
-    Ok(window::open(app, &theme, place, |app| {
-        window::remember_place(app);
-        update::install_on_close(app);
-    })?)
+    Ok(window::open(app, &theme, place, stays_hidden, closing::close)?)
 }
 
 pub fn run() {
@@ -87,9 +86,11 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(update::FoundUpdate::default())
+        .manage(tray::Tray::default())
         .setup(|app| start(app))
         .invoke_handler(tauri::generate_handler![
             commands::load_state,
+            commands::diagnosis,
             commands::claude_info,
             commands::refresh_account,
             commands::sign_in,
@@ -127,6 +128,9 @@ pub fn run() {
             commands::download_update,
             commands::dismiss_news,
             commands::notify,
+            commands::update_tray,
+            commands::stay_open,
+            commands::quit,
             commands::install_update
         ])
         .run(tauri::generate_context!())

@@ -28,6 +28,7 @@ export const settings: Settings = {
   notify_done: true,
   notify_error: true,
   check_updates: true,
+  stay_open: true,
   sidebar_width: 236,
   queue_width: 340,
   folded: ['elsewhere'],

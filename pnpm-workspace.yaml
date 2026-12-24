@@ -1,6 +1,1 @@
-minimumReleaseAgeExclude:
-  - '@verbaly/react@0.103.0'
-  - verbaly@0.103.0
-  - '@verbaly/compiler@0.103.0'
-  - '@verbaly/vite@0.103.0'
 nodeLinker: hoisted

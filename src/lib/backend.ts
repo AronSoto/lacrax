@@ -58,6 +58,8 @@ export type Settings = {
   notify_done: boolean;
   notify_error: boolean;
   check_updates: boolean;
+  // Closing the window leaves Lacrax next to the clock.
+  stay_open: boolean;
   sidebar_width: number;
   queue_width: number;
   // "sidebar", "projects", "elsewhere". Not an enum: an unknown one would reset every setting.
@@ -340,5 +342,21 @@ export type Problem = {
 };
 
 export type ClaudeInfo = { path: string; version: string; error: Problem | null };
+
+export type TrayTask = { id: string; text: string };
+
+export type TrayWords = {
+  // With the mouse on the icon.
+  tip: string;
+  // The first tasks that wait for the person. With one, the icon has its piece.
+  waiting: Array<TrayTask>;
+  open: string;
+  new_task: string;
+  // Empty: there is no new version ready to go in.
+  update: string;
+  quit: string;
+};
+
+export type Cue = 'open' | 'new_task' | 'update' | 'leaving' | 'stays';
 // What the person is asked for: which fields come depends on the status of the task
 export type Decision = Partial<PermissionRequest & Question & Review & Problem>;

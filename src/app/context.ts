@@ -50,6 +50,9 @@ export interface AppValue extends AppState {
   goOn: (from: string) => void;
   // The task that has just been done, whose work can go to the folder of the person. Empty: none.
   offerMerge: (task: string) => void;
+  // The version of Lacrax that is here, ready to go in. Empty: none.
+  newVersion: string;
+  offerVersion: (version: string) => void;
   project: (id: string) => Project | undefined;
   updateSettings: (change: Partial<Settings>) => void;
   // Runs a backend action. If it fails, shows why and returns false.
@@ -60,8 +63,8 @@ export interface AppValue extends AppState {
   reloadClaude: () => void;
 }
 
-// "connections" is the settings, open in that section.
-export type DialogName = '' | 'new-task' | 'settings' | 'connections' | 'palette';
+// "connections" is the settings, open in that section, and "leaving", what quitting asks.
+export type DialogName = '' | 'new-task' | 'settings' | 'connections' | 'palette' | 'leaving';
 
 export const AppContext = createContext<AppValue | null>(null);
 

@@ -10,6 +10,8 @@ use windows::{
 };
 
 const GROUP: &str = "tasks";
+/// The tag of a notice that is of no task.
+const OWN: &str = "lacrax";
 
 /// Windows names each notice by its program: the installer tells it, and without one, this does.
 pub fn introduce(id: &str, program: &Path, home: &Path) {
@@ -41,8 +43,12 @@ fn escape(text: &str) -> String {
 
 fn layout(title: &str, body: &str, project: &str) -> String {
     let [title, body, project] = [title, body, project].map(escape);
+    let from = match project.as_str() {
+        "" => String::new(),
+        _ => format!(r#"<text placement="attribution">{project}</text>"#),
+    };
     format!(
-        r#"<toast><visual><binding template="ToastGeneric"><text>{title}</text><text>{body}</text><text placement="attribution">{project}</text></binding></visual></toast>"#
+        r#"<toast><visual><binding template="ToastGeneric"><text>{title}</text><text>{body}</text>{from}</binding></visual></toast>"#
     )
 }
 
@@ -55,7 +61,7 @@ pub fn show(
     let xml = XmlDocument::new()?;
     xml.LoadXml(&HSTRING::from(layout(title, body, project)))?;
     let toast = ToastNotification::CreateToastNotification(&xml)?;
-    toast.SetTag(&HSTRING::from(task))?;
+    toast.SetTag(&HSTRING::from(if task.is_empty() { OWN } else { task }))?;
     toast.SetGroup(&HSTRING::from(GROUP))?;
     toast.Activated(&TypedEventHandler::new(move |_, _| {
         on_click();

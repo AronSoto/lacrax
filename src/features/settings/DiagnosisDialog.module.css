@@ -1,0 +1,23 @@
+.diagnosis {
+  display: grid;
+  gap: 12px;
+  padding: 20px 22px 22px;
+}
+.diagnosis h2 {
+  font-size: 15px;
+  font-weight: 600;
+}
+.text {
+  max-height: 46vh;
+  padding: 12px 14px;
+  overflow: auto;
+  border-radius: var(--radius);
+  background: var(--soft);
+  font: 12.5px/1.6 var(--font-code);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.actions {
+  display: flex;
+  gap: 8px;
+}

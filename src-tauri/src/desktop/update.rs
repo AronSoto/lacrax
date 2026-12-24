@@ -2,12 +2,25 @@
 
 use super::window;
 use crate::{
-    common::{Problem, Reason, Res, lock},
+    common::{Problem, Reason, Res, lock, now},
     engine::{Engine, News},
 };
 use std::sync::{Arc, Mutex, MutexGuard};
 use tauri::{AppHandle, Manager, State};
 use tauri_plugin_updater::{Error, Update, UpdaterExt};
+
+/// How Lacrax is after a new version goes in.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Back {
+    /// Closed: the person was leaving.
+    No,
+    Open,
+    /// Next to the clock, with its window closed as it was.
+    Hidden,
+}
+
+/// Longer than any installation, and shorter than it takes to miss the window.
+const RIGHT_AFTER: i64 = 2 * 60 * 1000;
 
 /// The version found and, once it is here and its signature is good, its installer.
 #[derive(Default)]
@@ -57,7 +70,7 @@ pub async fn download(found: &FoundUpdate) -> Res<()> {
 }
 
 /// Closes Lacrax and installs with no window of its own. Returns only if it could not.
-pub fn install(app: &AppHandle, found: &FoundUpdate, task: String, reopen: bool) -> Res<()> {
+pub fn install(app: &AppHandle, found: &FoundUpdate, task: String, back: Back) -> Res<()> {
     let (update, bytes) = {
         let f = found.lock();
         let update = f.update.clone().ok_or(Reason::UpdateGone)?;
@@ -69,18 +82,33 @@ pub fn install(app: &AppHandle, found: &FoundUpdate, task: String, reopen: bool)
         let db = engine.db();
         db.set_data("news", &news)?;
         db.set_data("reopen", &task)?;
+        let hidden = (back == Back::Hidden).then(|| (&update.version, now()));
+        db.set_data("hidden", &hidden)?;
     }
     window::remember_place(app);
-    update.restart_after_install(reopen).install(bytes).map_err(|e| explain(&e))
+    update.restart_after_install(back != Back::No).install(bytes).map_err(|e| explain(&e))
 }
 
-/// The one that is ready goes in as Lacrax closes: the next time it opens already new.
-pub fn install_on_close(app: &AppHandle) {
+/// Lacrax starts because its new version went in with the window closed: it stays closed.
+pub fn is_back_hidden(engine: &Engine) -> bool {
+    let db = engine.db();
+    let left: Option<(String, i64)> = db.data("hidden");
+    // Only this once: whoever opens it later wants to see it.
+    let _ = db.set_data("hidden", &());
+    left.is_some_and(|(version, at)| went_in(&version, now() - at))
+}
+
+fn went_in(version: &str, ago: i64) -> bool {
+    version == env!("CARGO_PKG_VERSION") && (0..RIGHT_AFTER).contains(&ago)
+}
+
+/// The one that is ready goes in as the window closes. Returns only if nothing went in.
+pub fn install_on_close(app: &AppHandle, back: Back) {
     let wanted = app.try_state::<Arc<Engine>>().is_some_and(|e| e.db().settings().check_updates);
     let found: State<FoundUpdate> = app.state();
     if wanted && found.lock().installer.is_some() {
         // If it cannot be, this version goes on working and the next one is asked for again.
-        let _ = install(app, &found, String::new(), false);
+        let _ = install(app, &found, String::new(), back);
     }
 }
 
@@ -100,6 +128,15 @@ fn explain(e: &Error) -> Problem {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn it_comes_back_hidden_only_from_the_update_that_left_it_so() {
+        let running = env!("CARGO_PKG_VERSION");
+        assert!(went_in(running, 7_000));
+        assert!(!went_in("99.0.0", 7_000), "it was not installed in the end");
+        assert!(!went_in(running, RIGHT_AFTER), "it is the person who opens it");
+        assert!(!went_in(running, -1));
+    }
 
     #[test]
     fn a_wrong_signature_never_reads_as_a_bad_connection() {

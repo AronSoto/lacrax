@@ -121,6 +121,13 @@ export async function open({ home, complaints }, size) {
     stdio: 'ignore',
   });
   const closed = new Promise((done) => program.on('exit', done));
+  const ended = async () => {
+    const how = await Promise.race([closed, sleep(PATIENCE).then(() => 'late')]);
+    page.close();
+    if (how !== 'late') return;
+    program.kill();
+    throw new Error('Lacrax did not close');
+  };
   let page;
   while (!page) {
     if (program.exitCode !== null) throw new Error('it closed on its own: is Lacrax already open?');
@@ -269,16 +276,32 @@ export async function open({ home, complaints }, size) {
         field.value = ${JSON.stringify(value)};
         field.dispatchEvent(new Event('change', { bubbles: true }));`);
     },
-    // As a person closes it, and only the window: the agents go on
-    close: async () => {
+    // The X of the window. Whether Lacrax goes on is up to its settings: if not, nobody answers
+    pressX: () => {
       page.run(`document.querySelector('header button:last-child').click()`).catch(() => {});
-      const late = sleep(PATIENCE).then(() => 'late');
-      const how = await Promise.race([closed, late]);
-      page.close();
-      if (how === 'late') {
-        program.kill();
-        throw new Error('the window did not close');
-      }
+    },
+    isOpen: () => app.ask('plugin:window|is_visible', { label: 'main' }),
+    // What the page believes: its clocks and its drawings stop only if it knows
+    hiddenPage: () => page.run('return document.hidden'),
+    hide: async () => {
+      app.pressX();
+      await until('the window closed', async () => !(await app.isOpen()));
+    },
+    // Opening Lacrax again, with the one that is next to the clock still there
+    openAgain: async () => {
+      spawn(PROGRAM, { env: { ...process.env, LACRAX_HOME: home }, stdio: 'ignore' });
+      await until('the window back', app.isOpen);
+    },
+    // What its menu next to the clock does: that one is of Windows, and cannot be pressed from here
+    quit: async () => {
+      app.ask('quit').catch(() => {});
+      await ended();
+    },
+    ended,
+    // As if Windows had closed it: nobody gets to stop the agents
+    crash: async () => {
+      program.kill();
+      await ended();
     },
   };
   await until('the app behind its cover', () =>

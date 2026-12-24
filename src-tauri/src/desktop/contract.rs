@@ -1,6 +1,6 @@
 //! What the window and this program agree on. The types are written here once, and it reads them.
 
-use super::commands;
+use super::{Cue, commands, tray};
 use crate::{
     claude::{self, permissions},
     common, db, engine, git, github,
@@ -56,6 +56,9 @@ fn types() -> String {
         common::Reason,
         common::Problem,
         commands::ClaudeInfo,
+        tray::TrayTask,
+        tray::TrayWords,
+        Cue,
     ];
     let mut text = String::from(
         "// Written by `pnpm types` from the types that src-tauri/src/desktop/contract.rs lists\n\n",

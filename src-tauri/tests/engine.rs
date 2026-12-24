@@ -653,6 +653,57 @@ fn a_request_is_answered_once_and_a_message_is_sent_once() {
 }
 
 #[test]
+fn quitting_stops_every_agent_and_lets_none_take_its_place() {
+    let m = bench(1);
+    let asks = m.wait_for(&m.create("permission npm test").id, Status::Permission);
+    let (slow, waits) = (m.create("slow"), m.create("anything else"));
+    m.wait_for(&slow.id, Status::Running);
+    assert_eq!(m.engine.active(), 2, "one that waits its turn has no agent");
+    m.events.lock().unwrap().clear();
+    m.engine.stop_all();
+    m.engine.tick();
+    let status = |engine: &Engine, id: &str| engine.db().task(id).unwrap().status;
+    for t in [&asks, &slow] {
+        let turn = m.engine.db().turns(&t.id).unwrap().pop().unwrap();
+        assert!(!lacrax_lib::claude::is_alive(turn.pid, turn.started_at), "{}", t.title);
+        assert_eq!(status(&m.engine, &t.id), Status::Stopped);
+    }
+    assert_eq!(status(&m.engine, &waits.id), Status::Queued);
+    assert_eq!(m.engine.active(), 0);
+    let told = m.events.lock().unwrap().iter().any(|e| matches!(e, Event::Notice(_)));
+    assert!(!told, "whoever quits does not want to be told");
+
+    // The next time: what waited starts on its own, and what was stopped goes on when asked.
+    let again = open_engine(&m.dir, &m.events);
+    let until = |id: &str, wanted: Status| {
+        let t0 = Instant::now();
+        while status(&again, id) != wanted {
+            assert!(t0.elapsed() < Duration::from_secs(20), "{:?}", status(&again, id));
+            again.tick();
+            sleep(Duration::from_millis(50));
+        }
+    };
+    until(&waits.id, Status::Review);
+    assert_eq!(status(&again, &asks.id), Status::Stopped);
+    again.resume(&asks.id, Prompt::default(), "permission npm test").unwrap();
+    until(&asks.id, Status::Permission);
+}
+
+#[test]
+fn quitting_right_after_an_agent_ends_keeps_what_it_did() {
+    let m = bench(4);
+    let t = m.create("anything");
+    let turn = m.engine.db().turns(&t.id).unwrap().remove(0);
+    let t0 = Instant::now();
+    while lacrax_lib::claude::is_alive(turn.pid, turn.started_at) {
+        assert!(t0.elapsed() < Duration::from_secs(20));
+        sleep(Duration::from_millis(20));
+    }
+    m.engine.stop_all();
+    assert_eq!(m.engine.db().task(&t.id).unwrap().status, Status::Review);
+}
+
+#[test]
 fn stopping_a_task_that_just_ended_keeps_its_ending() {
     let m = bench(4);
     let t = m.create("anything");

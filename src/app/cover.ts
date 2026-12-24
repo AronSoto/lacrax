@@ -10,6 +10,8 @@ export async function uncover() {
   const cover = document.getElementById('cover');
   if (!cover || cover.dataset.leaving) return;
   cover.dataset.leaving = 'true';
+  // Next to the clock nobody sees it, and there its animation would never end.
+  if (document.hidden) return cover.remove();
   const mark = cover.querySelector('.mark')!;
   const piece = cover.querySelector('i')!;
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) {

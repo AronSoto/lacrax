@@ -34,8 +34,8 @@
 - **No answer, no permission.** If you don't reply in time or something fails, the permission is denied.
 - **Your folder changes only when you say so.** Agents work on copies, with your last commit and your `.env` files. Merging is yours to press: it never mixes with changes you have not committed, nor makes the commit for you.
 - **It uses the Claude Code you already have**, with your own session and your own plan. Lacrax never reads or stores your Claude credentials.
-- **You can close the window.** Agents keep working, and the inbox catches up when you come back.
-- **It updates without getting in your way.** A new version comes while you work and goes in when you restart or close Lacrax. Your agents keep working.
+- **You can close the window.** Lacrax stays next to the clock, your agents keep working and it lets you know when one needs you. Quitting stops them, after asking you, and you can resume them later.
+- **It updates without getting in your way.** A new version comes while you work and goes in when you close the window or press Restart. Your agents keep working.
 - **Your data stays on your machine.** No accounts, no telemetry. Claude Code still sends Anthropic what it needs to answer, as always, and a PR goes to GitHub only when you create it, after showing you where and with what words.
 
 ## Install

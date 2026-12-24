@@ -1,8 +1,9 @@
 //! What the window can ask for. `src/lib/api.ts` is its other half.
 
 use super::{
-    notices,
-    update::{self, FoundUpdate},
+    closing, diagnosis, notices,
+    tray::{self, TrayWords},
+    update::{self, Back, FoundUpdate},
     window,
 };
 use crate::{
@@ -34,6 +35,13 @@ pub fn load_state(app: AppHandle) -> Res<AppState> {
         Some(engine) => engine.load_state(),
         None => Err(app.state::<StartupProblem>().0.clone()),
     }
+}
+
+#[tauri::command(async)]
+pub fn diagnosis(app: AppHandle) -> String {
+    let engine = app.try_state::<Arc<Engine>>();
+    let trouble = app.try_state::<StartupProblem>();
+    diagnosis::write(engine.as_ref().map(|e| e.as_ref()), trouble.as_ref().map(|t| &t.0))
 }
 
 #[tauri::command(async)]
@@ -258,7 +266,7 @@ pub async fn download_update(found: State<'_, FoundUpdate>) -> Res<()> {
 /// `task` is the one that is open: it will be there again when Lacrax comes back.
 #[tauri::command(async)]
 pub fn install_update(app: AppHandle, found: State<FoundUpdate>, task: String) -> Res<()> {
-    update::install(&app, &found, task, true)
+    update::install(&app, &found, task, Back::Open)
 }
 
 #[tauri::command(async)]
@@ -266,7 +274,27 @@ pub fn dismiss_news(engine: Backend) -> Res<()> {
     engine.db().set_data("news", &())
 }
 
-/// A Windows notice, already written by the window. A click on it opens its task.
+/// Without its icon there would be no way back to a window that is closed.
+#[tauri::command(async)]
+pub fn update_tray(app: AppHandle, words: TrayWords) {
+    if tray::show(&app, words).is_err() && !tray::is_there(&app) {
+        window::show_if_hidden(&app);
+    }
+}
+
+/// Closes the window and nothing else, whatever the settings say.
+#[tauri::command(async)]
+pub fn stay_open(app: AppHandle) {
+    closing::stay(&app);
+}
+
+/// The agents stop, and Lacrax closes.
+#[tauri::command(async)]
+pub fn quit(app: AppHandle) {
+    closing::quit(&app);
+}
+
+/// A Windows notice, already written by the window. A click on it opens its task, if it has one.
 #[tauri::command(async)]
 pub fn notify(
     app: AppHandle,
@@ -278,7 +306,9 @@ pub fn notify(
     let (handle, open) = (app.clone(), task.clone());
     let on_click = move || {
         window::bring_to_front(&handle);
-        let _ = handle.emit("open-task", &open);
+        if !open.is_empty() {
+            let _ = handle.emit("open-task", &open);
+        }
     };
     notices::show(&app.config().identifier, [&task, &project, &title, &body], on_click)
         .map_err(|e| Reason::NoticeFailed.with(e))

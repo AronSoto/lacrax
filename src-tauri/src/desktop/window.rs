@@ -1,8 +1,9 @@
 //! The window: born with the color of its theme, and where the person left it.
 
+use super::tray;
 use crate::engine::Engine;
 use serde::{Deserialize, Serialize};
-use std::sync::Arc;
+use std::{sync::Arc, thread};
 use tauri::{
     AppHandle, Manager, PhysicalPosition, PhysicalSize, Theme, WebviewWindow, WebviewWindowBuilder,
     WindowEvent, window::Color,
@@ -43,9 +44,28 @@ fn main_window(app: &AppHandle) -> Option<WebviewWindow> {
 pub fn bring_to_front(app: &AppHandle) {
     if let Some(v) = main_window(app) {
         let _ = v.unminimize();
+        let _ = v.as_ref().show();
         let _ = v.show();
         let _ = v.set_focus();
     }
+}
+
+pub fn show_if_hidden(app: &AppHandle) {
+    if main_window(app).is_some_and(|v| !v.is_visible().unwrap_or(false)) {
+        bring_to_front(app);
+    }
+}
+
+pub fn hide(app: &AppHandle) {
+    if let Some(v) = main_window(app) {
+        let _ = v.hide();
+        rest(&v);
+    }
+}
+
+/// Only the web view tells the page that nobody looks: hiding its window leaves it drawing.
+fn rest(v: &WebviewWindow) {
+    let _ = v.as_ref().hide();
 }
 
 /// Before it closes, and before an update closes it.
@@ -84,6 +104,7 @@ pub fn open(
     app: &tauri::App,
     theme: &str,
     place: Option<Place>,
+    stays_hidden: bool,
     on_close: impl Fn(&AppHandle) + Send + 'static,
 ) -> tauri::Result<()> {
     // The page needs it before its first paint, and the settings take longer to arrive.
@@ -106,11 +127,22 @@ pub fn open(
         let _ = put_back(&window, place);
     }
     let handle = app.handle().clone();
-    window.on_window_event(move |e| {
-        if matches!(e, WindowEvent::CloseRequested { .. }) {
+    window.on_window_event(move |e| match e {
+        WindowEvent::CloseRequested { api, .. } => {
+            api.prevent_close();
             on_close(&handle);
         }
+        WindowEvent::ThemeChanged(_) => {
+            // Not in this thread: the icon is changed from here, and would wait for itself.
+            let app = handle.clone();
+            thread::spawn(move || tray::repaint(&app));
+        }
+        _ => {}
     });
+    if stays_hidden {
+        rest(&window);
+        return Ok(());
+    }
     window.show()?;
     window.set_focus()
 }

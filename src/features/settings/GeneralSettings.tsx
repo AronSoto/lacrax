@@ -1,16 +1,19 @@
 import { useT } from '@verbaly/react';
 import { open } from '@tauri-apps/plugin-dialog';
+import { useState } from 'react';
 import { useApp } from '@lacrax/app/context';
 import { Button } from '@lacrax/components/ui/Button';
 import { Select } from '@lacrax/components/ui/Select';
 import { api } from '@lacrax/lib/api';
 import { LANGUAGES } from '@lacrax/lib/i18n';
 import { explain } from '@lacrax/utils/problems';
+import { DiagnosisDialog } from './DiagnosisDialog';
 import { SettingRow } from './SettingRow';
 
 export function GeneralSettings() {
   const app = useApp();
   const t = useT();
+  const [isTelling, setIsTelling] = useState(false);
   const { version = '', path = '' } = app.claude ?? {};
   const chooseFile = async () => {
     const path = await open({
@@ -62,12 +65,19 @@ export function GeneralSettings() {
         />
       </SettingRow>
       <SettingRow
-        name={t`When you close the window`}
-        note={t`The agents keep working. Lacrax catches up when you open it again, but it sends no notifications while it is closed.`}
-      />
+        name={t`Stay open when you close the window`}
+        note={t`Lacrax stays next to the clock of Windows and lets you know when an agent needs you. Turned off, closing the window quits Lacrax and stops the agents, after asking you.`}
+      >
+        <input
+          type="checkbox"
+          aria-label={t`Stay open when you close the window`}
+          checked={app.settings.stay_open}
+          onChange={(e) => app.updateSettings({ stay_open: e.target.checked })}
+        />
+      </SettingRow>
       <SettingRow
         name={t`Keep Lacrax up to date`}
-        note={t`You have ${app.version}. It brings the new one from GitHub on its own, without sending your data, and puts it in when you restart or close Lacrax.`}
+        note={t`You have ${app.version}. It brings the new one from GitHub on its own, without sending your data, and puts it in when you close the window or press Restart.`}
       >
         <input
           type="checkbox"
@@ -76,6 +86,13 @@ export function GeneralSettings() {
           onChange={(e) => app.updateSettings({ check_updates: e.target.checked })}
         />
       </SettingRow>
+      <SettingRow
+        name={t`Copy a diagnosis`}
+        note={t`Versions and latest problems, to tell us about one. Without your code, your messages or the names of your projects.`}
+      >
+        <Button onClick={() => setIsTelling(true)}>{t`See and copy`}</Button>
+      </SettingRow>
+      {isTelling && <DiagnosisDialog onClose={() => setIsTelling(false)} />}
     </>
   );
 }

@@ -77,6 +77,14 @@ pub fn locate(chosen: &str) -> Res<PathBuf> {
     found.filter(|p: &PathBuf| p.is_file()).ok_or(Reason::GithubMissing.into())
 }
 
+/// Without going out to the network.
+pub fn version(gh: &Path) -> Res<String> {
+    let said = no_window(&mut Command::new(gh)).arg("--version").stdin(Stdio::null()).output();
+    let said = said.map_err(|e| Reason::GithubMissing.with(e))?.stdout;
+    let version = String::from_utf8_lossy(&said).split_whitespace().nth(2).map(str::to_owned);
+    version.ok_or(Reason::GithubSilent.into())
+}
+
 /// Asks GitHub for something. Opened in a folder of Lacrax: in a project it would read its git.
 fn ask(gh: &Path, folder: &Path, what: &str, with: Option<&Value>) -> Res<Value> {
     let mut c = Command::new(gh);

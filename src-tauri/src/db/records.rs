@@ -109,6 +109,8 @@ pub struct Settings {
     pub notify_done: bool,
     pub notify_error: bool,
     pub check_updates: bool,
+    /// Closing the window leaves Lacrax next to the clock.
+    pub stay_open: bool,
     pub sidebar_width: u32,
     pub queue_width: u32,
     /// "sidebar", "projects", "elsewhere". Not an enum: an unknown one would reset every setting.
@@ -133,6 +135,7 @@ impl Default for Settings {
             notify_done: true,
             notify_error: true,
             check_updates: true,
+            stay_open: true,
             sidebar_width: 236,
             queue_width: 340,
             folded: vec!["elsewhere".into()],

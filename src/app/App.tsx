@@ -1,6 +1,6 @@
 import { useT } from '@verbaly/react';
 import { TriangleAlert, X } from 'lucide-react';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Button } from '@lacrax/components/ui/Button';
 import { EmptyState } from '@lacrax/components/ui/EmptyState';
 import { IconButton } from '@lacrax/components/ui/IconButton';
@@ -8,8 +8,10 @@ import { ResizeHandle } from '@lacrax/components/ui/ResizeHandle';
 import { AiView } from '@lacrax/features/ais/AiView';
 import { NothingHere } from '@lacrax/features/inbox/NothingHere';
 import { Queue } from '@lacrax/features/inbox/Queue';
+import { DiagnosisDialog } from '@lacrax/features/settings/DiagnosisDialog';
 import { SettingsDialog } from '@lacrax/features/settings/SettingsDialog';
 import { CommandPalette } from '@lacrax/features/shell/CommandPalette';
+import { LeaveDialog } from '@lacrax/features/shell/LeaveDialog';
 import { NewsCard } from '@lacrax/features/shell/NewsCard';
 import { Sidebar } from '@lacrax/features/shell/Sidebar';
 import { TitleBar } from '@lacrax/features/shell/TitleBar';
@@ -28,6 +30,7 @@ export function App() {
   const t = useT();
   const { value, dialog, setDialog, finished, closeFinished, notice, error, setError } =
     useAppState();
+  const [isTelling, setIsTelling] = useState(false);
   const isReady = !!value || !!error;
   useEffect(() => {
     if (isReady) void uncover();
@@ -40,11 +43,15 @@ export function App() {
         {error ? (
           <EmptyState role="alert" title={t`Lacrax could not open`}>
             <p className="selectable">{explain(t, error)}</p>
-            {(error.reason === 'history_newer' || error.reason === 'history_migration') && (
-              <Button variant="primary" onClick={() => void api.openLink(RELEASES)}>
-                {t`See the versions`}
-              </Button>
-            )}
+            <div className={styles.choices}>
+              {(error.reason === 'history_newer' || error.reason === 'history_migration') && (
+                <Button variant="primary" onClick={() => void api.openLink(RELEASES)}>
+                  {t`See the versions`}
+                </Button>
+              )}
+              <Button onClick={() => setIsTelling(true)}>{t`Copy a diagnosis`}</Button>
+            </div>
+            {isTelling && <DiagnosisDialog onClose={() => setIsTelling(false)} />}
           </EmptyState>
         ) : (
           <EmptyState role="status">{t`Opening Lacrax…`}</EmptyState>
@@ -111,6 +118,7 @@ export function App() {
           onClose={() => setDialog('')}
         />
       )}
+      {dialog === 'leaving' && <LeaveDialog onClose={() => setDialog('')} />}
       {dialog === 'palette' && <CommandPalette onClose={() => setDialog('')} />}
     </AppContext.Provider>
   );

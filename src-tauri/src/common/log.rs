@@ -40,6 +40,13 @@ impl Log {
         true
     }
 
+    /// The last failures, as "2026-12-24 18:02 GitFailed". What does not read as one is left out.
+    pub fn last(&self, most: usize) -> Vec<String> {
+        let text = fs::read_to_string(&self.file).unwrap_or_default();
+        let all: Vec<_> = text.lines().filter_map(kind).collect();
+        all[all.len().saturating_sub(most)..].to_vec()
+    }
+
     fn append(&self, line: &str) -> std::io::Result<()> {
         if let Some(folder) = self.file.parent() {
             fs::create_dir_all(folder)?;
@@ -50,6 +57,18 @@ impl Log {
         let mut f = OpenOptions::new().create(true).append(true).open(&self.file)?;
         f.write_all(line.as_bytes())
     }
+}
+
+/// "date time offset what: Reason, detail". A detail can bring lines of its own, with anything.
+fn kind(line: &str) -> Option<String> {
+    let [date, time, offset, rest] = line.splitn(4, ' ').collect::<Vec<_>>().try_into().ok()?;
+    let is_date = date.len() == 10 && date.chars().all(|c| c.is_ascii_digit() || c == '-');
+    let hour = time.get(..5).filter(|h| h.chars().all(|c| c.is_ascii_digit() || c == ':'))?;
+    // Of a copy that something has open, what follows is free text and not the name of a problem.
+    let (what, said) = rest.split_once(": ")?;
+    let (reason, _) = said.split_once(',').filter(|_| !what.starts_with("copy of"))?;
+    let is_name = !reason.is_empty() && reason.chars().all(|c| c.is_ascii_alphabetic());
+    (is_date && offset.starts_with('+') && is_name).then(|| format!("{date} {hour} {reason}"))
 }
 
 #[cfg(test)]

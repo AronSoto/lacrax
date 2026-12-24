@@ -26,3 +26,13 @@ export function formatTokens(t: T, n: number) {
   const thousands = Math.round(n / 1000);
   return n >= 1000 ? t`${thousands}k tokens` : t`{${n} | one: # token | other: # tokens}`;
 }
+
+// In one line, and cut between two words.
+export function shorten(text: string, longest: number) {
+  const line = text.replace(/\s+/g, ' ').trim();
+  if (line.length <= longest) return line;
+  const cut = line.slice(0, longest - 1);
+  const space = cut.lastIndexOf(' ');
+  // One endless word is cut where it falls
+  return `${space > longest / 2 ? cut.slice(0, space) : cut}…`;
+}

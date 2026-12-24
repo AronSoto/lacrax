@@ -24,6 +24,9 @@ export const needsYou = (t: Task) =>
 
 export const isActive = (t: Task) => ['queued', 'running', 'permission'].includes(t.status);
 
+// Its agent is alive: at work, or waiting for a permission.
+export const hasAgent = (t: Task) => t.status === 'running' || t.status === 'permission';
+
 export const isClosed = (t: Task) => t.status === 'done' || t.status === 'cancelled';
 
 // By its files: an image adds no lines. The tasks of before only have those.
