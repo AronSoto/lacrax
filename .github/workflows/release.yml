@@ -26,13 +26,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 0 # by hand, the release commit may be some commits back
+          # by hand, the release commit may be some back. It brings the tags: what is already out
+          fetch-depth: 0
 
       - id: plan
-        shell: bash # with pipefail: if GitHub does not answer, nothing is released
         env:
           HAS_SIGNING_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
-        run: git ls-remote --tags origin | node scripts/release-plan.mjs
+        run: node scripts/release-plan.mjs
 
   ci:
     name: CI
@@ -91,8 +91,6 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write # the tag and the release
-      id-token: write # sign the provenance
-      attestations: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -104,10 +102,6 @@ jobs:
           path: out
 
       - run: cd out && sha256sum --check SHA256SUMS.txt
-
-      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
-        with:
-          subject-path: out/*.exe
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:

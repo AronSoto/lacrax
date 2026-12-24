@@ -1,4 +1,4 @@
-// Is this commit a release? git ls-remote --tags origin | node scripts/release-plan.mjs
+// Is this commit a release? node scripts/release-plan.mjs
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -11,8 +11,7 @@ const compare = (a, b) => {
   return x[0] - y[0] || x[1] - y[1] || x[2] - y[2];
 };
 
-export const tagsOf = (lsRemote) =>
-  [...lsRemote.matchAll(/refs\/tags\/v(\d+\.\d+\.\d+)$/gm)].map((match) => match[1]);
+export const tagsOf = (list) => [...list.matchAll(/^v(\d+\.\d+\.\d+)$/gm)].map((match) => match[1]);
 
 // Without both keys the installed ones could never update: better to stop before compiling
 export const keyProblem = (pubkey, hasPrivateKey) =>
@@ -57,11 +56,12 @@ export function planRelease({ version, tags, notesProblem, incomplete, wrongSour
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
   const { GITHUB_REF, GITHUB_EVENT_NAME, HAS_SIGNING_KEY } = process.env;
+  const git = (...args) => execFileSync('git', args, { encoding: 'utf8' });
   const source = {
     ref: GITHUB_REF,
     byHand: GITHUB_EVENT_NAME === 'workflow_dispatch',
     // The newest first
-    titles: execFileSync('git', ['log', '--format=%s'], { encoding: 'utf8' }).split('\n'),
+    titles: git('log', '--format=%s').split('\n'),
   };
   const notesProblem = releaseNotes(version).problem;
   const {
@@ -70,7 +70,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     problem,
   } = planRelease({
     version,
-    tags: tagsOf(readFileSync(0, 'utf8')),
+    tags: tagsOf(git('tag')),
     notesProblem,
     incomplete: incompleteRelease(source.titles[0], version, notesProblem),
     wrongSource: sourceProblem(version, source),
