@@ -31,7 +31,12 @@ export function TaskView({ task }: { task: Task }) {
   const project = app.project(task.project)?.name ?? '';
   // Its prefix is the same in every task: it is whole in the menu.
   const branch = task.branch.replace(/^lacrax\//, '');
+  // The one that is open in the changes. On coming back to them, the first one again.
   const [file, setFile] = useState('');
+  const show = (next: TabName, path = '') => {
+    if (next !== tab) setFile(path);
+    app.openTask(task.id, next);
+  };
   const thread = useLoad(task.id, () => api.conversation(task.id));
   const changes = useLoad(`${task.id} ${task.since}`, () => api.changes(task.id));
   const lastRefresh = useRef(0);
@@ -81,7 +86,7 @@ export function TaskView({ task }: { task: Task }) {
           const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
           if (!step) return;
           const i = (TABS.indexOf(tab) + step + 3) % 3;
-          app.openTask(task.id, TABS[i]);
+          show(TABS[i]!);
           (e.currentTarget.children[i] as HTMLElement).focus();
         }}
       >
@@ -93,7 +98,7 @@ export function TaskView({ task }: { task: Task }) {
             aria-controls="task-panel"
             aria-selected={tab === id}
             tabIndex={tab === id ? 0 : -1}
-            onClick={() => app.openTask(task.id, id)}
+            onClick={() => show(id)}
           >
             {tabNames[id]}
             {id === 'changes' && changes.data?.length ? ` ${changes.data.length}` : ''}
@@ -107,9 +112,8 @@ export function TaskView({ task }: { task: Task }) {
             messages={thread.data}
             error={thread.error}
             changes={changes.data ?? []}
-            openChanges={(path = '') => {
-              setFile(path);
-              app.openTask(task.id, 'changes');
+            openChanges={(path) => {
+              show('changes', path);
               // What was pressed leaves with the conversation, and the keyboard goes on from here.
               document.getElementById('tab-changes')?.focus();
             }}

@@ -120,6 +120,24 @@ test('a file it changed leads to its changes', async () => {
   expect(await screen.findByText('inside src/b.txt')).toBeTruthy();
 });
 
+test('on its own, the tab of the changes starts in the first file', async () => {
+  const { person } = await open('review', [you('Do it'), did('edit', 'b.txt'), says('Done')], {
+    list_changes: ['a.txt', 'b.txt'].map((path) => ({ path, added: 1, removed: 0 })),
+    file_diff: ({ path }: { path: string }) => [{ sign: '+', n: 1, text: `inside ${path}` }],
+    list_files: ['a.txt'],
+  });
+  const go = (name: RegExp) => person.click(screen.getByRole('tab', { name }));
+  await go(/^Changes/);
+  await person.click(await screen.findByRole('button', { name: /^b\.txt/ }));
+  expect(await screen.findByText('inside b.txt')).toBeTruthy();
+  // Pressing the tab that is open moves nothing
+  await go(/^Changes/);
+  expect(screen.getByText('inside b.txt')).toBeTruthy();
+  await go(/^Files/);
+  await go(/^Changes/);
+  expect(await screen.findByText('inside a.txt')).toBeTruthy();
+});
+
 test('a very long message is cut, and read whole when asked for', async () => {
   const long = Array.from({ length: 14 }, (_, i) => `line ${i}`).join('\n');
   const { person } = await open('review', [you(long), says('Done'), you('Thanks'), says('Sure')]);
