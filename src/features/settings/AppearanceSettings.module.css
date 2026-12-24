@@ -1,0 +1,53 @@
+.themes {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  padding: 10px 0 16px;
+  border-bottom: 1px solid var(--border);
+}
+.themes label {
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.themes label:has(:checked) {
+  border-color: var(--accent);
+}
+.name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 2px 1px;
+}
+.preview {
+  display: flex;
+  height: 70px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  overflow: hidden;
+}
+.preview span {
+  flex: 1;
+  padding: 10px;
+}
+.preview i {
+  display: block;
+  width: 60%;
+  height: 5px;
+  border-radius: 2px;
+  background: currentColor;
+}
+.preview i + i {
+  width: 85%;
+  margin-top: 7px;
+  opacity: 0.5;
+}
+/* Each one shows its own colors, whatever the theme in use is. */
+.dark {
+  background: #1a1b1e;
+  color: #e8e9eb;
+}
+.light {
+  background: #fff;
+  color: #1b1d21;
+}

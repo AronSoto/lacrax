@@ -1,15 +1,16 @@
 import { useT } from '@verbaly/react';
-import { useApp } from '../../app/context';
-import { ChangeCount } from '../../components/ChangeCount';
-import type { Task } from '../../lib/api';
-import { formatMoment, formatTokens } from '../../lib/format';
-import { modelName } from '../../lib/tasks';
+import { useApp } from '@lacrax/app/context';
+import type { Task } from '@lacrax/lib/api';
+import { formatMoment, formatTokens } from '@lacrax/utils/format';
+import { modelName } from '@lacrax/utils/tasks';
+import { ChangeCount } from './ChangeCount';
+import styles from './TaskFacts.module.css';
 
 export function TaskFacts({ task }: { task: Task }) {
   const app = useApp();
   const t = useT();
   return (
-    <dl className="facts">
+    <dl className={styles.facts}>
       <dt>{t`Project`}</dt>
       <dd>{app.project(task.project)?.name}</dd>
       <dt>{t`Branch`}</dt>

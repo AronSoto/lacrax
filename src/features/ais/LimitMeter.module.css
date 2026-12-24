@@ -1,0 +1,9 @@
+.words {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.meter {
+  margin-top: 5px;
+}

@@ -1,0 +1,69 @@
+.code {
+  flex: 1;
+  overflow: auto;
+  padding: 8px 0;
+  line-height: 1.6;
+}
+.code > div {
+  display: flex;
+  min-width: max-content;
+}
+.number {
+  flex: 0 0 52px;
+  padding-right: 14px;
+  text-align: right;
+  color: var(--muted);
+  user-select: none;
+}
+.sign {
+  flex: 0 0 16px;
+  user-select: none;
+}
+.line {
+  white-space: pre;
+  padding-right: 20px;
+}
+.added {
+  background: var(--added-background);
+}
+.removed {
+  background: var(--removed-background);
+}
+.gap {
+  height: 9px;
+  margin: 6px 0;
+  border-block: 1px solid var(--border);
+  background: var(--sidebar);
+}
+.rest {
+  padding: 10px 52px;
+}
+/* These names are of highlight.js. */
+.line :global(.hljs-keyword),
+.line :global(.hljs-literal),
+.line :global(.hljs-built_in),
+.line :global(.hljs-selector-tag),
+.line :global(.hljs-meta) {
+  color: var(--code-keyword);
+}
+.line :global(.hljs-string),
+.line :global(.hljs-regexp),
+.line :global(.hljs-addition) {
+  color: var(--code-string);
+}
+.line :global(.hljs-number),
+.line :global(.hljs-symbol),
+.line :global(.hljs-attr) {
+  color: var(--code-number);
+}
+.line :global(.hljs-title),
+.line :global(.hljs-name),
+.line :global(.hljs-type),
+.line :global(.hljs-section) {
+  color: var(--code-name);
+}
+.line :global(.hljs-comment),
+.line :global(.hljs-quote) {
+  color: var(--muted);
+  font-style: italic;
+}

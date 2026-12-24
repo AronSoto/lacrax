@@ -1,0 +1,14 @@
+.models {
+  padding: 6px 0 10px;
+  border-bottom: 1px solid var(--border);
+}
+.models legend {
+  padding: 12px 0 2px;
+  font-weight: 500;
+}
+.models label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 0;
+}

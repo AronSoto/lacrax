@@ -1,11 +1,16 @@
 import { useT } from '@verbaly/react';
 import { useEffect, useRef, useState } from 'react';
-import { useApp } from '../../app/context';
-import { StatusIcon } from '../../components/StatusIcon';
-import { api, type Task } from '../../lib/api';
-import { useDraft } from '../../lib/drafts';
-import { explain, toProblem } from '../../lib/problems';
-import { isEdit, requestTitle } from '../../lib/tasks';
+import { useApp } from '@lacrax/app/context';
+import { StatusIcon } from '@lacrax/components/StatusIcon';
+import { Button } from '@lacrax/components/ui/Button';
+import { FormField } from '@lacrax/components/ui/FormField';
+import { Input } from '@lacrax/components/ui/Input';
+import { useDraft } from '@lacrax/hooks/useDraft';
+import { api, type Task } from '@lacrax/lib/api';
+import { classes } from '@lacrax/utils/classes';
+import { explain, toProblem } from '@lacrax/utils/problems';
+import { isEdit, requestTitle } from '@lacrax/utils/tasks';
+import styles from './DecisionCard.module.css';
 
 let lastDecision = 0;
 
@@ -101,13 +106,13 @@ export function DecisionCard({
     <section
       ref={card}
       tabIndex={-1}
-      className={`panel decision ${flat ? 'flat' : ''}`}
+      className={classes('panel', styles.decision, flat && styles.flat)}
       aria-label={t`Pending decision`}
       aria-busy={busy}
       data-settled={settled || undefined}
     >
-      <i className="corner" aria-hidden />
-      <h3 className="request" style={{ margin: 0 }}>
+      <i className={classes('piece', styles.corner)} aria-hidden />
+      <h3 className={styles.request}>
         <StatusIcon status={task.status} />
         <span className="selectable">{title}</span>
       </h3>
@@ -115,17 +120,17 @@ export function DecisionCard({
       {task.status === 'permission' && (
         <>
           {d.everywhere && (
-            <p className="scope">{t`It changes every match in the file, not only one.`}</p>
+            <p className={styles.scope}>{t`It changes every match in the file, not only one.`}</p>
           )}
           <div
-            className="preview code selectable"
+            className={classes(styles.preview, 'code selectable')}
             tabIndex={0}
             role="region"
             aria-label={t`Contents of the request`}
           >
             {isEdit(d)
               ? d.code?.split('\n').map((l, i) => (
-                  <div key={i} className={{ '+': 'added', '-': 'removed' }[l[0]!]}>
+                  <div key={i} className={{ '+': 'green', '-': 'red' }[l[0]!]}>
                     {l}
                   </div>
                 ))
@@ -133,10 +138,8 @@ export function DecisionCard({
           </div>
           {d.detail && <p className="selectable">{d.detail}</p>}
           {denying && (
-            <label>
-              {t`What it should do instead (optional)`}
-              <input
-                className="field"
+            <FormField label={t`What it should do instead (optional)`} className={styles.instead}>
+              <Input
                 autoFocus
                 value={text}
                 onChange={(e) => write(e.target.value)}
@@ -147,50 +150,47 @@ export function DecisionCard({
                   }
                 }}
               />
-            </label>
+            </FormField>
           )}
-          <div className="actions">
+          <div className={styles.actions}>
             {denying ? (
               <>
-                <button
-                  className="button primary"
+                <Button
+                  variant="primary"
                   disabled={busy}
                   onClick={() => void answerPermission(false)}
                 >
                   {t`Deny`}
-                </button>
-                <button className="button" onClick={() => setDenying(false)}>
-                  {t`Back`}
-                </button>
+                </Button>
+                <Button onClick={() => setDenying(false)}>{t`Back`}</Button>
               </>
             ) : (
               <>
-                <button
-                  className="button primary"
+                <Button
+                  variant="primary"
                   disabled={busy}
                   onClick={() => void answerPermission(true)}
                 >
                   {t`Allow`}
-                </button>
-                <button className="button" disabled={busy} onClick={() => setDenying(true)}>
+                </Button>
+                <Button disabled={busy} onClick={() => setDenying(true)}>
                   {t`Deny`}
-                </button>
+                </Button>
                 {d.command && (
-                  <button
-                    className="button"
+                  <Button
                     disabled={busy}
                     title={t`Only this exact command, in ${project}`}
                     onClick={() => void answerPermission(true, true)}
                   >
                     {t`Always allow`}
-                  </button>
+                  </Button>
                 )}
               </>
             )}
             <span className="grow" />
-            <button className="button quiet" disabled={busy} onClick={onStop}>
+            <Button variant="quiet" disabled={busy} onClick={onStop}>
               {t`Stop`}
-            </button>
+            </Button>
           </div>
         </>
       )}
@@ -198,47 +198,48 @@ export function DecisionCard({
       {task.status === 'question' && (
         <>
           {!!d.options?.length && (
-            <div className="actions">
+            <div className={styles.actions}>
               {d.options.map((o) => (
-                <button key={o} className="button" disabled={busy} onClick={() => void reply(o)}>
+                <Button key={o} disabled={busy} onClick={() => void reply(o)}>
                   {o}
-                </button>
+                </Button>
               ))}
             </div>
           )}
           <form
+            className={styles.answer}
             onSubmit={(e) => {
               e.preventDefault();
               if (text.trim()) void reply(text);
             }}
           >
-            <input
-              className="field grow"
+            <Input
+              className="grow"
               aria-label={t`Another answer`}
               placeholder={t`Another answer`}
               value={text}
               onChange={(e) => write(e.target.value)}
             />
-            <button className="button" disabled={busy || !text.trim()}>
+            <Button type="submit" disabled={busy || !text.trim()}>
               {t`Answer`}
-            </button>
-            <button type="button" className="button quiet" disabled={busy} onClick={onWrite}>
+            </Button>
+            <Button variant="quiet" disabled={busy} onClick={onWrite}>
               {t`With an image`}
-            </button>
+            </Button>
           </form>
         </>
       )}
 
       {task.status === 'review' && (
         <>
-          <div className="actions">
+          <div className={styles.actions}>
             {hasChanges && !flat && (
-              <button className="button primary" onClick={() => app.openTask(task.id, 'changes')}>
+              <Button variant="primary" onClick={() => app.openTask(task.id, 'changes')}>
                 {t`See changes`}
-              </button>
+              </Button>
             )}
-            <button
-              className={`button ${hasChanges && !flat ? '' : 'primary'}`}
+            <Button
+              variant={hasChanges && !flat ? undefined : 'primary'}
               disabled={busy}
               onClick={() =>
                 void run(
@@ -248,10 +249,10 @@ export function DecisionCard({
               }
             >
               {t`Mark as done`}
-            </button>
-            <button className="button quiet" disabled={busy} onClick={onWrite}>
+            </Button>
+            <Button variant="quiet" disabled={busy} onClick={onWrite}>
               {t`Ask for adjustments`}
-            </button>
+            </Button>
           </div>
         </>
       )}
@@ -259,9 +260,9 @@ export function DecisionCard({
       {task.status === 'stopped' && (
         <>
           <p className="selectable">{explain(t, toProblem(d))}</p>
-          <div className="actions">
-            <button
-              className="button primary"
+          <div className={styles.actions}>
+            <Button
+              variant="primary"
               disabled={busy}
               onClick={() =>
                 void run(
@@ -271,9 +272,8 @@ export function DecisionCard({
               }
             >
               {t`Resume`}
-            </button>
-            <button
-              className="button"
+            </Button>
+            <Button
               disabled={busy}
               onClick={() =>
                 void run(
@@ -285,10 +285,10 @@ export function DecisionCard({
               }
             >
               {t`Cancel task`}
-            </button>
-            <button className="button quiet" disabled={busy} onClick={onWrite}>
+            </Button>
+            <Button variant="quiet" disabled={busy} onClick={onWrite}>
               {t`Write to the agent`}
-            </button>
+            </Button>
           </div>
         </>
       )}

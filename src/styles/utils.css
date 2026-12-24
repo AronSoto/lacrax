@@ -1,0 +1,91 @@
+/* The classes many files write, and nothing else: what one component wears lives next to it. */
+.selectable {
+  user-select: text;
+  cursor: auto;
+}
+.code {
+  font-family: var(--font-code);
+  font-size: 12.5px;
+  font-variant-ligatures: none;
+}
+.muted {
+  color: var(--muted);
+}
+.truncate {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.grow {
+  flex: 1;
+  min-width: 0;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.brand-text {
+  color: var(--brand-text);
+}
+.amber {
+  color: var(--amber);
+}
+.blue {
+  color: var(--accent);
+}
+.green {
+  color: var(--green);
+}
+.red {
+  color: var(--red);
+}
+/* What waits for the person: the corner that the logo is missing. */
+.piece {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  background: var(--brand);
+}
+/* The box where the person acts on a task. */
+.panel {
+  max-width: 812px;
+  margin: 0 auto;
+  border: 1px solid var(--field);
+  border-radius: 8px;
+  background: var(--panel);
+}
+.spin {
+  animation: spin 1s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spin {
+    animation-duration: 4s;
+  }
+}
+/* In the sidebar of a narrow window: gone, or only for a screen reader. */
+@media (max-width: 1060px) {
+  .wide-only {
+    display: none;
+  }
+  .label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}

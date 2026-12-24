@@ -1,7 +1,14 @@
 import { createContext, useContext } from 'react';
-import type { AppState, ClaudeInfo, ExternalSession, Project, Settings, Task } from '../lib/api';
-import type { Problem } from '../lib/problems';
-import type { Group, ViewName } from '../lib/queue';
+import type {
+  AppState,
+  ClaudeInfo,
+  ExternalSession,
+  Project,
+  Settings,
+  Task,
+} from '@lacrax/lib/api';
+import type { Problem } from '@lacrax/utils/problems';
+import type { Group, ViewName } from '@lacrax/utils/queue';
 
 export type TabName = 'conversation' | 'changes' | 'files';
 

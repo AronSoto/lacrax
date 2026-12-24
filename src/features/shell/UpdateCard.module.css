@@ -1,0 +1,53 @@
+.update {
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-l);
+}
+.update h2 {
+  font-size: var(--text-m);
+  font-weight: 600;
+  color: var(--text);
+}
+.update p {
+  margin: 4px 0 10px;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+/* For the narrow window, where there is no room for words. */
+.actions svg {
+  display: none;
+}
+.coming {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  font-size: var(--text-s);
+}
+@media (max-width: 1060px) {
+  .update {
+    padding: 0;
+    border: 0;
+  }
+  .update h2,
+  .update p {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .actions button {
+    width: 100%;
+  }
+  .actions svg {
+    display: block;
+  }
+  .actions .changes {
+    display: none;
+  }
+}

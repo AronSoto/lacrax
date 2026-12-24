@@ -1,8 +1,10 @@
 import { useT } from '@verbaly/react';
 import { useMemo, useState } from 'react';
-import { useApp } from '../../app/context';
-import { Dialog } from '../../components/Dialog';
-import { statusLabels } from '../../lib/tasks';
+import { useApp } from '@lacrax/app/context';
+import { Dialog } from '@lacrax/components/ui/Dialog';
+import { classes } from '@lacrax/utils/classes';
+import { statusLabels } from '@lacrax/utils/tasks';
+import styles from './CommandPalette.module.css';
 
 const fold = (s: string) => s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
 
@@ -56,9 +58,10 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
     }
   };
   return (
-    <Dialog name={t`Search`} width={560} className="palette" onClose={onClose}>
+    <Dialog name={t`Search`} width={560} onClose={onClose}>
       <input
         autoFocus
+        className={styles.search}
         role="combobox"
         aria-expanded
         aria-controls="palette"
@@ -83,25 +86,23 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
           }
         }}
       />
-      <ul id="palette" role="listbox" aria-label={t`Results`}>
+      <ul id="palette" className={styles.results} role="listbox" aria-label={t`Results`}>
         {results.map((x, k) => (
           <li
             key={k}
             id={`palette-${k}`}
             role="option"
             aria-selected={k === n}
-            className="option"
+            className={styles.result}
             onMouseMove={() => setIndex(k)}
             onClick={() => runEntry(x)}
           >
             <span className="grow truncate">{x.name}</span>
-            <span className="kind">{x.kind}</span>
+            <span className={styles.kind}>{x.kind}</span>
           </li>
         ))}
         {!results.length && (
-          <li className="muted" style={{ padding: 12 }}>
-            {t`Nothing matches “${query}”.`}
-          </li>
+          <li className={classes(styles.nothing, 'muted')}>{t`Nothing matches “${query}”.`}</li>
         )}
       </ul>
     </Dialog>

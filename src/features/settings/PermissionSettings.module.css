@@ -1,0 +1,18 @@
+.title {
+  margin-top: 16px;
+  font-weight: 500;
+}
+.allowed {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  min-height: 44px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+}
+.allowed:last-child {
+  border-bottom: 0;
+}
+.command {
+  overflow-wrap: anywhere;
+}

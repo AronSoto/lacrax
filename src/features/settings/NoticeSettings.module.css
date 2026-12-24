@@ -1,0 +1,14 @@
+.about {
+  padding: 10px 0 4px;
+}
+.notice {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  min-height: 44px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+.notice:last-child {
+  border-bottom: 0;
+}

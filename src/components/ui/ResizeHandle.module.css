@@ -1,0 +1,14 @@
+.handle {
+  flex: 0 0 5px;
+  margin: 0 -2px;
+  z-index: 2;
+  cursor: col-resize;
+  background: transparent;
+  transition: background var(--fast);
+}
+.handle:hover,
+.handle:focus-visible,
+.dragging {
+  background: var(--accent);
+  outline: 0;
+}

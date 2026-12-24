@@ -1,12 +1,18 @@
 import { useT } from '@verbaly/react';
 import { X } from 'lucide-react';
 import { useState } from 'react';
-import { useApp } from '../../app/context';
-import { Dialog } from '../../components/Dialog';
-import { api } from '../../lib/api';
-import { explain, type Problem, toProblem } from '../../lib/problems';
-import { emptyPrompt } from '../../lib/tasks';
+import { useApp } from '@lacrax/app/context';
+import { Button } from '@lacrax/components/ui/Button';
+import { Dialog } from '@lacrax/components/ui/Dialog';
+import { FormField } from '@lacrax/components/ui/FormField';
+import { IconButton } from '@lacrax/components/ui/IconButton';
+import { Select } from '@lacrax/components/ui/Select';
+import { api } from '@lacrax/lib/api';
+import { classes } from '@lacrax/utils/classes';
+import { explain, type Problem, toProblem } from '@lacrax/utils/problems';
+import { emptyPrompt } from '@lacrax/utils/tasks';
 import { Composer } from './Composer';
+import styles from './NewTaskDialog.module.css';
 
 export function NewTaskDialog({ onClose }: { onClose: () => void }) {
   const app = useApp();
@@ -33,31 +39,25 @@ export function NewTaskDialog({ onClose }: { onClose: () => void }) {
   };
   return (
     <Dialog name={t`New task`} width={680} onClose={onClose}>
-      <div className="form">
-        <div className="row" style={{ justifyContent: 'space-between' }}>
-          <h2 style={{ fontSize: 15, fontWeight: 600 }}>{t`New task`}</h2>
-          <button className="icon-button" aria-label={t`Close`} onClick={onClose}>
+      <div className={styles.form}>
+        <div className={styles.header}>
+          <h2>{t`New task`}</h2>
+          <IconButton name={t`Close`} onClick={onClose}>
             <X size={16} />
-          </button>
+          </IconButton>
         </div>
         {app.projects.length ? (
           <>
-            <label>
-              {t`Project`}
-              <select
-                className="field"
+            <FormField label={t`Project`} className={styles.project}>
+              <Select
+                options={app.projects.map((p) => [p.id, p.name])}
                 value={project}
                 onChange={(e) => setProject(e.target.value)}
-              >
-                {app.projects.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <div className="composer" style={{ marginTop: 8 }}>
+              />
+            </FormField>
+            <div className={styles.prompt}>
               <Composer
+                tall
                 prompt={prompt}
                 onChange={setPrompt}
                 send={() => void create()}
@@ -66,22 +66,22 @@ export function NewTaskDialog({ onClose }: { onClose: () => void }) {
               />
             </div>
             {error && (
-              <p className="red selectable" role="alert" style={{ marginTop: 10 }}>
+              <p className={classes(styles.note, 'red selectable')} role="alert">
                 {explain(t, error)}
               </p>
             )}
-            <p className="muted" style={{ marginTop: 10 }}>
+            <p className={classes(styles.note, 'muted')}>
               {t`It will work on a separate copy of the project: your last commit and your .env files. It will not see what you have not committed.`}
             </p>
           </>
         ) : (
           <>
-            <p className="muted" style={{ margin: '10px 0 14px' }}>
+            <p className={classes(styles.first, 'muted')}>
               {t`First add a project: the folder of a git repository.`}
             </p>
-            <button className="button primary" onClick={() => void app.addProject()}>
+            <Button variant="primary" onClick={() => void app.addProject()}>
               {t`Choose folder`}
-            </button>
+            </Button>
           </>
         )}
       </div>

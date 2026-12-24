@@ -1,12 +1,16 @@
 import { useT } from '@verbaly/react';
 import { FileText, Folder } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { EmptyState } from '../../components/EmptyState';
-import { api, type DiffLine, type FileChange, type Task } from '../../lib/api';
-import { useLoad } from '../../lib/hooks';
-import { explain } from '../../lib/problems';
-import { isClosed } from '../../lib/tasks';
+import { EmptyState } from '@lacrax/components/ui/EmptyState';
+import { Option } from '@lacrax/components/ui/Option';
+import { useLoad } from '@lacrax/hooks/useLoad';
+import { api, type DiffLine, type FileChange, type Task } from '@lacrax/lib/api';
+import { classes } from '@lacrax/utils/classes';
+import { explain } from '@lacrax/utils/problems';
+import { isClosed } from '@lacrax/utils/tasks';
 import { CodeLines } from './CodeLines';
+import { Explorer } from './Explorer';
+import styles from './Files.module.css';
 
 interface TreeNode {
   name: string;
@@ -71,21 +75,22 @@ export function Files({ task, changes }: { task: Task; changes: FileChange[] }) 
         n.children && (expanded[n.path] ?? [...touched].some((r) => r.startsWith(n.path + '/')));
       return n.children ? (
         <div key={n.path}>
-          <button
-            className="option muted"
+          <Option
+            dense
+            className="muted"
             style={indent}
             aria-expanded={isOpen}
             onClick={() => setExpanded({ ...expanded, [n.path]: !isOpen })}
           >
             <Folder size={16} aria-hidden />
             <span className="truncate">{n.name}</span>
-          </button>
+          </Option>
           {isOpen && renderNodes(n.children, depth + 1)}
         </div>
       ) : (
-        <button
+        <Option
           key={n.path}
-          className="option"
+          dense
           style={indent}
           title={n.path}
           aria-current={n.path === selected}
@@ -98,47 +103,38 @@ export function Files({ task, changes }: { task: Task; changes: FileChange[] }) 
               M
             </span>
           )}
-        </button>
+        </Option>
       );
     });
   return (
-    <>
-      <nav className="tree" aria-label={t`Project files`}>
-        {list.data ? (
+    <Explorer
+      listName={t`Project files`}
+      name={t`File`}
+      path={selected}
+      note={t`Read only`}
+      list={
+        list.data ? (
           renderNodes(tree, 0)
         ) : (
-          <p className="muted" style={{ padding: 10 }}>
-            {t`Loading…`}
+          <p className={classes(styles.loading, 'muted')}>{t`Loading…`}</p>
+        )
+      }
+    >
+      {!selected ? (
+        <EmptyState title={t`Choose a file`}>
+          <p>
+            {isClosed(task)
+              ? t`It is shown as the agent left it.`
+              : t`It is shown as the agent has it in its working copy.`}
           </p>
-        )}
-      </nav>
-      <section className="viewer" aria-label={t`File`}>
-        {!selected ? (
-          <EmptyState title={t`Choose a file`}>
-            <p>
-              {isClosed(task)
-                ? t`It is shown as the agent left it.`
-                : t`It is shown as the agent has it in its working copy.`}
-            </p>
-          </EmptyState>
-        ) : (
-          <>
-            <div className="file-path">
-              <span className="grow code selectable truncate" title={selected}>
-                {selected}
-              </span>
-              <span className="muted">{t`Read only`}</span>
-            </div>
-            {text.error ? (
-              <p className="empty muted">{explain(t, text.error)}</p>
-            ) : text.data === undefined ? (
-              <p className="empty muted">{t`Loading…`}</p>
-            ) : (
-              <CodeLines lines={lines} path={selected} />
-            )}
-          </>
-        )}
-      </section>
-    </>
+        </EmptyState>
+      ) : text.error ? (
+        <EmptyState>{explain(t, text.error)}</EmptyState>
+      ) : text.data === undefined ? (
+        <EmptyState>{t`Loading…`}</EmptyState>
+      ) : (
+        <CodeLines lines={lines} path={selected} />
+      )}
+    </Explorer>
   );
 }

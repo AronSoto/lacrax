@@ -1,6 +1,9 @@
 import { useT } from '@verbaly/react';
 import { open } from '@tauri-apps/plugin-dialog';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useBackendEvent } from '@lacrax/hooks/useBackendEvent';
+import { useMedia } from '@lacrax/hooks/useMedia';
+import { useOneAtATime } from '@lacrax/hooks/useOneAtATime';
 import {
   api,
   type AppState,
@@ -8,12 +11,11 @@ import {
   type ExternalSession,
   type Notice,
   type Task,
-} from '../lib/api';
-import { useBackendEvent, useMedia, useOneAtATime } from '../lib/hooks';
-import { applyLanguage } from '../lib/i18n';
-import { noticeWords } from '../lib/notices';
-import { type Problem, toProblem } from '../lib/problems';
-import { queue, type ViewName } from '../lib/queue';
+} from '@lacrax/lib/api';
+import { applyLanguage } from '@lacrax/lib/i18n';
+import { noticeWords } from '@lacrax/utils/notices';
+import { type Problem, toProblem } from '@lacrax/utils/problems';
+import { queue, type ViewName } from '@lacrax/utils/queue';
 import type { AppValue, DialogName, TabName } from './context';
 
 // Enough to see the piece go into its place before the next decision takes it.

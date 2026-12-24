@@ -1,8 +1,8 @@
 import { render, screen } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
-import { AppContext, type AppValue } from '../../app/context';
-import { showOrb } from '../../lib/orbs';
-import { account, state, task } from '../../test/backend';
+import { AppContext, type AppValue } from '@lacrax/app/context';
+import { showOrb } from '@lacrax/lib/orbs';
+import { account, state, task } from '@lacrax/test/backend';
 import { AiRow } from './AiRow';
 
 vi.mock('../../lib/orbs', () => ({ showOrb: vi.fn(() => () => {}) }));

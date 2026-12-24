@@ -1,10 +1,12 @@
 import { useT } from '@verbaly/react';
 import { type KeyboardEvent, useRef } from 'react';
-import { useApp } from '../../app/context';
-import { StatusIcon } from '../../components/StatusIcon';
-import { formatDuration, formatMoment } from '../../lib/format';
-import { useNow } from '../../lib/hooks';
-import { isClosed, needsYou, taskLine } from '../../lib/tasks';
+import { useApp } from '@lacrax/app/context';
+import { StatusIcon } from '@lacrax/components/StatusIcon';
+import { useNow } from '@lacrax/hooks/useNow';
+import { classes } from '@lacrax/utils/classes';
+import { formatDuration, formatMoment } from '@lacrax/utils/format';
+import { isClosed, needsYou, taskLine } from '@lacrax/utils/tasks';
+import styles from './Queue.module.css';
 
 // Every task to choose from. The one that is chosen opens next to it.
 export function Queue({ width }: { width: number }) {
@@ -37,7 +39,7 @@ export function Queue({ width }: { width: number }) {
   return (
     <nav
       ref={container}
-      className="queue"
+      className={classes(styles.queue, app.settings.density === 'compact' && styles.compact)}
       aria-label={t`Tasks`}
       style={{ width }}
       onKeyDown={moveSelection}
@@ -53,6 +55,7 @@ export function Queue({ width }: { width: number }) {
             <button
               key={task.id}
               data-id={task.id}
+              className={styles.task}
               title={task.title}
               aria-current={app.selected?.id === task.id}
               onClick={() => app.openTask(task.id)}
@@ -62,8 +65,8 @@ export function Queue({ width }: { width: number }) {
               <small>
                 {isClosed(task) ? formatMoment(task.since) : formatDuration(t, now - task.since)}
               </small>
-              <span className="line truncate">{taskLine(t, task)}</span>
-              {needsYou(task) && <i className="piece" aria-hidden />}
+              <span className={classes(styles.line, 'truncate')}>{taskLine(t, task)}</span>
+              {needsYou(task) && <i className={classes('piece', styles.piece)} aria-hidden />}
             </button>
           ))}
         </section>

@@ -1,12 +1,17 @@
 import { useT } from '@verbaly/react';
 import { Paperclip, X } from 'lucide-react';
 import { type ClipboardEvent, useRef } from 'react';
-import { useApp } from '../../app/context';
-import type { ImageAttachment, Prompt } from '../../lib/api';
-import type { Problem } from '../../lib/problems';
-import { effortFor, effortsOf } from '../../lib/ais';
-import { permissionModes } from '../../lib/tasks';
+import { useApp } from '@lacrax/app/context';
+import { Button } from '@lacrax/components/ui/Button';
+import { IconButton } from '@lacrax/components/ui/IconButton';
+import { Select } from '@lacrax/components/ui/Select';
+import type { ImageAttachment, Prompt } from '@lacrax/lib/api';
+import { effortFor, effortsOf } from '@lacrax/utils/ais';
+import { classes } from '@lacrax/utils/classes';
+import type { Problem } from '@lacrax/utils/problems';
+import { permissionModes } from '@lacrax/utils/tasks';
 import { ModelMenu } from './ModelMenu';
+import styles from './Composer.module.css';
 
 const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];
 
@@ -31,6 +36,7 @@ export function Composer({
   placeholder,
   note,
   autoFocus,
+  tall,
   onBack,
 }: {
   prompt: Prompt;
@@ -40,6 +46,7 @@ export function Composer({
   placeholder: string;
   note?: string;
   autoFocus?: boolean;
+  tall?: boolean;
   // Where it took the place of something else.
   onBack?: () => void;
 }) {
@@ -62,6 +69,7 @@ export function Composer({
   };
   return (
     <div
+      className={classes('panel', styles.composer)}
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
         e.preventDefault();
@@ -69,28 +77,27 @@ export function Composer({
       }}
     >
       {prompt.images.length > 0 && (
-        <div className="attachments">
+        <div className={styles.images}>
           {prompt.images.map((image, i) => {
             const n = i + 1;
             return (
               <div key={i}>
                 <img src={`data:${image.mime};base64,${image.data}`} alt={t`Attached image ${n}`} />
-                <button
-                  type="button"
-                  className="icon-button"
-                  aria-label={t`Remove image ${n}`}
+                <IconButton
+                  name={t`Remove image ${n}`}
                   onClick={() =>
                     onChange({ ...prompt, images: prompt.images.filter((_, j) => j !== i) })
                   }
                 >
                   <X size={12} />
-                </button>
+                </IconButton>
               </div>
             );
           })}
         </div>
       )}
       <textarea
+        className={classes(styles.text, tall && styles.tall)}
         autoFocus={autoFocus}
         aria-label={t`Instruction for the agent`}
         placeholder={placeholder}
@@ -105,7 +112,7 @@ export function Composer({
           if (e.key === 'Escape' && !e.nativeEvent.isComposing) onBack?.();
         }}
       />
-      <div className="toolbar">
+      <div className={styles.toolbar}>
         <input
           ref={fileInput}
           type="file"
@@ -117,15 +124,13 @@ export function Composer({
             e.target.value = '';
           }}
         />
-        <button
-          type="button"
-          className="icon-button"
-          aria-label={t`Attach an image`}
+        <IconButton
+          name={t`Attach an image`}
           title={t`Attach an image`}
           onClick={() => fileInput.current?.click()}
         >
           <Paperclip size={16} />
-        </button>
+        </IconButton>
         <ModelMenu
           note={note}
           value={prompt.model}
@@ -134,45 +139,29 @@ export function Composer({
             onChange({ ...prompt, model, effort });
           }}
         />
-        <select
-          className="field quiet"
+        <Select
+          variant="quiet"
           aria-label={t`Effort`}
+          options={effortsOf(t, app.account, prompt.model)}
           value={prompt.effort}
           onChange={(e) => onChange({ ...prompt, effort: e.target.value })}
-        >
-          {effortsOf(t, app.account, prompt.model).map(([v, n]) => (
-            <option key={v} value={v}>
-              {n}
-            </option>
-          ))}
-        </select>
-        <select
-          className="field quiet"
+        />
+        <Select
+          variant="quiet"
           aria-label={t`Permissions`}
+          options={permissionModes(t)}
           value={prompt.permissions}
           onChange={(e) => onChange({ ...prompt, permissions: e.target.value })}
-        >
-          {permissionModes(t).map(([v, n]) => (
-            <option key={v} value={v}>
-              {n}
-            </option>
-          ))}
-        </select>
+        />
         <span className="grow" />
         {onBack && (
-          <button type="button" className="button quiet" onClick={onBack}>
+          <Button variant="quiet" onClick={onBack}>
             {t`Back`}
-          </button>
+          </Button>
         )}
-        <button
-          type="button"
-          className="button primary"
-          disabled={!prompt.text.trim()}
-          title="Enter"
-          onClick={send}
-        >
+        <Button variant="primary" disabled={!prompt.text.trim()} title="Enter" onClick={send}>
           {submitLabel}
-        </button>
+        </Button>
       </div>
     </div>
   );

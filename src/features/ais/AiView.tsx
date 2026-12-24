@@ -1,19 +1,22 @@
 import { useT } from '@verbaly/react';
 import { LoaderCircle } from 'lucide-react';
-import { useApp } from '../../app/context';
-import { AiOrb } from '../../components/AiOrb';
-import { LimitMeter } from '../../components/LimitMeter';
-import { aiState, modelsOf } from '../../lib/ais';
-import { api } from '../../lib/api';
-import { useLoad, useNow } from '../../lib/hooks';
-import { explain } from '../../lib/problems';
-import { modelLabel } from '../../lib/tasks';
+import { useApp } from '@lacrax/app/context';
+import { AiOrb } from '@lacrax/components/AiOrb';
+import { Button } from '@lacrax/components/ui/Button';
+import { useLoad } from '@lacrax/hooks/useLoad';
+import { useNow } from '@lacrax/hooks/useNow';
+import { api } from '@lacrax/lib/api';
+import { aiState, modelsOf } from '@lacrax/utils/ais';
+import { explain } from '@lacrax/utils/problems';
+import { modelLabel } from '@lacrax/utils/tasks';
+import { LimitMeter } from './LimitMeter';
+import styles from './AiView.module.css';
 
 // The accounts the agents work with: what is left in each, and how their models do.
 export function AiView() {
   const t = useT();
   return (
-    <section className="ais" aria-labelledby="ais">
+    <section className={styles.ais} aria-labelledby="ais">
       <h1 id="ais">{t`Your AIs`}</h1>
       <p className="muted">{t`The accounts your agents work with, and what is left in each one.`}</p>
       <ClaudeCard />
@@ -33,7 +36,7 @@ function ClaudeCard() {
   const signedOut = !missing && account && !account.signed_in;
   const problem = missing ?? accountError;
   return (
-    <article className="ai-card">
+    <article className={styles.card}>
       <header>
         <AiOrb ai="claude" state={aiState(app, now)} size={38} />
         <div className="grow">
@@ -44,7 +47,7 @@ function ClaudeCard() {
               : account?.email || (account ? t`It pays by use, with a key.` : 'Claude Code')}
           </p>
         </div>
-        {account?.plan && !signedOut && <span className="chip">{account.plan}</span>}
+        {account?.plan && !signedOut && <span className={styles.plan}>{account.plan}</span>}
       </header>
       {!missing &&
         !signedOut &&
@@ -59,24 +62,20 @@ function ClaudeCard() {
       )}
       <footer>
         {missing && (
-          <button className="button primary" onClick={() => app.openDialog('settings')}>
+          <Button variant="primary" onClick={() => app.openDialog('settings')}>
             {t`Open settings`}
-          </button>
+          </Button>
         )}
         {signedOut && (
-          <button className="button primary" onClick={() => void app.run(api.signIn)}>
+          <Button variant="primary" onClick={() => void app.run(api.signIn)}>
             {t`Sign in`}
-          </button>
+          </Button>
         )}
         {!missing && (
-          <button
-            className="button"
-            disabled={app.checkingAccount}
-            onClick={() => void app.refreshAccount()}
-          >
+          <Button disabled={app.checkingAccount} onClick={() => void app.refreshAccount()}>
             {app.checkingAccount && <LoaderCircle size={14} className="spin" aria-hidden />}
             {app.checkingAccount ? t`Checking…` : t`Check now`}
-          </button>
+          </Button>
         )}
         {!missing && !signedOut && (
           <span className="muted">{t`Checking spends nothing of your plan.`}</span>
@@ -99,7 +98,7 @@ function Models() {
         first: 0,
       });
   return (
-    <div className="table">
+    <div className={styles.table}>
       <table>
         <thead>
           <tr>

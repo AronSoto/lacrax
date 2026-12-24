@@ -1,0 +1,59 @@
+.text {
+  overflow-wrap: anywhere;
+}
+.text > * + * {
+  margin-top: 10px;
+}
+.text ul,
+.text ol {
+  padding-left: 22px;
+}
+.text ul {
+  list-style: disc;
+}
+.text li + li {
+  margin-top: 3px;
+}
+.text h1,
+.text h2,
+.text h3,
+.text h4 {
+  font-size: 15px;
+  font-weight: 600;
+  margin-top: 16px;
+}
+.text code {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--raised);
+  font: 12.5px var(--font-code);
+}
+.text pre {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--sidebar);
+  overflow: auto;
+}
+.text pre code {
+  padding: 0;
+  background: none;
+}
+.text a {
+  color: var(--accent);
+}
+.text table {
+  border-collapse: collapse;
+}
+.text th,
+.text td {
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  text-align: left;
+}
+.text blockquote {
+  margin: 0;
+  padding-left: 12px;
+  border-left: 2px solid var(--border);
+  color: var(--muted);
+}

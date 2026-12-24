@@ -1,4 +1,4 @@
-import type { AiState } from './ais';
+import type { AiState } from '@lacrax/utils/ais';
 import fragment from './orb.frag?raw';
 
 // How each AI looks. Another one is five colors, and a seed that folds its films differently.

@@ -1,7 +1,7 @@
 import { emit } from '@tauri-apps/api/event';
 import { mockIPC, mockWindows } from '@tauri-apps/api/mocks';
 import { act } from '@testing-library/react';
-import type { Account, AppState, Prompt, Settings, Status, Task } from '../lib/api';
+import type { Account, AppState, Prompt, Settings, Status, Task } from '@lacrax/lib/api';
 
 export const settings: Settings = {
   theme: 'dark',

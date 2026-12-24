@@ -43,7 +43,7 @@ for (let round = 0; round < 4; round++) {
     if (Date.now() - start > 20000) throw new Error('the window never got ready');
     const page = await connect(PORT).catch(() => null);
     ready = await page
-      ?.run(`return !!document.querySelector('.sidebar') && !document.getElementById('cover')`)
+      ?.run(`return !!document.querySelector('aside') && !document.getElementById('cover')`)
       .catch(() => false);
     page?.close();
     if (!ready) await sleep(15);

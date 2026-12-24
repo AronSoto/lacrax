@@ -1,0 +1,26 @@
+.search {
+  width: 100%;
+  height: 48px;
+  padding: 0 16px;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  outline: 0;
+  background: transparent;
+  font-size: 15px;
+}
+.results {
+  max-height: 380px;
+  padding: 6px;
+  overflow: auto;
+}
+.result {
+  composes: option from '../../components/ui/Option.module.css';
+}
+.kind {
+  font-size: var(--text-s);
+  font-weight: 400;
+  color: var(--muted);
+}
+.nothing {
+  padding: 12px;
+}

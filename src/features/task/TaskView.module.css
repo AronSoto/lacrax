@@ -1,0 +1,69 @@
+.task {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.header {
+  padding: 12px 16px 0 20px;
+}
+.header h1 {
+  font-size: var(--text-xl);
+  font-weight: 600;
+}
+.about {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  margin-top: 2px;
+}
+.about b {
+  font-weight: 500;
+  color: var(--text);
+}
+.factsButton {
+  anchor-name: --facts;
+}
+.facts {
+  width: 320px;
+  margin: 4px 0 0;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
+  color: inherit;
+  box-shadow: var(--shadow);
+  position-anchor: --facts;
+  inset: auto;
+  top: anchor(bottom);
+  right: anchor(right);
+}
+.tabs {
+  display: flex;
+  gap: 22px;
+  margin-top: 4px;
+  padding: 0 20px;
+  border-bottom: 1px solid var(--border);
+}
+.tabs button {
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--muted);
+}
+.tabs button:hover {
+  color: var(--text);
+}
+.tabs button[aria-selected='true'] {
+  border-color: var(--text);
+  color: var(--text);
+  font-weight: 500;
+}
+.part {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}

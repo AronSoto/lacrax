@@ -1,16 +1,21 @@
 import { useT } from '@verbaly/react';
 import { Info } from 'lucide-react';
 import { useRef } from 'react';
-import { type TabName, useApp } from '../../app/context';
-import { StatusIcon } from '../../components/StatusIcon';
-import { api, type Task } from '../../lib/api';
-import { useBackendEvent, useLoad } from '../../lib/hooks';
-import { isClosed, modelName, statusLabels } from '../../lib/tasks';
+import { type TabName, useApp } from '@lacrax/app/context';
+import { StatusIcon } from '@lacrax/components/StatusIcon';
+import { Button } from '@lacrax/components/ui/Button';
+import { IconButton } from '@lacrax/components/ui/IconButton';
+import { useBackendEvent } from '@lacrax/hooks/useBackendEvent';
+import { useLoad } from '@lacrax/hooks/useLoad';
+import { api, type Task } from '@lacrax/lib/api';
+import { classes } from '@lacrax/utils/classes';
+import { isClosed, modelName, statusLabels } from '@lacrax/utils/tasks';
 import { Changes } from './Changes';
 import { Conversation } from './Conversation';
 import { Dock } from './Dock';
 import { Files } from './Files';
 import { TaskFacts } from './TaskFacts';
+import styles from './TaskView.module.css';
 
 const TABS: TabName[] = ['conversation', 'changes', 'files'];
 
@@ -36,30 +41,30 @@ export function TaskView({ task }: { task: Task }) {
   });
 
   return (
-    <main className="task">
-      <header>
+    <main className={styles.task}>
+      <header className={styles.header}>
         <div className="row">
           <h1 className="grow truncate selectable" title={task.title}>
             {task.title}
           </h1>
-          <button
-            className="icon-button"
-            aria-label={t`Task facts`}
+          <IconButton
+            className={styles.factsButton}
+            name={t`Task facts`}
             title={t`Task facts`}
             popoverTarget="task-facts"
           >
             <Info size={16} />
-          </button>
-          <div id="task-facts" popover="auto" className="popover">
+          </IconButton>
+          <div id="task-facts" popover="auto" className={styles.facts}>
             <TaskFacts task={task} />
           </div>
           {hasCopy && (
-            <button className="button" onClick={() => void app.run(() => api.openEditor(task.id))}>
+            <Button onClick={() => void app.run(() => api.openEditor(task.id))}>
               {t`Open in ${editor}`}
-            </button>
+            </Button>
           )}
         </div>
-        <p className="about muted">
+        <p className={classes(styles.about, 'muted')}>
           <span className="row">
             <StatusIcon status={task.status} />
             <b>{statusLabels(t)[task.status]}</b>
@@ -71,7 +76,7 @@ export function TaskView({ task }: { task: Task }) {
         </p>
       </header>
       <div
-        className="tabs"
+        className={styles.tabs}
         role="tablist"
         aria-label={t`Parts of the task`}
         onKeyDown={(e) => {
@@ -97,7 +102,7 @@ export function TaskView({ task }: { task: Task }) {
           </button>
         ))}
       </div>
-      <div className="explorer" role="tabpanel" id="task-panel" aria-labelledby={`tab-${tab}`}>
+      <div className={styles.part} role="tabpanel" id="task-panel" aria-labelledby={`tab-${tab}`}>
         {tab === 'conversation' && (
           <Conversation task={task} messages={thread.data} error={thread.error} />
         )}

@@ -1,10 +1,13 @@
 import { useT } from '@verbaly/react';
-import { useApp } from '../../app/context';
-import { AiOrb } from '../../components/AiOrb';
-import { MeterBar } from '../../components/LimitMeter';
-import { aiState, leftOf, tightest } from '../../lib/ais';
-import { formatMoment } from '../../lib/format';
-import { useNow } from '../../lib/hooks';
+import { useApp } from '@lacrax/app/context';
+import { AiOrb } from '@lacrax/components/AiOrb';
+import { Meter } from '@lacrax/components/ui/Meter';
+import { Option } from '@lacrax/components/ui/Option';
+import { useNow } from '@lacrax/hooks/useNow';
+import { aiState, leftOf, tightest } from '@lacrax/utils/ais';
+import { classes } from '@lacrax/utils/classes';
+import { formatMoment } from '@lacrax/utils/format';
+import styles from './AiRow.module.css';
 
 // At the foot of the sidebar: whether it is connected, and what is left before it stops.
 export function AiRow() {
@@ -24,8 +27,8 @@ export function AiRow() {
           ? [t`{${left}:percent} left`, 'muted']
           : [t`Back ${moment}`, 'amber'];
   return (
-    <button
-      className="option ai-row"
+    <Option
+      className={styles.row}
       title={`Claude: ${state}`}
       aria-current={app.view === 'ais'}
       onClick={() => app.showView('ais')}
@@ -34,10 +37,10 @@ export function AiRow() {
       <span className="grow label">Claude</span>
       <span className={`wide-only ${tone}`}>{state}</span>
       {left !== undefined && tone !== 'red' && (
-        <span className="wide-only bar">
-          <MeterBar name={t`What is left of Claude`} left={left} />
+        <span className={classes(styles.bar, 'wide-only')}>
+          <Meter className={styles.meter} name={t`What is left of Claude`} left={left} />
         </span>
       )}
-    </button>
+    </Option>
   );
 }

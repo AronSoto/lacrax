@@ -1,0 +1,58 @@
+.sidebar {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 12px 8px 8px;
+  background: var(--sidebar);
+  border-right: 1px solid var(--border);
+  overflow-y: auto;
+}
+.sidebar > * {
+  flex: none;
+}
+.sidebar > .space {
+  flex: 1 0 0;
+}
+.title {
+  font-size: var(--text-s);
+  font-weight: 500;
+  color: var(--muted);
+}
+.titleRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 28px;
+  padding-left: 10px;
+}
+.aisTitle {
+  padding: 0 10px 4px;
+}
+.session {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 28px;
+  padding: 0 10px;
+}
+.none {
+  padding: 0 10px;
+}
+@media (max-width: 1060px) {
+  .sidebar {
+    width: 52px !important;
+    padding-inline: 6px;
+  }
+  .sidebar + [role='separator'] {
+    display: none;
+  }
+  .sidebar button {
+    justify-content: center;
+    gap: 4px;
+    padding: 0;
+  }
+  .views :global(.grow) {
+    flex: none;
+  }
+}

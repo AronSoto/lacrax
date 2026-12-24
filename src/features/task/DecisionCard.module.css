@@ -1,0 +1,78 @@
+.decision {
+  position: relative;
+  padding: 14px 16px;
+}
+/* The piece the logo is missing: it goes into its corner when the person decides. */
+.corner {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  width: 14px;
+  height: 14px;
+  transition:
+    transform 240ms cubic-bezier(0.5, 0, 0.1, 1),
+    opacity 100ms 160ms;
+}
+.decision[data-settled] .corner {
+  opacity: 0;
+  transform: translate(-6px, 6px);
+}
+.request {
+  display: flex;
+  gap: 8px;
+  font-size: var(--text-l);
+  font-weight: 600;
+}
+.request svg {
+  margin-top: 1px;
+}
+.preview {
+  max-height: min(260px, 26vh);
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--sidebar);
+  font-size: 13px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+.decision > p {
+  margin-top: 10px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.decision > .scope {
+  color: var(--text);
+  font-weight: 500;
+}
+.answer {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+.instead {
+  margin-top: 12px;
+}
+/* Next to the code, in one line. */
+.flat {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 10px 14px;
+}
+.flat .request {
+  flex: 1;
+}
+.flat .actions {
+  margin: 0;
+}

@@ -1,10 +1,12 @@
 import { useT } from '@verbaly/react';
 import { LoaderCircle } from 'lucide-react';
 import { useLayoutEffect, useRef } from 'react';
-import { AgentText } from '../../components/AgentText';
-import type { Message, Task } from '../../lib/api';
-import { explain, type Problem } from '../../lib/problems';
-import { verbFor } from '../../lib/tasks';
+import { AgentText } from '@lacrax/components/AgentText';
+import type { Message, Task } from '@lacrax/lib/api';
+import { classes } from '@lacrax/utils/classes';
+import { explain, type Problem } from '@lacrax/utils/problems';
+import { verbFor } from '@lacrax/utils/tasks';
+import styles from './Conversation.module.css';
 
 export function Conversation({
   task,
@@ -25,7 +27,7 @@ export function Conversation({
   const last = messages?.at(-1);
   return (
     <div
-      className="scroll"
+      className={styles.scroll}
       ref={container}
       tabIndex={-1}
       onScroll={(e) => {
@@ -33,7 +35,7 @@ export function Conversation({
         atBottom.current = c.scrollHeight - c.scrollTop - c.clientHeight < 60;
       }}
     >
-      <div className="thread">
+      <div className={styles.thread}>
         {error && (
           <p className="red" role="alert">
             {explain(t, error)}
@@ -58,7 +60,7 @@ function MessageItem({ message: x, lastRefresh }: { message: Message; lastRefres
   const t = useT();
   if (x.kind === 'user')
     return (
-      <div className="user selectable">
+      <div className={classes(styles.user, 'selectable')}>
         {x.text}
         {x.images > 0 && (
           <small>{t`{${x.images} | one: # image attached | other: # images attached}`}</small>
@@ -72,7 +74,7 @@ function MessageItem({ message: x, lastRefresh }: { message: Message; lastRefres
     time: t`Nobody answered in time, so it was denied.`,
   }[x.denied ?? 'nobody'];
   return (
-    <details className="action">
+    <details className={styles.action}>
       <summary>
         <span>{verbFor(t, x)}</span>
         <span className={`grow code truncate ${x.error && !denial ? 'red' : ''}`} title={x.text}>

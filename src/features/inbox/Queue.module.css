@@ -1,0 +1,67 @@
+.queue {
+  flex: none;
+  padding: 0 8px 16px;
+  border-right: 1px solid var(--border);
+  overflow-y: auto;
+}
+.queue h1 {
+  padding: 14px 8px 0;
+  font-size: var(--text-xl);
+  font-weight: 600;
+}
+.queue h2 {
+  display: flex;
+  justify-content: space-between;
+  padding: 14px 8px 6px;
+  font-size: var(--text-s);
+  font-weight: 500;
+  color: var(--muted);
+}
+.queue h2 span {
+  font-weight: 400;
+}
+.task {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px 10px;
+  width: 100%;
+  padding: 9px 8px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  text-align: left;
+  transition: background var(--fast);
+}
+.compact .task {
+  padding-block: 5px;
+}
+.task:hover {
+  background: var(--panel);
+}
+.task[aria-current='true'] {
+  background: var(--selected);
+}
+.task b {
+  font-weight: 500;
+}
+.task small {
+  font-size: var(--text-s);
+  color: var(--muted);
+}
+.line {
+  grid-column: 2;
+  font-size: var(--text-s);
+  color: var(--muted);
+}
+.piece {
+  justify-self: end;
+}
+@media (max-width: 900px) {
+  .queue {
+    width: 250px !important;
+  }
+  .queue + [role='separator'] {
+    display: none;
+  }
+}

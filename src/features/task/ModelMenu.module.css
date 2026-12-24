@@ -1,0 +1,29 @@
+.model {
+  position: relative;
+}
+.menu {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 0;
+  z-index: 5;
+  width: 290px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
+  box-shadow: var(--shadow);
+}
+.menu p {
+  margin-top: 4px;
+  padding: 8px 10px 4px;
+  border-top: 1px solid var(--border);
+  font-size: var(--text-s);
+  color: var(--muted);
+}
+.choice {
+  padding: 7px 10px;
+}
+.choice b {
+  display: block;
+  font-weight: 500;
+}

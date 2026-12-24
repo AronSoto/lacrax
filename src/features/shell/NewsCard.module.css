@@ -1,0 +1,19 @@
+.news {
+  max-height: 40%;
+  padding: 12px 20px 14px;
+  border-bottom: 1px solid var(--border);
+  background: var(--panel);
+  overflow: auto;
+}
+.news h2 {
+  font-size: 15px;
+  font-weight: 600;
+}
+.notes {
+  max-width: 760px;
+  margin-top: 6px;
+}
+/* The notes come with the title of their section, which here says nothing. */
+.notes h3 {
+  display: none;
+}

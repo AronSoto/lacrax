@@ -2,10 +2,10 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { expect, test, vi } from 'vitest';
-import { AppContext, type AppValue } from '../../app/context';
-import type { Prompt } from '../../lib/api';
-import { toProblem } from '../../lib/problems';
-import { account, emptyPrompt } from '../../test/backend';
+import { AppContext, type AppValue } from '@lacrax/app/context';
+import type { Prompt } from '@lacrax/lib/api';
+import { account, emptyPrompt } from '@lacrax/test/backend';
+import { toProblem } from '@lacrax/utils/problems';
 import { Composer } from './Composer';
 
 function open(onBack?: () => void) {

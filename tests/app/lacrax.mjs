@@ -189,7 +189,7 @@ export async function open({ home, complaints }, size) {
     decide: async (name, times) => {
       await press(name, times);
       await until(`"${name}" settled`, () =>
-        page.run(`return !document.querySelector('.decision[aria-busy=true]')`),
+        page.run(`return !document.querySelector('[aria-busy=true]')`),
       );
       await sleep(750);
     },
@@ -252,7 +252,7 @@ export async function open({ home, complaints }, size) {
     },
     // As a person closes it, and only the window: the agents go on
     close: async () => {
-      page.run(`document.querySelector('.icon-button.close').click()`).catch(() => {});
+      page.run(`document.querySelector('header button:last-child').click()`).catch(() => {});
       const late = sleep(PATIENCE).then(() => 'late');
       const how = await Promise.race([closed, late]);
       page.close();
@@ -263,7 +263,7 @@ export async function open({ home, complaints }, size) {
     },
   };
   await until('the app behind its cover', () =>
-    page.run(`return !document.getElementById('cover') && !!document.querySelector('.app')`),
+    page.run(`return !document.getElementById('cover') && !!document.querySelector('header')`),
   );
   return app;
 }

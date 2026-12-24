@@ -1,0 +1,12 @@
+.select {
+  height: var(--control);
+  padding: 0 6px;
+  border: 1px solid var(--field);
+  border-radius: var(--radius);
+  background: var(--background);
+  user-select: text;
+}
+.select[data-variant='quiet'] {
+  border-color: var(--border);
+  background: var(--panel);
+}

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import type { AiState } from './ais';
+import type { AiState } from '@lacrax/utils/ais';
 
 const media = Object.assign(new EventTarget(), { matches: false });
 let surface: HTMLCanvasElement;

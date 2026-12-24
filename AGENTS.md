@@ -32,10 +32,13 @@ node scripts/version.mjs       # the version, and whether every file agrees
 
 ## Layout
 
-- `src/`: the interface.
+- `src/`: the interface. A file of another folder is brought from the top, as `@lacrax/utils/tasks`, never with `../`.
   - `app/`: the shell of the window, the cover it opens with (`cover.ts`), its state (`useAppState`) and the context every screen reads (`useApp`).
-  - `features/`: one folder per part of the product (`inbox`, `task`, `ais`, `settings`, `shell`). `components/`: pieces that more than one feature uses.
-  - `lib/`: `api.ts` (the only door to the backend), `backend.ts` (what crosses it, written by `pnpm types`), hooks, what was written and not sent (`drafts.ts`), the language (`i18n.ts`), the glass sphere of each AI (`orbs.ts` and its shader, `orb.frag`), and how the queue, tasks, notices, AIs, problems and dates read. `test/`: what the tests share. `styles/`: `tokens.css` and one file per area.
+  - `features/`: one folder per part of the product (`inbox`, `task`, `ais`, `settings`, `shell`). A piece starts here, and moves to `components/` when a second feature uses it.
+  - `components/`: the pieces of Lacrax that more than one feature uses. `components/ui/`: the primitives (`Button`, `Dialog`, `Select`), which know nothing of Lacrax.
+  - `hooks/`: one per file. `utils/`: what only calculates, without React: how the queue, tasks, notices, AIs, problems and dates read.
+  - `lib/`: `api.ts` (the only door to the backend), `backend.ts` (what crosses it, written by `pnpm types`), the language (`i18n.ts`) and the glass sphere of each AI (`orbs.ts` and its shader, `orb.frag`). `test/`: what the tests share.
+  - Styles live next to their component, in `Name.module.css`. `styles/` is what belongs to everybody: `tokens.css` (every color, size and duration), `base.css` (elements, never a class), `utils.css` (the few classes many files write) and `cover.css`.
 - `src-tauri/src/`: the backend, one folder per job. `lib.rs` starts it and lists its commands.
   - `engine/` creates tasks, watches their processes and decides their status. It knows nothing of the window. `turns.rs`: what the person asks for. `watch.rs`: the watcher, and what it starts. `conversation.rs`: what was said. `copies.rs`: closing a task, whose work goes to its branch and whose copy goes away. `helper.rs`: the copy of the program that answers permissions.
   - `claude/` is the only place that knows Claude Code: `cli.rs` launches it, `events.rs` reads what it says, `account.rs` asks it for the account, its models and what is left of the plan, and `permissions.rs` is the permission hook, which is the program itself: `lacrax.exe permission ...`.
@@ -56,6 +59,7 @@ node scripts/version.mjs       # the version, and whether every file agrees
 - **Each task works in its own worktree**, on its own `lacrax/<name>` branch. The person's checkout is never touched, nor any other branch. Closing the task saves there what was pending and deletes the copy, with what git ignores in it: **if it could not be saved, nothing is deleted**.
 - **A change to a table is a new step at the end of `MIGRATIONS`** (`db/history.rs`), with its test. A published step is never edited: someone already ran it.
 - **One path per job.** All git goes through `git/`, every call to Claude through `claude/`, every call from the window through `api.ts`. Extend the path; never add a second one.
+- **A component dresses only what it writes itself.** The primitives take a `variant`, and the gap with a neighbor is set by whoever holds both. ESLint keeps who can use whom, and `scripts/check-styles.mjs` finds a style nobody wears.
 - **What an agent sends is untrusted**: texts, paths and commands are shown, never rendered as HTML nor run.
 - **What crosses between the window and Rust has its type in Rust**, listed in `contract.rs`. After changing one, `pnpm types`; a kind the window has no words for does not compile.
 - **Every behavior change has a test, and a test that guards a fix was seen failing** without it before it is trusted.
@@ -64,7 +68,7 @@ node scripts/version.mjs       # the version, and whether every file agrees
 
 - **Everything in English**: code, comments, documents and the texts of the interface, which are written where they are used, inside `` t`...` ``. Plain words: "task" and not "run", "copy" and not "worktree".
 - **Every text has its Spanish** in `locales/es.json`, through [Verbaly](https://verbaly.dev): `pnpm texts` extracts what is new, and `pnpm check` fails while a translation is missing. Name the function `t` and nothing else `t` next to it.
-- **The backend never writes a sentence for the person.** It sends a `Reason` (`common/problem.rs`) or a kind, and the window gives it its words (`src/lib/problems.ts`, `src/lib/tasks.ts`).
+- **The backend never writes a sentence for the person.** It sends a `Reason` (`common/problem.rs`) or a kind, and the window gives it its words (`src/utils/problems.ts`, `src/utils/tasks.ts`).
 - **A comment is one line of at most 100 characters**, and only for a constraint the code cannot show. The longer why goes to the changelog.
 - **No em dash and no en dash** anywhere: use a comma, a colon, parentheses or a new sentence.
 - **An error says what happened and what to do.** A button says what it does.

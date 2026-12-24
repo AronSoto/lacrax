@@ -1,7 +1,7 @@
 import { cleanup } from '@testing-library/react';
 import { clearMocks } from '@tauri-apps/api/mocks';
 import { afterEach, beforeEach } from 'vitest';
-import { applyLanguage } from '../lib/i18n';
+import { applyLanguage } from '@lacrax/lib/i18n';
 
 beforeEach(() => applyLanguage('en'));
 afterEach(async () => {

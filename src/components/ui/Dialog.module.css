@@ -1,0 +1,12 @@
+.dialog {
+  width: calc(100% - 40px);
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-l);
+  background: var(--background);
+  color: inherit;
+  box-shadow: var(--shadow);
+}
+.dialog::backdrop {
+  background: var(--scrim);
+}

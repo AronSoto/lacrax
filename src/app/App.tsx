@@ -1,24 +1,27 @@
 import { useT } from '@verbaly/react';
 import { TriangleAlert, X } from 'lucide-react';
 import { useEffect } from 'react';
-import { ResizeHandle } from '../components/ResizeHandle';
-import { AiView } from '../features/ais/AiView';
-import { NothingHere } from '../features/inbox/NothingHere';
-import { Queue } from '../features/inbox/Queue';
-import { SettingsDialog } from '../features/settings/SettingsDialog';
-import { CommandPalette } from '../features/shell/CommandPalette';
-import { NewsCard } from '../features/shell/NewsCard';
-import { Sidebar } from '../features/shell/Sidebar';
-import { TitleBar } from '../features/shell/TitleBar';
-import { NewTaskDialog } from '../features/task/NewTaskDialog';
-import { TaskView } from '../features/task/TaskView';
-import { api } from '../lib/api';
-import { explain } from '../lib/problems';
+import { Button } from '@lacrax/components/ui/Button';
+import { EmptyState } from '@lacrax/components/ui/EmptyState';
+import { IconButton } from '@lacrax/components/ui/IconButton';
+import { ResizeHandle } from '@lacrax/components/ui/ResizeHandle';
+import { AiView } from '@lacrax/features/ais/AiView';
+import { NothingHere } from '@lacrax/features/inbox/NothingHere';
+import { Queue } from '@lacrax/features/inbox/Queue';
+import { SettingsDialog } from '@lacrax/features/settings/SettingsDialog';
+import { CommandPalette } from '@lacrax/features/shell/CommandPalette';
+import { NewsCard } from '@lacrax/features/shell/NewsCard';
+import { Sidebar } from '@lacrax/features/shell/Sidebar';
+import { TitleBar } from '@lacrax/features/shell/TitleBar';
+import { NewTaskDialog } from '@lacrax/features/task/NewTaskDialog';
+import { TaskView } from '@lacrax/features/task/TaskView';
+import { api } from '@lacrax/lib/api';
+import { RELEASES } from '@lacrax/utils/links';
+import { explain } from '@lacrax/utils/problems';
 import { AppContext } from './context';
 import { uncover } from './cover';
 import { useAppState } from './useAppState';
-
-const RELEASES = 'https://github.com/AronSoto/lacrax/releases';
+import styles from './App.module.css';
 
 export function App() {
   const t = useT();
@@ -30,32 +33,29 @@ export function App() {
 
   if (!value) {
     return (
-      <div className="app">
+      <div className={styles.app}>
         <TitleBar />
-        <div className="empty" role={error ? 'alert' : 'status'}>
-          {error ? (
-            <>
-              <h2>{t`Lacrax could not open`}</h2>
-              <p className="selectable">{explain(t, error)}</p>
-              {(error.reason === 'history_newer' || error.reason === 'history_migration') && (
-                <button className="button primary" onClick={() => void api.openLink(RELEASES)}>
-                  {t`See the versions`}
-                </button>
-              )}
-            </>
-          ) : (
-            t`Opening Lacrax…`
-          )}
-        </div>
+        {error ? (
+          <EmptyState role="alert" title={t`Lacrax could not open`}>
+            <p className="selectable">{explain(t, error)}</p>
+            {(error.reason === 'history_newer' || error.reason === 'history_migration') && (
+              <Button variant="primary" onClick={() => void api.openLink(RELEASES)}>
+                {t`See the versions`}
+              </Button>
+            )}
+          </EmptyState>
+        ) : (
+          <EmptyState role="status">{t`Opening Lacrax…`}</EmptyState>
+        )}
       </div>
     );
   }
   const { groups, selected, settings } = value;
   return (
     <AppContext.Provider value={value}>
-      <div className={`app ${settings.density}`}>
+      <div className={styles.app}>
         <TitleBar />
-        <div className="body">
+        <div className={styles.body}>
           <Sidebar width={settings.sidebar_width} />
           <ResizeHandle
             name={t`Width of the sidebar`}
@@ -64,25 +64,21 @@ export function App() {
             max={360}
             onChange={(n) => value.updateSettings({ sidebar_width: n })}
           />
-          <div className="main-area">
+          <div className={styles.main}>
             {error && (
-              <div className="error-banner" role="alert">
+              <div className={styles.error} role="alert">
                 <TriangleAlert size={16} className="red" aria-hidden />
                 <span className="grow selectable">{explain(t, error)}</span>
-                <button
-                  className="icon-button"
-                  aria-label={t`Close notice`}
-                  onClick={() => setError(null)}
-                >
+                <IconButton name={t`Close notice`} onClick={() => setError(null)}>
                   <X size={16} />
-                </button>
+                </IconButton>
               </div>
             )}
             <NewsCard />
             {value.view === 'ais' ? (
               <AiView />
             ) : groups.length > 0 && selected ? (
-              <div className="body">
+              <div className={styles.body}>
                 <Queue width={settings.queue_width} />
                 <ResizeHandle
                   name={t`Width of the list`}
@@ -98,7 +94,7 @@ export function App() {
             )}
           </div>
         </div>
-        <div className="toast" role="status">
+        <div className={styles.toast} role="status">
           {notice}
         </div>
       </div>

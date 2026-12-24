@@ -1,8 +1,8 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, test, vi } from 'vitest';
-import type { AppState, Decision, Message } from '../lib/api';
-import { account, backend, failure, permission, settings, state, task } from '../test/backend';
+import type { AppState, Decision, Message } from '@lacrax/lib/api';
+import { account, backend, failure, permission, settings, state, task } from '@lacrax/test/backend';
 import { App } from './App';
 
 // Clicks wait 700 ms after a decision: this clock moves on its own, and never back between tests
@@ -203,7 +203,7 @@ test('the decision is outside what scrolls, so nothing moves it under the click'
   });
   expect(await screen.findByText('Loading the conversation…')).toBeTruthy();
   const button = decision().getByRole('button', { name: 'Allow' });
-  expect(button.closest('.scroll')).toBeNull();
+  expect(button.closest('[role=tabpanel]')).toBeNull();
   await act(async () => answer([]));
   expect(button.isConnected).toBe(true);
 });

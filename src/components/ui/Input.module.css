@@ -1,0 +1,8 @@
+.input {
+  height: var(--control);
+  padding: 0 10px;
+  border: 1px solid var(--field);
+  border-radius: var(--radius);
+  background: var(--background);
+  user-select: text;
+}

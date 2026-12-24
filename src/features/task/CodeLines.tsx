@@ -1,7 +1,9 @@
 import { useT } from '@verbaly/react';
 import hljs from 'highlight.js/lib/common';
 import { useMemo } from 'react';
-import type { DiffLine } from '../../lib/api';
+import type { DiffLine } from '@lacrax/lib/api';
+import { classes } from '@lacrax/utils/classes';
+import styles from './CodeLines.module.css';
 
 const MAX_LINES = 4000;
 
@@ -41,30 +43,30 @@ export function CodeLines({
   );
   return (
     <div
-      className="code-lines code selectable"
+      className={classes(styles.code, 'code selectable')}
       tabIndex={0}
       role="region"
       aria-label={t`Contents of ${path}`}
     >
       {rows.map((l, i) =>
         l.sign === '@' ? (
-          i > 0 && <div key={i} className="gap" />
+          i > 0 && <div key={i} className={styles.gap} />
         ) : (
-          <div key={i} className={{ '+': 'added', '-': 'removed', ' ': '' }[l.sign]}>
-            <span className="number" aria-hidden>
+          <div key={i} className={{ '+': styles.added, '-': styles.removed, ' ': '' }[l.sign]}>
+            <span className={styles.number} aria-hidden>
               {l.n}
             </span>
-            {diff && <span className="sign">{l.sign}</span>}
+            {diff && <span className={styles.sign}>{l.sign}</span>}
             {l.html === null ? (
-              <span className="line">{l.text}</span>
+              <span className={styles.line}>{l.text}</span>
             ) : (
-              <span className="line" dangerouslySetInnerHTML={{ __html: l.html }} />
+              <span className={styles.line} dangerouslySetInnerHTML={{ __html: l.html }} />
             )}
           </div>
         ),
       )}
       {lines.length > MAX_LINES && (
-        <p className="muted" style={{ padding: '10px 52px' }}>
+        <p className={classes(styles.rest, 'muted')}>
           {t`Showing ${MAX_LINES} lines of ${lines.length}. Open the rest in your editor.`}
         </p>
       )}

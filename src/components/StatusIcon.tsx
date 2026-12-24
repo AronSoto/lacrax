@@ -8,7 +8,7 @@ import {
   Lock,
   TriangleAlert,
 } from 'lucide-react';
-import type { Status } from '../lib/api';
+import type { Status } from '@lacrax/lib/api';
 
 const ICONS = {
   queued: [Clock, 'muted'],

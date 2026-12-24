@@ -1,8 +1,8 @@
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, test, vi } from 'vitest';
-import { AppContext, type AppValue } from '../../app/context';
-import { backend, failure, settings, task } from '../../test/backend';
+import { AppContext, type AppValue } from '@lacrax/app/context';
+import { backend, failure, settings, task } from '@lacrax/test/backend';
 import { UpdateCard } from './UpdateCard';
 
 function open(answers: Record<string, unknown>, check_updates = true) {

@@ -1,10 +1,13 @@
 import { useT } from '@verbaly/react';
 import { LoaderCircle, RotateCw } from 'lucide-react';
 import { useEffect, useEffectEvent, useState } from 'react';
-import { useApp } from '../../app/context';
-import { api } from '../../lib/api';
-import { explain, type Problem, toProblem } from '../../lib/problems';
-import { releasePage } from './NewsCard';
+import { useApp } from '@lacrax/app/context';
+import { Button } from '@lacrax/components/ui/Button';
+import { api } from '@lacrax/lib/api';
+import { classes } from '@lacrax/utils/classes';
+import { releasePage } from '@lacrax/utils/links';
+import { explain, type Problem, toProblem } from '@lacrax/utils/problems';
+import styles from './UpdateCard.module.css';
 
 const EVERY = 6 * 60 * 60 * 1000;
 // What the frame of the logo takes to be drawn: `cover-draw` in cover.css
@@ -58,7 +61,7 @@ export function UpdateCard() {
   if (!enabled || !version || stage === 'none') return null;
   if (stage === 'bringing')
     return (
-      <p className="update-on-its-way row muted" role="status">
+      <p className={classes(styles.coming, 'muted')} role="status">
         <LoaderCircle size={14} className="spin" aria-hidden />
         <span className="label">{t`Getting ${version} ready`}</span>
       </p>
@@ -66,7 +69,7 @@ export function UpdateCard() {
   if (stage === 'restarting') return <UpdatingCover version={version} />;
   const problem = typeof stage === 'object' ? stage : null;
   return (
-    <section className="update" aria-label={t`New version`}>
+    <section className={styles.update} aria-label={t`New version`}>
       <h2>{problem ? `Lacrax ${version}` : t`Lacrax ${version} is ready`}</h2>
       {problem ? (
         <p className="red selectable" role="alert">
@@ -77,21 +80,21 @@ export function UpdateCard() {
           {t`It takes a few seconds and your agents keep working. If not now, it goes in when you close Lacrax.`}
         </p>
       )}
-      <div className="row">
-        <button
-          className="button"
+      <div className={styles.actions}>
+        <Button
           title={problem ? explain(t, problem) : t`Lacrax ${version} is ready`}
           onClick={() => void (problem ? bring() : restart())}
         >
           <RotateCw size={14} aria-hidden />
           <span className="label">{problem ? t`Try again` : t`Restart`}</span>
-        </button>
-        <button
-          className="button quiet"
+        </Button>
+        <Button
+          variant="quiet"
+          className={styles.changes}
           onClick={() => void app.run(() => api.openLink(releasePage(version)))}
         >
           {t`What changes`}
-        </button>
+        </Button>
       </div>
     </section>
   );

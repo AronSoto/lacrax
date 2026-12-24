@@ -1,9 +1,12 @@
 import { useT } from '@verbaly/react';
 import { Check, ChevronDown } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { useApp } from '../../app/context';
-import { AiOrb } from '../../components/AiOrb';
-import { modelsOf } from '../../lib/ais';
+import { useApp } from '@lacrax/app/context';
+import { AiOrb } from '@lacrax/components/AiOrb';
+import { Button } from '@lacrax/components/ui/Button';
+import { Option } from '@lacrax/components/ui/Option';
+import { modelsOf } from '@lacrax/utils/ais';
+import styles from './ModelMenu.module.css';
 
 export function ModelMenu({
   value,
@@ -36,7 +39,7 @@ export function ModelMenu({
   return (
     <div
       ref={container}
-      style={{ position: 'relative' }}
+      className={styles.model}
       onKeyDown={(e) => {
         if (!open) return;
         const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
@@ -54,10 +57,8 @@ export function ModelMenu({
         }
       }}
     >
-      <button
+      <Button
         ref={buttonRef}
-        type="button"
-        className="button"
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={t`Model: ${name}`}
@@ -66,27 +67,26 @@ export function ModelMenu({
         <AiOrb ai="claude" />
         {name}
         <ChevronDown size={14} aria-hidden />
-      </button>
+      </Button>
       {open && (
-        <div className="menu" role="menu" aria-label={t`Model`}>
+        <div className={styles.menu} role="menu" aria-label={t`Model`}>
           {models.map((x) => (
-            <button
+            <Option
               key={x.id}
-              type="button"
               role="menuitemradio"
               aria-checked={x.id === value}
-              className="option"
+              className={styles.choice}
               onClick={() => {
                 onChange(x.id);
                 closeMenu();
               }}
             >
               <span className="grow">
-                <b style={{ display: 'block', fontWeight: 500 }}>{x.name}</b>
+                <b>{x.name}</b>
                 <small className="muted">{x.note}</small>
               </span>
               {x.id === value && <Check size={16} aria-hidden />}
-            </button>
+            </Option>
           ))}
           {note && <p>{note}</p>}
         </div>

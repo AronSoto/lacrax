@@ -1,5 +1,5 @@
-import { uncoverAtLast } from './app/cover';
-import { applyLanguage } from './lib/i18n';
+import { uncoverAtLast } from '@lacrax/app/cover';
+import { applyLanguage } from '@lacrax/lib/i18n';
 import './styles/index.css';
 
 uncoverAtLast();
@@ -16,7 +16,7 @@ async function start() {
   await Promise.all([painted, applyLanguage('system')]);
   const [{ createRoot }, { App }] = await Promise.all([
     import('react-dom/client'),
-    import('./app/App'),
+    import('@lacrax/app/App'),
   ]);
   createRoot(document.getElementById('root')!).render(<App />);
 }

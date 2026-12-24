@@ -1,9 +1,14 @@
 import { useT } from '@verbaly/react';
 import { ExternalLink, Folder, History, Inbox, Plus, SlidersHorizontal } from 'lucide-react';
-import { useApp } from '../../app/context';
-import { needsYou } from '../../lib/tasks';
-import { AiRow } from '../ais/AiRow';
+import { useApp } from '@lacrax/app/context';
+import { Button } from '@lacrax/components/ui/Button';
+import { IconButton } from '@lacrax/components/ui/IconButton';
+import { Option } from '@lacrax/components/ui/Option';
+import { AiRow } from '@lacrax/features/ais/AiRow';
+import { classes } from '@lacrax/utils/classes';
+import { needsYou } from '@lacrax/utils/tasks';
 import { UpdateCard } from './UpdateCard';
+import styles from './Sidebar.module.css';
 
 const VIEWS = [
   ['inbox', Inbox],
@@ -22,16 +27,15 @@ export function Sidebar({ width }: { width: number }) {
   };
   const waiting = app.tasks.filter(needsYou);
   return (
-    <aside className="sidebar" style={{ width }}>
-      <button className="button" title="Ctrl N" onClick={() => app.openDialog('new-task')}>
+    <aside className={styles.sidebar} style={{ width }}>
+      <Button title="Ctrl N" onClick={() => app.openDialog('new-task')}>
         <Plus size={16} aria-hidden />
         <span className="label">{t`New task`}</span>
-      </button>
-      <nav aria-label={t`Views`}>
+      </Button>
+      <nav className={styles.views} aria-label={t`Views`}>
         {VIEWS.map(([id, Icon]) => (
-          <button
+          <Option
             key={id}
-            className="option"
             title={names[id]}
             aria-current={app.view === id}
             onClick={() => {
@@ -43,25 +47,23 @@ export function Sidebar({ width }: { width: number }) {
             <Icon size={16} aria-hidden />
             <span className="grow label">{names[id]}</span>
             {id === 'inbox' && <b className="brand-text">{waiting.length || ''}</b>}
-          </button>
+          </Option>
         ))}
       </nav>
       <section className="wide-only" aria-labelledby="sidebar-projects">
-        <div className="section-title">
-          <h2 id="sidebar-projects">{t`Projects`}</h2>
-          <button
-            className="icon-button"
-            aria-label={t`Add project`}
+        <div className={styles.titleRow}>
+          <h2 id="sidebar-projects" className={styles.title}>{t`Projects`}</h2>
+          <IconButton
+            name={t`Add project`}
             title={t`Add project`}
             onClick={() => void app.addProject()}
           >
             <Plus size={16} />
-          </button>
+          </IconButton>
         </div>
         {app.projects.map((p) => (
-          <button
+          <Option
             key={p.id}
-            className="option"
             title={p.path}
             aria-pressed={app.projectFilter === p.id}
             onClick={() => {
@@ -74,23 +76,21 @@ export function Sidebar({ width }: { width: number }) {
             <span className="brand-text">
               {waiting.filter((task) => task.project === p.id).length || ''}
             </span>
-          </button>
+          </Option>
         ))}
         {!app.projects.length && (
-          <p className="muted" style={{ padding: '0 10px' }}>
-            {t`No projects yet.`}
-          </p>
+          <p className={classes(styles.none, 'muted')}>{t`No projects yet.`}</p>
         )}
       </section>
       {app.externalSessions.length > 0 && (
         <section className="wide-only" aria-labelledby="sidebar-external">
-          <div className="section-title">
-            <h2 id="sidebar-external">{t`Open elsewhere`}</h2>
+          <div className={styles.titleRow}>
+            <h2 id="sidebar-external" className={styles.title}>{t`Open elsewhere`}</h2>
           </div>
           {app.externalSessions.map((e, i) => (
             <div
               key={i}
-              className="item"
+              className={styles.session}
               title={`${e.folder}\n${t`Manage it in the window where you opened it.`}`}
             >
               <ExternalLink size={16} aria-hidden />
@@ -100,16 +100,19 @@ export function Sidebar({ width }: { width: number }) {
           ))}
         </section>
       )}
-      <div className="grow" />
+      <div className={styles.space} />
       <section aria-labelledby="sidebar-ais">
-        <h2 id="sidebar-ais" className="label ais-title">{t`Your AIs`}</h2>
+        <h2
+          id="sidebar-ais"
+          className={classes(styles.title, styles.aisTitle, 'label')}
+        >{t`Your AIs`}</h2>
         <AiRow />
       </section>
       <UpdateCard />
-      <button className="option" title="Ctrl ," onClick={() => app.openDialog('settings')}>
+      <Option title="Ctrl ," onClick={() => app.openDialog('settings')}>
         <SlidersHorizontal size={16} aria-hidden />
         <span className="label">{t`Settings`}</span>
-      </button>
+      </Option>
     </aside>
   );
 }

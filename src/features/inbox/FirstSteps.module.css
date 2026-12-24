@@ -1,0 +1,47 @@
+.steps {
+  width: min(540px, 100% - 40px);
+  margin: auto;
+  padding: 24px 0;
+}
+.steps h1 {
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.steps > p {
+  margin: 6px 0 18px;
+  font-size: var(--text-l);
+}
+.steps ol {
+  list-style: none;
+}
+.step {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  gap: 12px;
+  padding: 13px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.step + .step {
+  margin-top: 8px;
+}
+.step[aria-current] {
+  border-color: var(--text);
+}
+.step h2 {
+  font-size: var(--text-m);
+  font-weight: 600;
+}
+.mark {
+  width: 10px;
+  height: 10px;
+  margin: 4px 3px;
+}
+.ring {
+  border: 1.5px solid var(--field);
+  border-radius: 50%;
+}
+.step button {
+  margin-top: 10px;
+}

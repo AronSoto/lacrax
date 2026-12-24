@@ -1,13 +1,16 @@
 import { useT } from '@verbaly/react';
 import { LoaderCircle } from 'lucide-react';
 import { useState } from 'react';
-import { useApp } from '../../app/context';
-import { StatusIcon } from '../../components/StatusIcon';
-import { api, type Prompt, type Task } from '../../lib/api';
-import { useDraft } from '../../lib/drafts';
-import { emptyPrompt, isActive, isClosed } from '../../lib/tasks';
+import { useApp } from '@lacrax/app/context';
+import { StatusIcon } from '@lacrax/components/StatusIcon';
+import { Button } from '@lacrax/components/ui/Button';
+import { useDraft } from '@lacrax/hooks/useDraft';
+import { api, type Prompt, type Task } from '@lacrax/lib/api';
+import { classes } from '@lacrax/utils/classes';
+import { emptyPrompt, isActive, isClosed } from '@lacrax/utils/tasks';
 import { Composer } from './Composer';
 import { DecisionCard } from './DecisionCard';
+import styles from './Dock.module.css';
 
 // The one place where the person acts on a task: it holds whatever is their turn to do.
 export function Dock({ task }: { task: Task }) {
@@ -20,8 +23,8 @@ export function Dock({ task }: { task: Task }) {
 
   if (task.status === 'running' || task.status === 'queued')
     return (
-      <div className="dock">
-        <div className="panel at-work">
+      <div className={styles.dock}>
+        <div className={classes('panel', styles.working)}>
           {task.status === 'running' ? (
             <LoaderCircle size={16} className="spin muted" aria-hidden />
           ) : (
@@ -32,9 +35,7 @@ export function Dock({ task }: { task: Task }) {
               ? t`The agent is working. You can write to it when it finishes.`
               : t`All slots are taken. It starts on its own as soon as one is free.`}
           </span>
-          <button className="button" onClick={stop}>
-            {t`Stop`}
-          </button>
+          <Button onClick={stop}>{t`Stop`}</Button>
         </div>
       </div>
     );
@@ -42,7 +43,7 @@ export function Dock({ task }: { task: Task }) {
   // While it waits for a permission, Claude reads nothing else.
   if (isActive(task) || (!isClosed(task) && !writing))
     return (
-      <div className="dock">
+      <div className={styles.dock}>
         <DecisionCard
           key={`${task.since} ${task.decision?.id}`}
           task={task}
@@ -61,7 +62,7 @@ export function Dock({ task }: { task: Task }) {
     }
   };
   return (
-    <form className="dock composer" onSubmit={(e) => e.preventDefault()}>
+    <form className={styles.dock} onSubmit={(e) => e.preventDefault()}>
       <Composer
         autoFocus={!isClosed(task)}
         prompt={prompt}

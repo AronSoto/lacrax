@@ -1,0 +1,26 @@
+.option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: var(--control);
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  text-align: left;
+  transition: background var(--fast);
+}
+.option:hover {
+  background: var(--raised);
+}
+.option[aria-current='true'],
+.option[aria-pressed='true'],
+.option[aria-selected='true'] {
+  background: var(--raised);
+  font-weight: 500;
+}
+.dense {
+  min-height: 26px;
+  gap: 8px;
+}
