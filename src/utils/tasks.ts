@@ -26,6 +26,19 @@ export const isActive = (t: Task) => ['queued', 'running', 'permission'].include
 
 export const isClosed = (t: Task) => t.status === 'done' || t.status === 'cancelled';
 
+// By its files: an image adds no lines. The tasks of before only have those.
+export const hasChanges = (t: Task) => t.files + t.added + t.removed > 0;
+
+// Closed, with changes that are in its branch.
+export const hasWork = (t: Task) => isClosed(t) && !t.discarded && hasChanges(t);
+
+const NAMED = 3;
+export function fileList(t: T, files: string[]) {
+  const named = files.slice(0, NAMED).join(', ');
+  const more = files.length - NAMED;
+  return more > 0 ? t`${named} and ${more} more` : named;
+}
+
 export const emptyPrompt = (o: Pick<Prompt, 'model' | 'effort' | 'permissions'>): Prompt => ({
   text: '',
   images: [],
@@ -77,9 +90,9 @@ const verbs = (t: T): Record<Verb, [now: string, done: string]> => ({
   propose: [t`Proposes a plan`, t`Proposed a plan`],
 });
 
-// A denied action never happened: it was asked.
+// A denied action never happened: it was asked. And of one that was cut short nobody knows.
 export const verbFor = (t: T, x: Message) =>
-  x.denied ? t`Asked` : verbs(t)[x.verb ?? 'use'][x.live ? 0 : 1];
+  x.denied ? t`Asked` : verbs(t)[x.verb ?? 'use'][x.live || x.unfinished ? 0 : 1];
 
 const OF_A_FILE: Verb[] = ['read', 'edit', 'write'];
 
@@ -104,8 +117,12 @@ export function taskLine(t: T, x: Task, project: string): string {
     case 'queued':
       return t`Waits its turn in ${project}`;
     case 'done':
-      return x.added + x.removed ? t`In its branch, ${project}` : t`Done in ${project}`;
-    case 'cancelled':
-      return t`Cancelled in ${project}`;
+    case 'cancelled': {
+      const { merged_into } = x;
+      if (x.discarded) return t`Discarded in ${project}`;
+      if (merged_into) return t`Already in ${merged_into}`;
+      if (x.status === 'cancelled') return t`Cancelled in ${project}`;
+      return hasWork(x) ? t`In its branch, ${project}` : t`Done in ${project}`;
+    }
   }
 }

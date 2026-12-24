@@ -9,7 +9,7 @@ use crate::{
     StartupProblem, claude,
     common::{Problem, Reason, Res, no_window},
     db::{ModelRecord, Project, Settings, Task},
-    engine::{AppState, Engine, Prompt},
+    engine::{AppState, Engine, Loss, Prompt},
     git,
 };
 use serde::Serialize;
@@ -108,6 +108,29 @@ pub fn close_task(engine: Backend, task: String, done: bool) -> Res<()> {
 }
 
 #[tauri::command(async)]
+pub fn check_merge(engine: Backend, task: String) -> Res<git::MergeCheck> {
+    engine.check_merge(&task)
+}
+
+#[tauri::command(async)]
+pub fn merge_task(engine: Backend, task: String, into: String) -> Res<()> {
+    engine.merge(&task, &into)
+}
+
+#[tauri::command(async)]
+pub fn discard_loss(engine: Backend, task: String) -> Res<Loss> {
+    engine.loss(&task)
+}
+
+#[tauri::command(async)]
+pub fn discard_task(engine: Backend, task: String) -> Res<()> {
+    engine.discard(&task)?;
+    let engine = engine.inner().clone();
+    thread::spawn(move || engine.release_copies());
+    Ok(())
+}
+
+#[tauri::command(async)]
 pub fn conversation(engine: Backend, task: String) -> Res<Vec<claude::Message>> {
     engine.conversation(&task)
 }
@@ -134,15 +157,24 @@ pub fn read_file(engine: Backend, task: String, path: String) -> Res<String> {
 
 #[tauri::command(async)]
 pub fn open_editor(engine: Backend, task: String) -> Res<()> {
-    let (t, editor) = {
-        let db = engine.db();
-        (db.task(&task)?, db.settings().editor)
-    };
+    let folder = engine.db().task(&task)?.folder;
+    open_in_editor(&engine, &folder)
+}
+
+/// The folder of the person, and not the copy of a task.
+#[tauri::command(async)]
+pub fn open_project(engine: Backend, project: String) -> Res<()> {
+    let folder = engine.db().project(&project)?.path;
+    open_in_editor(&engine, &folder)
+}
+
+fn open_in_editor(engine: &Engine, folder: &str) -> Res<()> {
+    let editor = engine.db().settings().editor;
     let program = match editor.as_str() {
         "cursor" => "cursor.cmd",
         _ => "code.cmd",
     };
-    no_window(&mut Command::new(program)).arg(&t.folder).spawn().map(drop).map_err(|_| {
+    no_window(&mut Command::new(program)).arg(folder).spawn().map(drop).map_err(|_| {
         Reason::EditorMissing.with(if editor == "cursor" { "Cursor" } else { "VS Code" })
     })
 }

@@ -39,10 +39,14 @@ export const task = (status: Status, change: Partial<Task> = {}): Task => ({
   effort: '',
   permissions: 'default',
   tokens: 1200,
+  files: 0,
   added: 0,
   removed: 0,
   created_at: Date.now() - 3600000,
   since: Date.now() - 120000,
+  started_from: 'develop',
+  merged_into: '',
+  discarded: false,
   doing: null,
   ...change,
 });
@@ -104,6 +108,8 @@ export function backend(answers: Record<string, unknown> = {}) {
     conversation: [],
     list_changes: [],
     external_sessions: [],
+    discard_loss: { files: 1, added: 12, kept_in: '' },
+    check_merge: { fit: 'ready', into: 'develop', files: [] },
     ...answers,
   };
   mockWindows('main');

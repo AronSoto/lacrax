@@ -52,6 +52,8 @@ pub struct Message {
     pub denied: Option<Denier>,
     pub error: bool,
     pub live: bool,
+    /// Its turn ended before it did.
+    pub unfinished: bool,
     #[serde(skip)]
     pub id: String,
 }

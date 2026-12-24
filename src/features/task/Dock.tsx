@@ -1,6 +1,8 @@
 import { useT } from '@verbaly/react';
 import { useApp } from '@lacrax/app/context';
 import { api, type Task } from '@lacrax/lib/api';
+import { hasWork } from '@lacrax/utils/tasks';
+import { MergeOffer } from './MergeOffer';
 import { MessageTurn } from './MessageTurn';
 import { PermissionTurn } from './PermissionTurn';
 import { QuestionTurn } from './QuestionTurn';
@@ -14,6 +16,11 @@ export function Dock({ task }: { task: Task }) {
   const stop = () => void app.run(() => api.stop(task.id), t`Task stopped.`);
   return (
     <div className={styles.dock}>
+      {hasWork(task) && (
+        <div className={styles.offer}>
+          <MergeOffer task={task} />
+        </div>
+      )}
       {task.status === 'permission' ? (
         <PermissionTurn key={turn} task={task} onStop={stop} />
       ) : task.status === 'question' ? (

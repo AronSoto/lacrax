@@ -22,11 +22,19 @@ export type Task = {
   effort: string;
   permissions: string;
   tokens: number;
+  // Those that changed. One that is not text counts no lines.
+  files: number;
   added: number;
   removed: number;
   created_at: number;
   // When it entered this status.
   since: number;
+  // The branch that the person had open when it was created.
+  started_from: string;
+  // The branch of the person that already has its work, if there is one.
+  merged_into: string;
+  // The person threw its work away: only what was said is left.
+  discarded: boolean;
   // The last thing its agent did, while it works. It is not in the history.
   doing: Doing | null;
 };
@@ -171,6 +179,8 @@ export type Message = {
   denied: Denier | null;
   error: boolean;
   live: boolean;
+  // Its turn ended before it did.
+  unfinished: boolean;
 };
 
 export type ExternalSession = { folder: string; status: string };
@@ -182,6 +192,23 @@ export type DiffLine = {
   sign: '+' | '-' | ' ' | '@';
   n: number | null;
   text: string;
+};
+
+export type Fit = 'ready' | 'merged' | 'placed' | 'clash' | 'changed' | 'in_the_way' | 'no_branch';
+
+export type MergeCheck = {
+  fit: Fit;
+  // The branch that the person has open.
+  into: string;
+  // Those that stop it.
+  files: Array<string>;
+};
+
+export type Loss = {
+  files: number;
+  added: number;
+  // The branch of the person that has all of it right now, if there is one.
+  kept_in: string;
 };
 
 export type Reason =
@@ -219,6 +246,14 @@ export type Reason =
   | 'work_not_saved'
   | 'branch_missing'
   | 'branch_in_use'
+  | 'git_too_old'
+  | 'no_branch_open'
+  | 'other_branch_open'
+  | 'merge_clash'
+  | 'folder_changed'
+  | 'files_in_the_way'
+  | 'merge_failed'
+  | 'work_discarded'
   | 'claude_missing'
   | 'claude_moved'
   | 'claude_not_opened'

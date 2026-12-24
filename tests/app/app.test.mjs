@@ -162,6 +162,43 @@ describe.for([
     },
   );
 
+  walk('merging leaves the changes in the folder, and the commit to the person', async () => {
+    const [, , branch] = before;
+    await create('change the greeting');
+    await app.see('Finished and waits for your review');
+    await app.decide('Mark as done');
+    await app.press('change the greeting');
+    // Something of theirs in the middle: it is not mixed, and it says why
+    writeFileSync(join(place.repo, 'README.md'), 'half written');
+    await app.reload();
+    await app.press('change the greeting');
+    await app.see('To merge it, first commit or put away');
+    expect(readFileSync(join(place.repo, 'README.md'), 'utf8')).toBe('half written');
+    place.own('checkout', '-q', '--', '.');
+    await app.reload();
+    await app.press('change the greeting');
+    await app.press(`Merge into ${branch}`);
+    await app.see('ready and with no commit');
+    await app.see(`Already in ${branch}`);
+    expect(place.own('status', '--porcelain')).toBe('M  README.md\nA  new.txt');
+    expect(place.own('rev-parse', 'HEAD')).toBe(before[1]);
+    place.own('reset', '-q', '--hard');
+    expect(place.picture()).toEqual(before);
+  });
+
+  walk('discarding takes the copy and the branch away, and nothing of the person', async () => {
+    await create('change the footer');
+    await app.see('Finished and waits for your review');
+    const { folder, branch } = await app.task('change the footer', 'review');
+    await app.press('More about this task');
+    await app.press('Discard the work…');
+    await app.press('Discard');
+    await app.see('You discarded the work of this task');
+    await expect.poll(() => existsSync(folder), { timeout: 20000 }).toBe(false);
+    expect(place.own('branch', '--list', branch)).toBe('');
+    expect(place.picture()).toEqual(before);
+  });
+
   walk('closing the window does not stop an agent, and its request waits for you', async () => {
     await create('permission npm run build');
     await app.see('Wants to run a command');

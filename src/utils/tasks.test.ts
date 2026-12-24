@@ -55,6 +55,8 @@ test('a task says in its line what it needs and where, or what its agent is on',
   expect(line('done', { added: 1 })).toBe('In its branch, shop');
   expect(line('done')).toBe('Done in shop');
   expect(line('cancelled', { added: 1 })).toBe('Cancelled in shop');
+  expect(line('done', { added: 1, merged_into: 'develop' })).toBe('Already in develop');
+  expect(line('cancelled', { discarded: true })).toBe('Discarded in shop');
 });
 
 test('an action that was denied is never told as done', () => {
@@ -67,9 +69,11 @@ test('an action that was denied is never told as done', () => {
     denied: null,
     error: false,
     live: false,
+    unfinished: false,
     ...change,
   });
   expect(verbFor(t, action({ live: true }))).toBe('Runs');
   expect(verbFor(t, action({}))).toBe('Ran');
+  expect(verbFor(t, action({ unfinished: true }))).toBe('Runs');
   expect(verbFor(t, action({ denied: 'person', error: true }))).toBe('Asked');
 });

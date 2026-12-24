@@ -1,0 +1,14 @@
+.discard {
+  display: grid;
+  gap: 8px;
+  padding: 20px 22px 22px;
+}
+.discard h2 {
+  font-size: 15px;
+  font-weight: 600;
+}
+.actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}

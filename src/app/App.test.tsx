@@ -1,7 +1,7 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, test, vi } from 'vitest';
-import type { AppState, Decision, Message } from '@lacrax/lib/api';
+import type { AppState, Decision, Message, Task } from '@lacrax/lib/api';
 import { account, backend, failure, permission, settings, state, task } from '@lacrax/test/backend';
 import { App } from './App';
 
@@ -421,15 +421,143 @@ test('an edit of every match says so before it is allowed', async () => {
   expect(decision().getByText(/every match/)).toBeTruthy();
 });
 
-test('closing a task says where its changes are, and only if there are some', async () => {
-  const tasks = [task('review', { added: 3 }), task('stopped')];
-  const { person } = await open({ load_state: state(tasks) });
-  await choose(person, 'A task in review');
+const done = (change: Partial<Task> = {}) => task('done', { added: 3, ...change });
+const inMain = () => within(screen.getByRole('main'));
+
+test('a task that is done says where its work is, while the next one opens', async () => {
+  const tasks = [task('review', { id: 'one', title: 'One', since: 1, added: 3 }), permission()];
+  const { rust, person } = await open({ load_state: state(tasks) });
   await person.click(decision().getByRole('button', { name: 'Mark as done' }));
-  expect(await screen.findByText(/^Done\. .*lacrax\/review/)).toBeTruthy();
-  await choose(person, 'A task in stopped');
+  rust.answer('load_state', state([done({ id: 'one', title: 'One' }), permission()]));
+  await rust.tell('tasks');
+  await waitFor(() => expect(opened()).toBe('A task in permission'));
+  const card = within(await screen.findByRole('region', { name: 'Task done' }));
+  expect(card.getByText('Done: One')).toBeTruthy();
+  rust.answer('check_merge', { fit: 'placed', into: 'develop', files: [] });
+  rust.answer('merge_task', () => {
+    const merged = done({ id: 'one', title: 'One', merged_into: 'develop' });
+    rust.answer('load_state', state([merged, permission()]));
+  });
+  await person.click(await card.findByRole('button', { name: 'Merge into develop' }));
+  expect(rust.asked('merge_task')).toEqual([{ task: 'one', into: 'develop' }]);
+  await rust.tell('tasks');
+  expect(await card.findByText('Merged into develop')).toBeTruthy();
+  expect(card.getByText(/in your folder, ready and with no commit/)).toBeTruthy();
+  await person.click(card.getByRole('button', { name: 'Close notice' }));
+  expect(screen.queryByRole('region', { name: 'Task done' })).toBeNull();
+});
+
+test('closing a task with nothing in it only says so', async () => {
+  const { rust, person } = await open({ load_state: state([task('stopped')]) });
   await person.click(decision().getByRole('button', { name: 'Cancel task' }));
   expect(await screen.findByText('Task cancelled.')).toBeTruthy();
+  rust.answer('load_state', state([task('cancelled')]));
+  await rust.tell('tasks');
+  await waitFor(() =>
+    expect(screen.queryByRole('region', { name: 'Pending decision' })).toBeNull(),
+  );
+  expect(rust.asked('check_merge')).toEqual([]);
+});
+
+test.each([
+  ['ready', /^Its work is in lacrax\/done\. It started from develop/, 'Merge into other'],
+  ['merged', /already in other/, null],
+  ['placed', /ready and with no commit/, 'Open your folder'],
+  [
+    'clash',
+    /clashes with what changed in other: a\.ts, b\.ts, c\.ts and 2 more/,
+    'Ask the agent to solve it',
+  ],
+  ['changed', /first commit or put away/, 'Open your folder'],
+  ['in_the_way', /which git does not watch/, 'Open your folder'],
+  ['no_branch', /switch to a branch/, null],
+])('a closed task that is %s says it, and offers what can be done', async (fit, words, action) => {
+  const files = fit === 'ready' ? [] : ['a.ts', 'b.ts', 'c.ts', 'd.ts', 'e.ts'];
+  await open({ load_state: state([done()]), check_merge: { fit, into: 'other', files } });
+  expect(await inMain().findByText(words)).toBeTruthy();
+  const offers = ['Merge into other', 'Open your folder', 'Ask the agent to solve it'];
+  for (const name of offers)
+    expect(!!inMain().queryByRole('button', { name }), name).toBe(name === action);
+});
+
+test('coming back to the window looks again at how it fits', async () => {
+  const changed = { fit: 'changed', into: 'develop', files: ['a.ts'] };
+  const { rust } = await open({ load_state: state([done()]), check_merge: changed });
+  expect(await inMain().findByText(/first commit or put away/)).toBeTruthy();
+  rust.answer('check_merge', { fit: 'ready', into: 'develop', files: [] });
+  dispatchEvent(new Event('focus'));
+  expect(await inMain().findByRole('button', { name: 'Merge into develop' })).toBeTruthy();
+});
+
+test('a clash goes to its agent, that knows what it did', async () => {
+  const check_merge = { fit: 'clash', into: 'develop', files: ['src/cart.ts'] };
+  const { rust, person } = await open({ load_state: state([done()]), check_merge });
+  await person.click(await inMain().findByRole('button', { name: 'Ask the agent to solve it' }));
+  const { prompt } = rust.asked('send_message')[0] as { prompt: { text: string } };
+  expect(prompt.text).toMatch(/Merge develop into your branch/);
+  expect(prompt.text).toContain('src/cart.ts');
+});
+
+test('discarding says what is lost, and at first keeps it', async () => {
+  const { rust, person } = await open({ load_state: state([task('review', { added: 4 })]) });
+  const start = () => person.click(screen.getByRole('button', { name: 'Discard the work…' }));
+  const dialog = () => within(screen.getByRole('dialog', { name: /^Discard the work of/ }));
+  await start();
+  // As it is now, and not the 4 of when its agent ended
+  expect(await dialog().findByText(/12 new lines that are nowhere else/)).toBeTruthy();
+  expect(document.activeElement).toBe(dialog().getByRole('button', { name: 'Keep it' }));
+  await person.keyboard('{Enter}');
+  expect(rust.asked('discard_task')).toEqual([]);
+  await start();
+  rust.answer('load_state', state([task('cancelled', { discarded: true })]));
+  await person.click(dialog().getByRole('button', { name: 'Discard' }));
+  expect(rust.asked('discard_task')).toEqual([{ task: 'review' }]);
+  // There is nothing to go on with: its branch is gone
+  expect(await inMain().findByText(/You discarded the work of this task\. To try/)).toBeTruthy();
+  expect(inMain().queryByRole('textbox')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Discard the work…' })).toBeNull();
+});
+
+test('discarding only promises that the work is safe when it is', async () => {
+  const merged = done({ merged_into: 'develop' });
+  const { rust, person } = await open({ load_state: state([merged]) });
+  const start = () => person.click(screen.getByRole('button', { name: 'Discard the work…' }));
+  const dialog = () => within(screen.getByRole('dialog', { name: /^Discard the work of/ }));
+  await start();
+  expect(await dialog().findByText(/nowhere else/)).toBeTruthy();
+  await person.click(dialog().getByRole('button', { name: 'Keep it' }));
+  rust.answer('discard_loss', { files: 1, added: 3, kept_in: 'develop' });
+  await start();
+  expect(await dialog().findByText(/already in develop, and stays there/)).toBeTruthy();
+});
+
+test('work that is only an image can be merged too', async () => {
+  await open({ load_state: state([task('done', { files: 1 })]) });
+  expect(list().getByText('In its branch, shop')).toBeTruthy();
+  expect(await inMain().findByRole('button', { name: 'Merge into develop' })).toBeTruthy();
+});
+
+test('the work of an agent that goes on is not discarded', async () => {
+  await open({ load_state: state([permission({ added: 3 })]) });
+  expect(screen.getByRole('button', { name: 'Copy the name of the branch' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Discard the work…' })).toBeNull();
+});
+
+test('an action that was cut short is not told as done', async () => {
+  const cut: Message = {
+    kind: 'action',
+    text: 'rm all',
+    verb: 'run',
+    result: '',
+    images: 0,
+    denied: null,
+    error: false,
+    live: false,
+    unfinished: true,
+  };
+  await open({ load_state: state([task('stopped')]), conversation: [cut] });
+  const row = (await screen.findByText('rm all')).closest('details')!;
+  expect(row.textContent).toMatch(/^Runs.*It did not finish/);
 });
 
 test('work that cannot be saved is not closed, and it says so', async () => {

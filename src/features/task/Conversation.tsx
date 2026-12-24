@@ -86,6 +86,7 @@ function MessageItem({ message: x, lastRefresh }: { message: Message; lastRefres
         {x.live && !lastRefresh && (
           <LoaderCircle size={14} className="spin muted" aria-label={t`Running`} />
         )}
+        {x.unfinished && <span className="muted">{t`It did not finish`}</span>}
         {x.error &&
           (denial ? (
             <span className="muted">{t`Denied`}</span>
@@ -96,7 +97,13 @@ function MessageItem({ message: x, lastRefresh }: { message: Message; lastRefres
       <pre className="code selectable">
         {[
           x.text.includes('\n') ? x.text : '',
-          denial || x.result || (x.live ? t`No result yet.` : t`No output.`),
+          denial ||
+            x.result ||
+            (x.live
+              ? t`No result yet.`
+              : x.unfinished
+                ? t`It was stopped before it ended.`
+                : t`No output.`),
         ]
           .filter(Boolean)
           .join('\n\n')}

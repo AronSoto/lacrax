@@ -49,7 +49,9 @@ export function workplace() {
     ['status --porcelain', 'rev-parse HEAD', 'branch --show-current'].map((command) =>
       git(repo, ...command.split(' ')),
     );
-  return { folder, repo, home: join(folder, 'home'), picture, complaints: [] };
+  // What the person does in their own folder, in another window
+  const own = (...args) => git(repo, ...args);
+  return { folder, repo, home: join(folder, 'home'), picture, own, complaints: [] };
 }
 
 const processes = (which, show) => {

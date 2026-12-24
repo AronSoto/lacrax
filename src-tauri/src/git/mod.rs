@@ -1,21 +1,36 @@
 //! Worktrees, changes and files. Everything goes through the machine's own `git`.
 
 mod copies;
+mod merge;
 mod work;
 
 use crate::common::{Reason, Res, no_window};
 pub use copies::*;
-use std::{path::Path, process::Command};
+pub use merge::*;
+use std::{
+    path::Path,
+    process::{Command, Output},
+};
 pub use work::*;
 
-fn output(folder: &Path, args: &[&str]) -> Res<Vec<u8>> {
+/// Git may look for them in the copy, where an agent could write one that nobody allowed.
+const NO_HOOKS: [&str; 2] = ["-c", "core.hooksPath=/dev/null"];
+
+fn call(folder: &Path, args: &[&str]) -> Res<Output> {
     let mut c = Command::new("git");
-    let s = no_window(&mut c)
+    no_window(&mut c)
         .args(["-c", "core.quotepath=off", "-c", "core.longpaths=true"])
+        .args(NO_HOOKS)
+        // Only looking must not take the lock that a git of the person may want.
+        .arg("--no-optional-locks")
         .args(args)
         .current_dir(folder)
         .output()
-        .map_err(|e| Reason::GitMissing.with(e))?;
+        .map_err(|e| Reason::GitMissing.with(e))
+}
+
+fn output(folder: &Path, args: &[&str]) -> Res<Vec<u8>> {
+    let s = call(folder, args)?;
     if s.status.success() {
         Ok(s.stdout)
     } else {

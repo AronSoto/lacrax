@@ -16,6 +16,8 @@ Lacrax's promise in one line: **an agent does nothing that asks for permission u
 - A permission granted for something other than what was shown.
 - Text from an agent that manages to run code in the Lacrax window.
 - Another program that can answer a permission from outside your Windows account.
+- A git hook written by an agent that runs because of Lacrax, which turns hooks off in every git command of its own.
+- Work of an agent that reaches your folder without you pressing Merge, or that writes over something of yours there.
 
 What Claude Code allows through its own settings, without asking, does not go through Lacrax.
 

@@ -35,3 +35,6 @@
 .button[data-variant='quiet']:hover {
   background: var(--hover);
 }
+.button[data-variant='danger'] {
+  color: var(--red);
+}

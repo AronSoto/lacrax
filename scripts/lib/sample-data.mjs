@@ -15,6 +15,7 @@ const task = (id, project, title, status, branch, model, minutes, counts, decisi
   branch: `lacrax/${branch}`,
   model: 'opus',
   actual_model: model,
+  files: counts[0] ? 2 : 0,
   added: counts[0],
   removed: counts[1],
   tokens: counts[2],
@@ -24,6 +25,9 @@ const task = (id, project, title, status, branch, model, minutes, counts, decisi
   folder: '',
   created_at: now - (minutes + 75) * MINUTE,
   since: now - minutes * MINUTE,
+  started_from: 'develop',
+  merged_into: '',
+  discarded: false,
   doing: DOING[id] ?? null,
 });
 const OPUS = 'claude-opus-5-6';
@@ -55,6 +59,7 @@ const message = (kind, text, verb = null, live = false) => ({
   denied: null,
   error: false,
   live,
+  unfinished: false,
 });
 
 export const sampleAnswers = {
@@ -146,6 +151,8 @@ export const sampleAnswers = {
     { model: 'claude-haiku-4-5-20251001', tasks: 9, first_try: 6 },
   ],
   external_sessions: [],
+  discard_loss: { files: 2, added: 89, kept_in: '' },
+  check_merge: { fit: 'ready', into: 'develop', files: [] },
   conversation: [
     message('user', 'I need to save whether an order is pending, shipped or delivered.'),
     message('action', 'db/schema.sql', 'read'),

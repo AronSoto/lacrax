@@ -30,7 +30,7 @@ pub fn restore_worktree(repo: &Path, target: &Path, branch: &str) -> Res<()> {
 }
 
 /// The folder that has this branch checked out.
-fn open_in(repo: &Path, branch: &str) -> Res<Option<String>> {
+pub(super) fn open_in(repo: &Path, branch: &str) -> Res<Option<String>> {
     let all = git(repo, &["worktree", "list", "--porcelain"])?;
     // Each one is a few lines, and its folder is the first.
     let head = format!("branch refs/heads/{branch}");

@@ -5,7 +5,7 @@ use crate::{
     claude::{self, Launch, Limit, permissions},
     common::{Problem, Reason, Res},
     db::{Status, Task, Turn},
-    git::Work,
+    git::{self, Work},
 };
 use serde_json::{Value, json};
 use std::{fs, path::Path};
@@ -115,7 +115,8 @@ impl Engine {
             l.tokens
         });
         self.db().close_turn(&turn.id, tokens)?;
-        self.count_changes(t)?;
+        let base = self.move_base(t)?;
+        self.count_changes(&Task { base, ..t.clone() })?;
         self.change_status(t, status, decision)?;
         {
             let mut r = self.readers();
@@ -128,10 +129,22 @@ impl Engine {
         Ok(())
     }
 
+    /// If its agent brought what others did, its own work is compared with that.
+    fn move_base(&self, t: &Task) -> Res<String> {
+        let Ok(project) = self.db().project(&t.project) else { return Ok(t.base.clone()) };
+        let repo = Path::new(&project.path);
+        let base = git::moved_base(repo, Path::new(&t.folder), &t.base, &t.started_from);
+        if base != t.base {
+            self.db().set_base(&t.id, &base)?;
+        }
+        Ok(base)
+    }
+
     fn count_changes(&self, t: &Task) -> Res<()> {
         if let Ok(c) = Work::Copy(Path::new(&t.folder)).changes(&t.base) {
             self.db().set_counts(
                 &t.id,
+                c.len() as u32,
                 c.iter().map(|x| x.added).sum(),
                 c.iter().map(|x| x.removed).sum(),
             )?;

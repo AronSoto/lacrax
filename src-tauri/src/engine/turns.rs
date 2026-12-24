@@ -12,6 +12,10 @@ use serde_json::Value;
 use std::{fs, path::Path};
 use uuid::Uuid;
 
+/// What Claude can look at, and how each kind is kept.
+const IMAGES: [(&str, &str); 4] =
+    [("image/png", "png"), ("image/jpeg", "jpg"), ("image/gif", "gif"), ("image/webp", "webp")];
+
 impl Engine {
     pub fn create(&self, project: &str, p: Prompt) -> Res<Task> {
         let text = p.text.trim();
@@ -54,10 +58,14 @@ impl Engine {
             effort: p.effort.clone(),
             permissions: valid_mode(&p.permissions)?.into(),
             tokens: 0,
+            files: 0,
             added: 0,
             removed: 0,
             created_at: now(),
             since: now(),
+            started_from: git::current_branch(repo).unwrap_or_default(),
+            merged_into: String::new(),
+            discarded: false,
             doing: None,
         };
         {
@@ -79,10 +87,15 @@ impl Engine {
         if t.status.is_open() {
             return Err(Reason::TaskBusy.into());
         }
-        let mut text = p.text.trim().to_owned();
+        if t.discarded {
+            return Err(Reason::WorkDiscarded.into());
+        }
+        let (mut text, mut images) = (p.text.trim().to_owned(), p.images);
         if !t.session_started {
             // Its agent never got to read what it was asked for: both go together.
-            text = format!("{}\n\n{text}", self.last_turn(id)?.instruction).trim().to_owned();
+            let before = self.last_turn(id)?;
+            text = format!("{}\n\n{text}", before.instruction).trim().to_owned();
+            images.splice(0..0, self.images_of(&before));
         }
         if text.is_empty() {
             return Err(Reason::PromptEmpty.into());
@@ -90,12 +103,14 @@ impl Engine {
         // Before `step`: in a large project it takes a while, and the watcher goes on.
         self.restore_copy(&t)?;
         let _step = self.lock_step();
-        let turn = self.prepare_turn(&text, &p.images)?;
+        let turn = self.prepare_turn(&text, &images)?;
         {
             let db = self.db();
             db.set_options(id, &p.model, &p.effort, valid_mode(&p.permissions)?)?;
             db.create_turn(id, &turn)?;
             db.set_status(id, Status::Queued, &Value::Null)?;
+            // Whatever it does now is not there yet.
+            db.set_merged(id, "")?;
         }
         self.dispatch_now();
         (self.notify)(Event::Tasks);
@@ -112,6 +127,18 @@ impl Engine {
         self.send(id, p)
     }
 
+    /// Those of a turn, as they were kept for Claude. One that is gone is not worth stopping for.
+    fn images_of(&self, turn: &Turn) -> Vec<ImageAttachment> {
+        let folder = self.run(&turn.id).join("attachments");
+        let read = |n: u32| {
+            IMAGES.iter().find_map(|(mime, ext)| {
+                let data = fs::read(folder.join(format!("{n}.{ext}"))).ok()?;
+                Some(ImageAttachment { mime: (*mime).into(), data: BASE64_STANDARD.encode(data) })
+            })
+        };
+        (1..=turn.images).filter_map(read).collect()
+    }
+
     /// Writes to disk what Claude will receive.
     fn prepare_turn(&self, text: &str, images: &[ImageAttachment]) -> Res<Turn> {
         let id = Uuid::new_v4().to_string();
@@ -124,15 +151,8 @@ impl Engine {
             fs::create_dir_all(&dir).map_err(failed)?;
             full.push_str("\n\nAttached images (open them to see them):");
             for (i, image) in images.iter().enumerate() {
-                let ext = match image.mime.as_str() {
-                    "image/png" => "png",
-                    "image/jpeg" => "jpg",
-                    "image/gif" => "gif",
-                    "image/webp" => "webp",
-                    _ => {
-                        return Err(Reason::ImageType.into());
-                    }
-                };
+                let known = IMAGES.iter().find(|(mime, _)| *mime == image.mime);
+                let (_, ext) = known.ok_or(Reason::ImageType)?;
                 let path = dir.join(format!("{}.{ext}", i + 1));
                 let data = BASE64_STANDARD.decode(&image.data).map_err(|_| Reason::ImageDamaged)?;
                 fs::write(&path, data).map_err(failed)?;

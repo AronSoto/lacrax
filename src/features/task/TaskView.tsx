@@ -1,9 +1,7 @@
 import { useT } from '@verbaly/react';
-import { Info } from 'lucide-react';
 import { useRef } from 'react';
 import { type TabName, useApp } from '@lacrax/app/context';
 import { Button } from '@lacrax/components/ui/Button';
-import { IconButton } from '@lacrax/components/ui/IconButton';
 import { useBackendEvent } from '@lacrax/hooks/useBackendEvent';
 import { useLoad } from '@lacrax/hooks/useLoad';
 import { api, type Task } from '@lacrax/lib/api';
@@ -14,7 +12,7 @@ import { Conversation } from './Conversation';
 import { Dock } from './Dock';
 import { Files } from './Files';
 import { StatusIcon } from './StatusIcon';
-import { TaskFacts } from './TaskFacts';
+import { TaskMenu } from './TaskMenu';
 import styles from './TaskView.module.css';
 
 const TABS: TabName[] = ['conversation', 'changes', 'files'];
@@ -47,22 +45,12 @@ export function TaskView({ task }: { task: Task }) {
           <h1 className="grow truncate selectable" title={task.title}>
             {task.title}
           </h1>
-          <IconButton
-            className={styles.factsButton}
-            name={t`Task facts`}
-            title={t`Task facts`}
-            popoverTarget="task-facts"
-          >
-            <Info size={16} />
-          </IconButton>
-          <div id="task-facts" popover="auto" className={styles.facts}>
-            <TaskFacts task={task} />
-          </div>
           {hasCopy && (
             <Button onClick={() => void app.run(() => api.openEditor(task.id))}>
               {t`Open in ${editor}`}
             </Button>
           )}
+          <TaskMenu task={task} />
         </div>
         <p className={classes(styles.about, 'muted')}>
           <span className="row">

@@ -19,6 +19,8 @@
 }
 .about {
   padding: 14px 18px;
+}
+.about:not(:last-child) {
   border-bottom: 1px solid var(--border);
 }
 .title {

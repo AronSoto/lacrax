@@ -38,6 +38,8 @@ export interface AppValue extends AppState {
   openTask: (id: string, tab?: TabName) => void;
   // This one is settled: opens the next one that waits, unless the person already left it.
   goOn: (from: string) => void;
+  // The task that has just been done, whose work can go to the folder of the person. Empty: none.
+  offerMerge: (task: string) => void;
   project: (id: string) => Project | undefined;
   updateSettings: (change: Partial<Settings>) => void;
   // Runs a backend action. If it fails, shows why and returns false.

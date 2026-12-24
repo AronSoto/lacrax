@@ -17,6 +17,7 @@ import { applyLanguage } from '@lacrax/lib/i18n';
 import { noticeWords } from '@lacrax/utils/notices';
 import { type Problem, toProblem } from '@lacrax/utils/problems';
 import { queue, type ViewName } from '@lacrax/utils/queue';
+import { hasChanges, hasWork } from '@lacrax/utils/tasks';
 import type { AppValue, DialogName, TabName } from './context';
 
 // Enough to see the piece go into its place before the next decision takes it.
@@ -26,7 +27,7 @@ const NARROW = '(max-width: 1279px)';
 
 // A review starts in what changed: it is what there is to look at.
 const firstTab = (task?: Task): TabName =>
-  task?.status === 'review' && task.added + task.removed > 0 ? 'changes' : 'conversation';
+  task?.status === 'review' && hasChanges(task) ? 'changes' : 'conversation';
 
 // Everything the window knows: the backend's data, what is on screen and the last notice.
 export function useAppState() {
@@ -46,6 +47,8 @@ export function useAppState() {
   });
   const latest = useRef<Task[]>([]);
   const [dialog, setDialog] = useState<DialogName>('');
+  const [offered, offerMerge] = useState('');
+  const closeFinished = useCallback(() => offerMerge(''), []);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState<Problem | null>(null);
   const systemIsLight = useMedia('(prefers-color-scheme: light)');
@@ -101,6 +104,8 @@ export function useAppState() {
     });
     filterByProject((project) => (!task || task.project === project ? project : ''));
     setOpened({ id, tab: tab ?? firstTab(task) });
+    // There, the task says it itself.
+    offerMerge((now) => (now === id ? '' : now));
   }, []);
 
   // A click on a Windows notice.
@@ -207,6 +212,7 @@ export function useAppState() {
       filterByProject,
       openTask,
       goOn,
+      offerMerge,
       showView: setView,
       openDialog: setDialog,
       project: (id) => data.projects.find((p) => p.id === id),
@@ -265,5 +271,6 @@ export function useAppState() {
     };
   }, []);
 
-  return { value, dialog, setDialog, notice, error, setError };
+  const finished = data?.tasks.find((x) => x.id === offered && hasWork(x) && x.id !== selected?.id);
+  return { value, dialog, setDialog, finished, closeFinished, notice, error, setError };
 }

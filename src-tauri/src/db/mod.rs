@@ -11,7 +11,7 @@ use serde::{Serialize, de::DeserializeOwned};
 pub struct Db(Connection);
 
 const TASK_COLUMNS: &str = "id, project, title, status, decision, branch, folder, base, session, session_started, model, actual_model, \
-effort, permissions, (select coalesce(sum(tokens), 0) from turns where task = tasks.id), added, removed, created_at, since";
+effort, permissions, (select coalesce(sum(tokens), 0) from turns where task = tasks.id), added, removed, created_at, since, started_from, merged_into, discarded, files";
 
 fn db_error(x: rusqlite::Error) -> Problem {
     Reason::HistoryError.with(x)
@@ -43,6 +43,10 @@ fn read_task(r: &Row) -> rusqlite::Result<Task> {
         removed: r.get(16)?,
         created_at: r.get(17)?,
         since: r.get(18)?,
+        started_from: r.get(19)?,
+        merged_into: r.get(20)?,
+        discarded: r.get(21)?,
+        files: r.get(22)?,
         doing: None,
     })
 }
@@ -131,9 +135,9 @@ impl Db {
     pub fn create_task(&self, t: &Task) -> Res<()> {
         self.0
             .execute(
-                "insert into tasks (id, project, title, status, branch, folder, base, session, model, effort, permissions, created_at, since)
-                 values (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?12)",
-                params![t.id, t.project, t.title, status_text(t.status), t.branch, t.folder, t.base, t.session, t.model, t.effort, t.permissions, t.created_at],
+                "insert into tasks (id, project, title, status, branch, folder, base, session, model, effort, permissions, created_at, since, started_from)
+                 values (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?12, ?13)",
+                params![t.id, t.project, t.title, status_text(t.status), t.branch, t.folder, t.base, t.session, t.model, t.effort, t.permissions, t.created_at, t.started_from],
             )
             .map_err(db_error)
             .map(drop)
@@ -148,6 +152,25 @@ impl Db {
             )
             .map_err(db_error)
             .map(|n| n > 0)
+    }
+
+    /// Where its work is now, besides its branch. Empty when it is nowhere else.
+    pub fn set_merged(&self, id: &str, into: &str) -> Res<()> {
+        self.0
+            .execute("update tasks set merged_into = ?2 where id = ?1", [id, into])
+            .map_err(db_error)
+            .map(drop)
+    }
+
+    /// It stays in the history, to read what was said.
+    pub fn discard(&self, id: &str) -> Res<()> {
+        self.0
+            .execute(
+                "update tasks set discarded = 1, status = ?2, decision = 'null', files = 0, added = 0, removed = 0, since = ?3 where id = ?1",
+                params![id, status_text(Status::Cancelled), now()],
+            )
+            .map_err(db_error)
+            .map(drop)
     }
 
     pub fn set_options(&self, id: &str, model: &str, effort: &str, permissions: &str) -> Res<()> {
@@ -167,14 +190,21 @@ impl Db {
             .map(|n| n > 0)
     }
 
-    pub fn set_counts(&self, id: &str, added: u32, removed: u32) -> Res<bool> {
+    pub fn set_counts(&self, id: &str, files: u32, added: u32, removed: u32) -> Res<()> {
         self.0
             .execute(
-                "update tasks set added = ?2, removed = ?3 where id = ?1 and (added <> ?2 or removed <> ?3)",
-                params![id, added, removed],
+                "update tasks set files = ?2, added = ?3, removed = ?4 where id = ?1",
+                params![id, files, added, removed],
             )
             .map_err(db_error)
-            .map(|n| n > 0)
+            .map(drop)
+    }
+
+    pub fn set_base(&self, id: &str, base: &str) -> Res<()> {
+        self.0
+            .execute("update tasks set base = ?2 where id = ?1", [id, base])
+            .map_err(db_error)
+            .map(drop)
     }
 
     pub fn turns(&self, task: &str) -> Res<Vec<Turn>> {

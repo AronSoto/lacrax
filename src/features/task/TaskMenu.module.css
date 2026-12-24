@@ -1,0 +1,26 @@
+.button {
+  anchor-name: --task-menu;
+}
+.panel {
+  inset: auto;
+  top: anchor(bottom);
+  right: anchor(right);
+  width: 320px;
+  margin: 4px 0 0;
+  padding: 6px;
+  border: 0;
+  border-radius: var(--radius-l);
+  background: var(--panel);
+  color: inherit;
+  box-shadow: var(--shadow-l);
+  position-anchor: --task-menu;
+}
+.facts {
+  margin-bottom: 6px;
+  padding: 8px 10px 12px;
+  border-bottom: 1px solid var(--border);
+}
+.facts:last-child {
+  margin: 0;
+  border: 0;
+}

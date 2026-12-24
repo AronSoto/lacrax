@@ -57,11 +57,19 @@ pub struct Task {
     pub effort: String,
     pub permissions: String,
     pub tokens: u64,
+    /// Those that changed. One that is not text counts no lines.
+    pub files: u32,
     pub added: u32,
     pub removed: u32,
     pub created_at: i64,
     /// When it entered this status.
     pub since: i64,
+    /// The branch that the person had open when it was created.
+    pub started_from: String,
+    /// The branch of the person that already has its work, if there is one.
+    pub merged_into: String,
+    /// The person threw its work away: only what was said is left.
+    pub discarded: bool,
     /// The last thing its agent did, while it works. It is not in the history.
     pub doing: Option<Doing>,
 }

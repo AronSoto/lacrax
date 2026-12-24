@@ -13,6 +13,7 @@ import { CommandPalette } from '@lacrax/features/shell/CommandPalette';
 import { NewsCard } from '@lacrax/features/shell/NewsCard';
 import { Sidebar } from '@lacrax/features/shell/Sidebar';
 import { TitleBar } from '@lacrax/features/shell/TitleBar';
+import { FinishedCard } from '@lacrax/features/task/FinishedCard';
 import { NewTaskDialog } from '@lacrax/features/task/NewTaskDialog';
 import { TaskView } from '@lacrax/features/task/TaskView';
 import { api } from '@lacrax/lib/api';
@@ -25,7 +26,8 @@ import styles from './App.module.css';
 
 export function App() {
   const t = useT();
-  const { value, dialog, setDialog, notice, error, setError } = useAppState();
+  const { value, dialog, setDialog, finished, closeFinished, notice, error, setError } =
+    useAppState();
   const isReady = !!value || !!error;
   useEffect(() => {
     if (isReady) void uncover();
@@ -95,6 +97,7 @@ export function App() {
             ) : (
               <NothingHere />
             )}
+            {finished && <FinishedCard key={finished.id} task={finished} onClose={closeFinished} />}
           </div>
         </div>
         <div className={styles.toast} role="status">

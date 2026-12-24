@@ -23,6 +23,7 @@ mod turns;
 mod watch;
 
 use conversation::Readers;
+pub use copies::Loss;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Event {

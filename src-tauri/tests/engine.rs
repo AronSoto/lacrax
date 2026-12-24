@@ -3,10 +3,10 @@
 
 use lacrax_lib::{
     claude::{MessageKind, Verb, permissions::Denier},
-    common::Reason,
+    common::{Reason, Res},
     db::{ModelRecord, Settings, Status, Task},
     engine::{Engine, Event, ImageAttachment, Prompt},
-    git::Work,
+    git::{Fit, Work},
 };
 use std::{
     fs,
@@ -761,4 +761,127 @@ fn asking_claude_writes_nothing() {
     assert_eq!(lacrax_lib::claude::version(fake).unwrap(), "0.0.0");
     assert!(lacrax_lib::claude::external_sessions(fake).unwrap().is_empty());
     assert_eq!(fs::read_dir(".").unwrap().count(), before);
+}
+
+#[test]
+fn the_work_of_a_closed_task_goes_to_the_folder_of_the_person_only_when_they_say() {
+    let m = bench(4);
+    let repo = m.dir.join("shop");
+    let into = git_says(&repo, &["symbolic-ref", "--short", "HEAD"]);
+    let t = m.wait_for(&m.create("fix it").id, Status::Review);
+    assert_eq!(t.started_from, into);
+    // Its last work is only in the copy, and would be left behind.
+    assert_eq!(m.engine.merge(&t.id, &into).unwrap_err().reason, Reason::TaskOpen);
+    m.engine.close(&t.id, true).unwrap();
+    let check = m.engine.check_merge(&t.id).unwrap();
+    assert_eq!((check.fit, check.into.as_str()), (Fit::Ready, into.as_str()));
+    assert_eq!(git_says(&repo, &["status", "--porcelain"]), "", "looking touched the folder");
+
+    m.engine.merge(&t.id, &into).unwrap();
+    assert_eq!(git_says(&repo, &["status", "--porcelain"]), "M  README.md\nA  new.txt");
+    let merged = |m: &Bench| m.engine.db().task(&t.id).unwrap().merged_into;
+    assert_eq!(merged(&m), into);
+    // The person thinks better of it.
+    git_in(&repo, &["reset", "-q", "--hard"]);
+    assert_eq!(m.engine.check_merge(&t.id).unwrap().fit, Fit::Ready);
+    assert_eq!(merged(&m), "");
+    // Merged by the person, on their own.
+    git_in(&repo, &["merge", "-q", "--squash", &t.branch]);
+    git_in(&repo, &["commit", "-qm", "mine"]);
+    assert_eq!(m.engine.check_merge(&t.id).unwrap().fit, Fit::Merged);
+    assert_eq!(merged(&m), into);
+    // Working again, what it does now is not there.
+    m.engine.send(&t.id, Prompt { text: "go on".into(), ..Default::default() }).unwrap();
+    assert_eq!(merged(&m), "");
+    m.wait_for(&t.id, Status::Review);
+}
+
+#[test]
+fn discarding_takes_the_copy_and_the_branch_and_leaves_what_was_said() {
+    let m = bench(4);
+    let repo = m.dir.join("shop");
+    let why = |r: Res<()>| r.err().map(|e| e.reason);
+    let t = m.create("slow");
+    m.engine.tick();
+    assert_eq!(why(m.engine.discard(&t.id)), Some(Reason::TaskOpen), "its agent works");
+    m.engine.stop(&t.id).unwrap();
+
+    let t = m.wait_for(&m.create("fix it").id, Status::Review);
+    m.engine.discard(&t.id).unwrap();
+    // As if Lacrax had closed right there: the next one takes the copy away.
+    let next = open_engine(&m.dir, &m.events);
+    next.release_copies();
+    assert!(!Path::new(&t.folder).exists());
+    assert_eq!(git_says(&repo, &["branch", "--list", &t.branch]), "");
+    assert_eq!(git_says(&repo, &["status", "--porcelain"]), "");
+    let after = next.db().task(&t.id).unwrap();
+    assert!(after.discarded && after.status == Status::Cancelled && after.added == 0);
+    assert_eq!(next.conversation(&t.id).unwrap()[0].text, "fix it");
+    let more = Prompt { text: "go on".into(), ..Default::default() };
+    assert_eq!(why(next.send(&t.id, more)), Some(Reason::WorkDiscarded));
+    assert_eq!(why(next.work(&t.id, |w, _| w.files().map(drop))), Some(Reason::WorkDiscarded));
+
+    // With its copy gone long ago, and with its branch open in the folder of the person.
+    let t = m.wait_for(&m.create("another").id, Status::Review);
+    m.engine.close(&t.id, true).unwrap();
+    m.engine.release_copies();
+    git_in(&repo, &["switch", "-q", &t.branch]);
+    assert_eq!(why(m.engine.discard(&t.id)), Some(Reason::BranchInUse));
+    assert!(!m.engine.db().task(&t.id).unwrap().discarded);
+    git_in(&repo, &["switch", "-q", "-"]);
+    m.engine.discard(&t.id).unwrap();
+    assert_eq!(git_says(&repo, &["branch", "--list", &t.branch]), "");
+}
+
+#[test]
+fn an_action_that_never_ended_is_not_told_as_done() {
+    let m = bench(4);
+    let t = m.wait_for(&m.create("permission rm all").id, Status::Permission);
+    let action = || m.engine.conversation(&t.id).unwrap().pop().unwrap();
+    assert!(action().live && !action().unfinished);
+    m.engine.stop(&t.id).unwrap();
+    assert!(!action().live && action().unfinished);
+    let t = m.wait_for(&m.create("permission ls").id, Status::Permission);
+    m.engine.answer(&t.id, &Bench::id(&t), true, None, false).unwrap();
+    m.wait_for(&t.id, Status::Review);
+    let all = m.engine.conversation(&t.id).unwrap();
+    assert!(all.iter().all(|x| !x.live && !x.unfinished));
+}
+
+#[test]
+fn what_never_got_to_start_keeps_its_images() {
+    let m = bench(4);
+    let image = |data: &str| ImageAttachment { mime: "image/png".into(), data: data.into() };
+    let with = |text: &str, images| Prompt { text: text.into(), images, ..Default::default() };
+    let first = with("silent one", vec![image("b25l"), image("dHdv")]);
+    let t = m.engine.create(&m.project, first).unwrap();
+    m.wait_for(&t.id, Status::Stopped);
+    m.engine.resume(&t.id, with("", vec![image("dGhyZWU=")]), "Go on").unwrap();
+    let turn = m.engine.db().turns(&t.id).unwrap().pop().unwrap();
+    assert_eq!(turn.images, 3);
+    let kept = m.dir.join("home/runs").join(turn.id).join("attachments");
+    let read = |n: u32| fs::read_to_string(kept.join(format!("{n}.png"))).unwrap();
+    assert_eq!([read(1), read(2), read(3)], ["one", "two", "three"]);
+}
+
+#[test]
+fn a_correction_after_merging_is_no_clash_and_discarding_counts_all_that_is_there() {
+    let m = bench(4);
+    let repo = m.dir.join("shop");
+    let into = git_says(&repo, &["symbolic-ref", "--short", "HEAD"]);
+    let t = m.wait_for(&m.create("fix it").id, Status::Review);
+    // The person goes on in the copy, with something that is not text too.
+    fs::write(Path::new(&t.folder).join("mine.txt"), "1\n2\n3\n").unwrap();
+    fs::write(Path::new(&t.folder).join("logo.png"), b"\x89PNG\0\0").unwrap();
+    let loss = m.engine.loss(&t.id).unwrap();
+    assert_eq!((loss.files, loss.added), (4, t.added + 3));
+    assert_eq!(loss.kept_in, "");
+    m.engine.close(&t.id, true).unwrap();
+    m.engine.merge(&t.id, &into).unwrap();
+    assert_eq!(m.engine.loss(&t.id).unwrap().kept_in, into);
+    fs::write(repo.join("new.txt"), "corrected\n").unwrap();
+    git_in(&repo, &["commit", "-qam", "mine"]);
+    assert_eq!(m.engine.check_merge(&t.id).unwrap().fit, Fit::Merged);
+    // It is no longer all there, so nobody promises it.
+    assert_eq!(m.engine.loss(&t.id).unwrap().kept_in, "");
 }

@@ -19,7 +19,7 @@ export function DecisionCard({
   waits?: boolean;
   busy: boolean;
   settled: boolean;
-  children: ReactNode;
+  children?: ReactNode;
 }) {
   const t = useT();
   const card = useRef<HTMLElement>(null);

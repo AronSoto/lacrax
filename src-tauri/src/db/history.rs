@@ -24,6 +24,10 @@ const MIGRATIONS: &[&str] = &[
      create table if not exists data (name text primary key, value text not null);",
     // Without it, reading the tasks goes through every turn of the history for each one.
     "create index turns_of_a_task on turns (task);",
+    "alter table tasks add column started_from text not null default '';
+     alter table tasks add column merged_into text not null default '';
+     alter table tasks add column discarded integer not null default 0;
+     alter table tasks add column files integer not null default 0;",
 ];
 
 fn cannot_open(path: &Path, x: rusqlite::Error) -> Problem {
@@ -161,8 +165,11 @@ mod tests {
     }
 
     fn assert_nothing_lost(db: &Db) {
-        let t = db.task("t1").unwrap();
-        assert_eq!((t.title.as_str(), t.status, t.tokens), ("Fix the cart", Status::Review, 42));
+        // With its own words: a history of before has not the columns of today.
+        let ask = "select title, status, (select sum(tokens) from turns where task = tasks.id) from tasks";
+        let read = |r: &rusqlite::Row| Ok((r.get(0)?, r.get(1)?, r.get(2)?));
+        let t: (String, String, u32) = db.0.query_row(ask, [], read).unwrap();
+        assert_eq!(t, ("Fix the cart".into(), "review".into(), 42));
         assert_eq!(db.projects().unwrap()[0].path, "C:/shop");
         assert_eq!(db.allowed().unwrap()[0].command, "pnpm test");
         assert_eq!(db.settings().theme, "light");
@@ -185,6 +192,12 @@ mod tests {
             let db = Db::open(&h.path()).unwrap();
             assert_eq!(version(&db.0) as usize, MIGRATIONS.len());
             assert_nothing_lost(&db);
+            // Of before anybody could merge or discard from here.
+            let t = db.task("t1").unwrap();
+            assert_eq!(
+                (t.started_from.as_str(), t.merged_into.as_str(), t.discarded),
+                ("", "", false)
+            );
         }
     }
 

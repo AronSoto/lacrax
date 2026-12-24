@@ -42,6 +42,8 @@ impl Engine {
                     if m.kind == MessageKind::Text {
                         m.text = claude::split_question(&m.text).0;
                     }
+                    // Stopped, or never allowed: nobody can say that it was done.
+                    m.unfinished = m.live && turn.closed;
                     m.live &= !turn.closed;
                     (m.kind != MessageKind::Text || !m.text.is_empty()).then_some(m)
                 }));
@@ -113,10 +115,14 @@ mod tests {
                 effort: String::new(),
                 permissions: String::new(),
                 tokens: 0,
+                files: 0,
                 added: 0,
                 removed: 0,
                 created_at: 0,
                 since: 0,
+                started_from: String::new(),
+                merged_into: String::new(),
+                discarded: false,
                 doing: None,
             };
             let turn = Turn {

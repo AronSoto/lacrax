@@ -1,9 +1,10 @@
 import { useT } from '@verbaly/react';
+import { useApp } from '@lacrax/app/context';
 import { Button } from '@lacrax/components/ui/Button';
 import { useDraft } from '@lacrax/hooks/useDraft';
 import { api, type Prompt, type Task } from '@lacrax/lib/api';
 import { explain, toProblem } from '@lacrax/utils/problems';
-import { emptyPrompt, isClosed } from '@lacrax/utils/tasks';
+import { emptyPrompt, hasChanges, isClosed } from '@lacrax/utils/tasks';
 import { Composer } from './Composer';
 import { DecisionCard } from './DecisionCard';
 import { useSettle } from './useSettle';
@@ -11,13 +12,14 @@ import styles from './MessageTurn.module.css';
 
 // One box while it works, when it ends and once closed: nobody loses what they were writing.
 export function MessageTurn({ task, onStop }: { task: Task; onStop: () => void }) {
+  const app = useApp();
   const t = useT();
   const { status, branch } = task;
   const [prompt, write, clear] = useDraft<Prompt>(task.id, emptyPrompt(task));
   const { busy, settled, settle } = useSettle(task);
   const isWritten = !!prompt.text.trim();
   const isWorking = status === 'running' || status === 'queued';
-  const hasChanges = task.added + task.removed > 0;
+  const isChanged = hasChanges(task);
 
   const done = () => clear(emptyPrompt(prompt));
   const send = () =>
@@ -29,18 +31,19 @@ export function MessageTurn({ task, onStop }: { task: Task; onStop: () => void }
       done,
     );
   const close = (approved: boolean) => {
+    const isOffered = approved && isChanged;
     const notice = approved
-      ? hasChanges
-        ? t`Done. Its changes are in the branch ${branch}.`
+      ? isChanged
+        ? ''
         : t`Done.`
-      : hasChanges
+      : isChanged
         ? t`Task cancelled. Its changes are in the branch ${branch}.`
         : t`Task cancelled.`;
     // What was written stays: it is what picks the task up again.
     void settle(
       () => api.close(task.id, approved),
       notice,
-      () => {},
+      () => app.offerMerge(isOffered ? task.id : ''),
     );
   };
 
@@ -50,6 +53,17 @@ export function MessageTurn({ task, onStop }: { task: Task; onStop: () => void }
     label: t`Instruction for the agent`,
     note: t`It applies from your next message.`,
   };
+  if (task.discarded)
+    return (
+      <DecisionCard
+        waits={false}
+        about={
+          <p className="muted">{t`You discarded the work of this task. To try again, ask for it in a new one.`}</p>
+        }
+        busy={false}
+        settled={false}
+      />
+    );
   if (status === 'review' || status === 'stopped') {
     const isReview = status === 'review';
     return (

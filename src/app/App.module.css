@@ -12,6 +12,7 @@
 }
 /* The work goes on a sheet, over the background of the window. */
 .sheet {
+  position: relative;
   flex: 1;
   min-width: 0;
   display: flex;

@@ -27,11 +27,12 @@
 2. **It works on its own copy.** Each agent gets its own worktree and branch, so several at once never collide. When you close the task, its work stays in the branch and the copy is deleted.
 3. **It waits for you.** When it needs something, it shows up in your inbox. The others keep going.
 4. **You decide.** Approve, answer or correct, and the next one that waits opens on its own.
+5. **You keep it or not.** Merge its changes into your branch, ready for you to read and commit, or discard them.
 
 ## Nothing important happens without you
 
 - **No answer, no permission.** If you don't reply in time or something fails, the permission is denied.
-- **Your folder is never touched.** Agents work on copies, with your last commit and your `.env` files.
+- **Your folder changes only when you say so.** Agents work on copies, with your last commit and your `.env` files. Merging is yours to press: it never mixes with changes you have not committed, nor makes the commit for you.
 - **It uses the Claude Code you already have**, with your own session and your own plan. Lacrax never reads or stores your Claude credentials.
 - **You can close the window.** Agents keep working, and the inbox catches up when you come back.
 - **It updates without getting in your way.** A new version comes while you work and goes in when you restart or close Lacrax. Your agents keep working.
