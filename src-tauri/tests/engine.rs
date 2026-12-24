@@ -53,6 +53,8 @@ struct Bench {
 fn git_in(d: &Path, args: &[&str]) {
     let s = Command::new("git")
         .args(["-c", "user.name=p", "-c", "user.email=p@example.invalid"])
+        // A person who signs would be asked for the password of their key
+        .args(["-c", "commit.gpgsign=false"])
         .args(args)
         .current_dir(d)
         .output()

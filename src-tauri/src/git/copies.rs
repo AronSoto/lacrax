@@ -221,8 +221,10 @@ mod tests {
     }
 
     fn run(folder: &Path, args: &[&str]) -> String {
-        let who = ["-c", "user.name=p", "-c", "user.email=p@example.invalid"];
-        git(folder, &[&who, args].concat()).unwrap().trim().to_owned()
+        // Unsigned: a person who signs would be asked for the password of their key
+        let own = "-c user.name=p -c user.email=p@example.invalid -c commit.gpgsign=false";
+        let own: Vec<_> = own.split(' ').collect();
+        git(folder, &[&own, args].concat()).unwrap().trim().to_owned()
     }
 
     #[test]
