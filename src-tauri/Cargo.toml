@@ -47,7 +47,7 @@ tauri-plugin-updater = { version = "2", default-features = false, features = ["n
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.62", features = ["Data_Xml_Dom", "Foundation", "UI_Notifications"] }
 
-# Writes the types of the window: src/contract.rs. Nothing of it reaches the program
+# Writes the types of the window: src/desktop/contract.rs. Nothing of it reaches the program
 [dev-dependencies]
 ts-rs = "12"
 

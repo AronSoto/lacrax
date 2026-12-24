@@ -12,7 +12,7 @@ const TASKS = {
   'format:check': 'fmt --check',
   lint: `clippy ${TESTS} --all-targets -- -D warnings`,
   test: `test ${TESTS}`,
-  // Writes src/lib/backend.ts: src-tauri/src/contract.rs
+  // Writes src/lib/backend.ts: src-tauri/src/desktop/contract.rs
   types: `test ${TESTS} --lib -- --ignored write_the_types`,
   // With the features of the installer, so its packages are not compiled again
   'fake-claude': `build ${TESTS},tauri/custom-protocol --release --bin fake-claude`,

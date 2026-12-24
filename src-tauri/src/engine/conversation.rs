@@ -1,0 +1,151 @@
+//! What the window reads of a task: what was said in it, and what its agent is on.
+
+use super::Engine;
+use crate::{
+    claude::{self, Doing, EventReader, Message, MessageKind},
+    common::{Res, lock},
+    db::Task,
+};
+use std::{collections::HashMap, sync::MutexGuard};
+
+/// What each agent has said so far, by task and by turn.
+#[derive(Default)]
+pub(super) struct Readers {
+    /// The task on the window. The others are forgotten when they end.
+    pub(super) shown: String,
+    pub(super) tasks: HashMap<String, HashMap<String, EventReader>>,
+}
+
+impl Engine {
+    pub(super) fn doing(&self, task: &str) -> Option<Doing> {
+        let turn = self.last_turn(task).ok()?;
+        self.readers().tasks.get(task)?.get(&turn.id)?.doing()
+    }
+
+    pub fn conversation(&self, id: &str) -> Res<Vec<Message>> {
+        let (t, turns) = {
+            let db = self.db();
+            (db.task(id)?, db.turns(id)?)
+        };
+        self.show(id);
+        let mut v = Vec::new();
+        for turn in turns {
+            v.push(Message {
+                kind: MessageKind::User,
+                text: turn.instruction.clone(),
+                images: turn.images,
+                ..Default::default()
+            });
+            self.with_reader(&t, &turn.id, |l| {
+                l.read(&self.run(&turn.id).join("events.jsonl"));
+                v.extend(l.messages.iter().cloned().filter_map(|mut m| {
+                    if m.kind == MessageKind::Text {
+                        m.text = claude::split_question(&m.text).0;
+                    }
+                    m.live &= !turn.closed;
+                    (m.kind != MessageKind::Text || !m.text.is_empty()).then_some(m)
+                }));
+                // What it managed to write stays, even if it is stopped halfway.
+                if !l.partial.is_empty() {
+                    let text = l.partial.split("QUESTION:").next().unwrap_or_default();
+                    let text = text.trim_end_matches(['*', '`']).to_owned();
+                    v.push(Message { text, live: !turn.closed, ..Default::default() });
+                }
+            });
+        }
+        Ok(v)
+    }
+
+    pub(super) fn readers(&self) -> MutexGuard<'_, Readers> {
+        lock(&self.readers)
+    }
+
+    pub(super) fn with_reader<T>(
+        &self,
+        t: &Task,
+        turn: &str,
+        f: impl FnOnce(&mut EventReader) -> T,
+    ) -> T {
+        let mut r = self.readers();
+        let turns = r.tasks.entry(t.id.clone()).or_default();
+        f(turns.entry(turn.into()).or_insert_with(|| EventReader::new(&t.folder)))
+    }
+
+    /// The window moves to another task: the one it leaves is forgotten if it had ended.
+    fn show(&self, id: &str) {
+        let before = std::mem::replace(&mut self.readers().shown, id.into());
+        if before != id && !self.db().task(&before).is_ok_and(|t| t.status.is_open()) {
+            self.readers().tasks.remove(&before);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{
+        common::TestFolder,
+        db::{Project, Status, Turn},
+    };
+    use serde_json::Value;
+    use std::fs;
+
+    #[test]
+    fn what_an_ended_task_said_is_kept_only_while_it_is_on_the_window() {
+        let home = TestFolder::new();
+        let engine = Engine::new(home.to_path_buf(), "no-program".into(), |_| {}).unwrap();
+        let project = Project { id: "p".into(), name: "p".into(), path: "p".into() };
+        engine.db().add_project(&project).unwrap();
+        for id in ["a", "b", "c"] {
+            let task = Task {
+                id: id.into(),
+                project: "p".into(),
+                title: id.into(),
+                status: Status::Queued,
+                decision: Value::Null,
+                branch: String::new(),
+                folder: home.join("nowhere").to_string_lossy().into_owned(),
+                base: String::new(),
+                session: String::new(),
+                session_started: false,
+                model: String::new(),
+                actual_model: String::new(),
+                effort: String::new(),
+                permissions: String::new(),
+                tokens: 0,
+                added: 0,
+                removed: 0,
+                created_at: 0,
+                since: 0,
+                doing: None,
+            };
+            let turn = Turn {
+                id: format!("turn-{id}"),
+                instruction: "do it".into(),
+                images: 0,
+                pid: 0,
+                started_at: 0,
+                closed: false,
+            };
+            fs::create_dir_all(engine.run(&turn.id)).unwrap();
+            let db = engine.db();
+            db.create_task(&task).unwrap();
+            db.create_turn(id, &turn).unwrap();
+            db.set_status(id, Status::Running, &Value::Null).unwrap();
+        }
+        let kept = || {
+            let mut v: Vec<_> = engine.readers().tasks.keys().cloned().collect();
+            v.sort();
+            v
+        };
+        for id in ["a", "b", "c"] {
+            engine.conversation(id).unwrap();
+        }
+        assert_eq!(kept(), ["a", "b", "c"], "their agents go on");
+        engine.stop("a").unwrap();
+        engine.stop("c").unwrap();
+        assert_eq!(kept(), ["b", "c"], "a ended and nobody looks at it");
+        engine.conversation("a").unwrap();
+        assert_eq!(kept(), ["a", "b"], "c had ended, and the window left it");
+    }
+}

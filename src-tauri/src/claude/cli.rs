@@ -1,6 +1,6 @@
 //! Finds, launches and stops the `claude` installed on this machine.
 
-use crate::{Res, no_window, problem::Reason};
+use crate::common::{Reason, Res, no_window};
 use serde::Serialize;
 use serde_json::{Value, json};
 use std::{

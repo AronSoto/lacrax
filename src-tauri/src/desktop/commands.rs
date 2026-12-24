@@ -1,13 +1,16 @@
 //! What the window can ask for. `src/lib/api.ts` is its other half.
 
-use crate::{
-    Res, StartupProblem, claude,
-    db::{ModelRecord, Project, Settings, Task},
-    engine::{AppState, Engine, Prompt},
-    git, no_window, notices,
-    problem::{Problem, Reason},
+use super::{
+    notices,
     update::{self, FoundUpdate},
     window,
+};
+use crate::{
+    StartupProblem, claude,
+    common::{Problem, Reason, Res, no_window},
+    db::{ModelRecord, Project, Settings, Task},
+    engine::{AppState, Engine, Prompt},
+    git,
 };
 use serde::Serialize;
 use std::{path::Path, process::Command, sync::Arc, thread};

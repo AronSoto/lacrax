@@ -1,10 +1,7 @@
 //! The hook leaves its request on disk and waits. Any failure or silence ends in "denied".
 
-use crate::{
-    Res,
-    claude::{relative_path, truncate_text},
-    problem::Reason,
-};
+use super::{relative_path, truncate_text};
+use crate::common::{Reason, Res};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{

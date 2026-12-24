@@ -1,0 +1,139 @@
+//! What the history keeps, as the rest of Lacrax and the window see it.
+
+use crate::claude::Doing;
+use serde::{Deserialize, Serialize};
+
+#[derive(Serialize, Clone, Debug)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct Project {
+    pub id: String,
+    pub name: String,
+    pub path: String,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[serde(rename_all = "lowercase")]
+pub enum Status {
+    Queued,
+    Running,
+    Permission,
+    Question,
+    Review,
+    Stopped,
+    Done,
+    Cancelled,
+}
+
+impl Status {
+    /// An agent has it, or is about to.
+    pub fn is_open(self) -> bool {
+        matches!(self, Self::Queued | Self::Running | Self::Permission)
+    }
+
+    /// The person has nothing else to do in it.
+    pub fn is_closed(self) -> bool {
+        matches!(self, Self::Done | Self::Cancelled)
+    }
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct Task {
+    pub id: String,
+    pub project: String,
+    pub title: String,
+    pub status: Status,
+    /// What the person is asked for, depending on the status.
+    #[cfg_attr(test, ts(type = "Decision | null"))]
+    pub decision: serde_json::Value,
+    pub branch: String,
+    pub folder: String,
+    pub base: String,
+    pub session: String,
+    pub session_started: bool,
+    pub model: String,
+    pub actual_model: String,
+    pub effort: String,
+    pub permissions: String,
+    pub tokens: u64,
+    pub added: u32,
+    pub removed: u32,
+    pub created_at: i64,
+    /// When it entered this status.
+    pub since: i64,
+    /// The last thing its agent did, while it works. It is not in the history.
+    pub doing: Option<Doing>,
+}
+
+#[derive(Clone, Debug)]
+pub struct Turn {
+    pub id: String,
+    pub instruction: String,
+    pub images: u32,
+    pub pid: u32,
+    pub started_at: u64,
+    pub closed: bool,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[serde(default)]
+pub struct Settings {
+    pub theme: String,
+    pub language: String,
+    pub density: String,
+    pub model: String,
+    pub effort: String,
+    pub permissions: String,
+    pub max_running: usize,
+    pub permission_hours: u64,
+    pub editor: String,
+    pub claude: String,
+    pub notify_decision: bool,
+    pub notify_done: bool,
+    pub notify_error: bool,
+    pub check_updates: bool,
+    pub sidebar_width: u32,
+    pub queue_width: u32,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            theme: "dark".into(),
+            language: "system".into(),
+            density: "comfortable".into(),
+            model: "opus".into(),
+            effort: String::new(),
+            permissions: "default".into(),
+            max_running: 4,
+            permission_hours: 24,
+            editor: "code".into(),
+            claude: String::new(),
+            notify_decision: true,
+            notify_done: true,
+            notify_error: true,
+            check_updates: true,
+            sidebar_width: 236,
+            queue_width: 340,
+        }
+    }
+}
+
+/// The tasks that one model finished, and how many needed nothing after the first instruction.
+#[derive(Serialize, Clone, Debug, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct ModelRecord {
+    /// As it names itself: "claude-opus-5-6".
+    pub model: String,
+    pub tasks: u32,
+    pub first_try: u32,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct AllowedCommand {
+    pub project: String,
+    pub command: String,
+}

@@ -121,7 +121,7 @@ mod tests {
 
     #[test]
     fn the_window_is_born_with_the_color_of_the_page() {
-        let tokens = include_str!("../../src/styles/tokens.css");
+        let tokens = include_str!("../../../src/styles/tokens.css");
         let declared: Vec<&str> =
             tokens.lines().filter_map(|l| l.trim().strip_prefix("--background: ")).collect();
         let hex = |c: Color| format!("#{:02x}{:02x}{:02x};", c.0, c.1, c.2);

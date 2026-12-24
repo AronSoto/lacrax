@@ -1,10 +1,14 @@
 //! What the window and this program agree on. The types are written here once, and it reads them.
 
-use crate::{claude, commands, db, engine, git, permissions, problem, update};
+use super::commands;
+use crate::{
+    claude::{self, permissions},
+    common, db, engine, git,
+};
 use std::collections::BTreeSet;
 use ts_rs::{Config, TS};
 
-const WINDOW: &str = include_str!("../../src/lib/backend.ts");
+const WINDOW: &str = include_str!("../../../src/lib/backend.ts");
 
 /// A number of the window is exact up to 2^53: enough for dates in milliseconds and for tokens.
 fn types() -> String {
@@ -34,17 +38,17 @@ fn types() -> String {
         claude::MessageKind,
         claude::Verb,
         claude::Doing,
-        update::News,
+        engine::News,
         claude::Message,
         claude::ExternalSession,
         git::FileChange,
         git::DiffLine,
-        problem::Reason,
-        problem::Problem,
+        common::Reason,
+        common::Problem,
         commands::ClaudeInfo,
     ];
     let mut text = String::from(
-        "// Written by `pnpm types` from the types of Rust: change them there (src-tauri/src/contract.rs)\n\n",
+        "// Written by `pnpm types` from the types that src-tauri/src/desktop/contract.rs lists\n\n",
     );
     for line in declared.iter().flat_map(|d| ["\n\nexport ", d]).flat_map(str::lines) {
         // The notes of Rust stay, as the comments this repository writes
@@ -83,12 +87,12 @@ fn the_window_asks_only_for_commands_that_exist() {
     let after = |text: &'static str, mark: &'static str, end: char| -> BTreeSet<&'static str> {
         text.split(mark).skip(1).filter_map(|rest| rest.split(end).next()).collect()
     };
-    let handler = include_str!("lib.rs").split("generate_handler![").nth(1).unwrap();
+    let handler = include_str!("../lib.rs").split("generate_handler![").nth(1).unwrap();
     let handler = handler.split(']').next().unwrap();
     let offered: BTreeSet<_> =
         after(handler, "commands::", '\n').into_iter().map(|c| c.trim_end_matches(',')).collect();
     // invoke<Task>('create_task', ...)
-    let asked = include_str!("../../src/lib/api.ts")
+    let asked = include_str!("../../../src/lib/api.ts")
         .split("invoke<")
         .skip(1)
         .filter_map(|rest| rest.split('\'').nth(1))

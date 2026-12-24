@@ -1,7 +1,7 @@
 //! Whose Claude it is, its models and what is left of the plan: it says so without spending any.
 
 use super::command;
-use crate::{Res, problem::Reason};
+use crate::common::{Reason, Res};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{

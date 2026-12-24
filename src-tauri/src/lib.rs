@@ -1,40 +1,15 @@
 pub mod claude;
-mod commands;
-#[cfg(test)]
-mod contract;
+pub mod common;
 pub mod db;
+mod desktop;
 pub mod engine;
 pub mod git;
-mod log;
-mod notices;
-pub mod permissions;
-pub mod problem;
-mod update;
-mod window;
 
+use common::{Problem, Reason, Res};
+use desktop::{commands, notices, update, window};
 use engine::{Engine, Event};
-use problem::{Problem, Reason};
-use std::{
-    path::PathBuf,
-    process::Command,
-    sync::Arc,
-    thread,
-    time::{Duration, SystemTime, UNIX_EPOCH},
-};
+use std::{path::PathBuf, sync::Arc, thread, time::Duration};
 use tauri::{Emitter, Manager};
-
-pub type Res<T> = Result<T, Problem>;
-
-pub fn now() -> i64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis() as i64)
-}
-
-/// Keeps each process from opening a console window.
-pub(crate) fn no_window(c: &mut Command) -> &mut Command {
-    #[cfg(windows)]
-    std::os::windows::process::CommandExt::creation_flags(c, 0x0800_0000);
-    c
-}
 
 fn forward(app: &tauri::AppHandle, e: Event) {
     let _ = match e {

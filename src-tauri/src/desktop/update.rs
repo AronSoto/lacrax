@@ -1,12 +1,10 @@
 //! New versions of Lacrax: looks for one in GitHub Releases, brings it here and installs it.
 
+use super::window;
 use crate::{
-    Res,
-    engine::Engine,
-    problem::{Problem, Reason},
-    window,
+    common::{Problem, Reason, Res, lock},
+    engine::{Engine, News},
 };
-use serde::{Deserialize, Serialize};
 use std::sync::{Arc, Mutex, MutexGuard};
 use tauri::{AppHandle, Manager, State};
 use tauri_plugin_updater::{Error, Update, UpdaterExt};
@@ -23,23 +21,7 @@ struct Found {
 
 impl FoundUpdate {
     fn lock(&self) -> MutexGuard<'_, Found> {
-        self.0.lock().unwrap_or_else(|e| e.into_inner())
-    }
-}
-
-/// What a version brings: for the first time it opens.
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
-#[cfg_attr(test, derive(ts_rs::TS))]
-pub struct News {
-    pub version: String,
-    /// The Highlights of its release, in English.
-    pub notes: String,
-}
-
-impl News {
-    /// Only for the version that is running: the installer may have failed.
-    pub fn of(self, running: &str) -> Option<Self> {
-        (self.version == running).then_some(self)
+        lock(&self.0)
     }
 }
 
@@ -127,12 +109,5 @@ mod tests {
             assert_eq!(explain(&e).reason, Reason::UpdateUnsigned, "{e}");
         }
         assert_eq!(explain(&Error::Network("404".into())).reason, Reason::UpdateOffline);
-    }
-
-    #[test]
-    fn the_news_are_only_those_of_the_version_that_runs() {
-        let news = News { version: "0.2.0".into(), notes: "New".into() };
-        assert_eq!(news.clone().of("0.2.0"), Some(news.clone()));
-        assert_eq!(news.of("0.1.0"), None, "it was not installed in the end");
     }
 }

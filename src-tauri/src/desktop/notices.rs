@@ -1,6 +1,6 @@
 //! What Windows shows outside the window, which writes its words. A click opens the task.
 
-use crate::no_window;
+use crate::common::no_window;
 use std::{fs, path::Path, process::Command};
 use windows::{
     Data::Xml::Dom::XmlDocument,
@@ -15,7 +15,7 @@ const GROUP: &str = "tasks";
 pub fn introduce(id: &str, program: &Path, home: &Path) {
     let icon = home.join("icon.png");
     if program.with_file_name("uninstall.exe").exists()
-        || fs::write(&icon, include_bytes!("../icons/128x128.png")).is_err()
+        || fs::write(&icon, include_bytes!("../../icons/128x128.png")).is_err()
     {
         return;
     }

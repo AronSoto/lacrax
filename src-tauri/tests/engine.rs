@@ -2,12 +2,11 @@
 #![cfg(feature = "test-support")]
 
 use lacrax_lib::{
-    claude::{MessageKind, Verb},
+    claude::{MessageKind, Verb, permissions::Denier},
+    common::Reason,
     db::{ModelRecord, Settings, Status, Task},
     engine::{Engine, Event, ImageAttachment, Prompt},
     git::Work,
-    permissions::Denier,
-    problem::Reason,
 };
 use std::{
     fs,

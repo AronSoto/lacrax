@@ -1,0 +1,80 @@
+//! The program that asks for the permissions of the agents: a copy of this one.
+
+use crate::db::{Db, Status};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
+
+/// The settings of the turns at work: they name the program that asks for their permissions.
+pub(super) fn helpers_in_use(home: &Path, db: &Db) -> Option<String> {
+    let mut settings = String::new();
+    for t in db.open_tasks().ok()?.iter().filter(|t| t.status != Status::Queued) {
+        let turn = db.turns(&t.id).ok()?.pop()?;
+        let file = home.join("runs").join(turn.id).join("settings.json");
+        settings.push_str(&fs::read_to_string(file).ok()?);
+    }
+    Some(settings)
+}
+
+/// A copy answers permissions: an installed program that is open cannot be updated.
+pub(super) fn permission_helper(
+    home: &Path,
+    program: &Path,
+    in_use: Option<&str>,
+) -> std::io::Result<PathBuf> {
+    let m = program.metadata()?;
+    let stamp = m.modified()?.duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+    let dir = home.join("bin");
+    let helper = dir.join(format!("permission-{stamp}-{}.exe", m.len()));
+    if !helper.exists() {
+        fs::create_dir_all(&dir)?;
+        // An agent opens its own only to ask: closed does not mean that nobody needs it.
+        if let Some(in_use) = in_use {
+            for old in fs::read_dir(&dir)?.flatten() {
+                if !in_use.contains(&*old.file_name().to_string_lossy()) {
+                    let _ = fs::remove_file(old.path());
+                }
+            }
+        }
+        // Whole or not at all: one cut halfway would deny everything from then on.
+        let copy = helper.with_extension("tmp");
+        fs::copy(program, &copy)?;
+        fs::rename(copy, &helper)?;
+    }
+    Ok(helper)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::common::TestFolder;
+
+    #[test]
+    fn only_the_helpers_that_nobody_needs_are_deleted() {
+        let home = TestFolder::new();
+        let (program, bin) = (home.join("new.exe"), home.join("bin"));
+        fs::create_dir_all(&bin).unwrap();
+        fs::write(&program, "the new one").unwrap();
+        let names = || {
+            let all = fs::read_dir(&bin).unwrap();
+            let mut v: Vec<_> =
+                all.map(|e| e.unwrap().file_name().into_string().unwrap()).collect();
+            v.sort();
+            v
+        };
+        for old in ["permission-1-1.exe", "permission-2-2.exe"] {
+            fs::write(bin.join(old), "old").unwrap();
+        }
+        // Without knowing who uses them, all stay.
+        let helper = permission_helper(&home, &program, None).unwrap();
+        assert_eq!(fs::read_to_string(&helper).unwrap(), "the new one");
+        assert_eq!(names().len(), 3);
+
+        fs::remove_file(&helper).unwrap();
+        let settings = r#"{"command": "\"C:/home/bin/permission-2-2.exe\" permission"}"#;
+        permission_helper(&home, &program, Some(settings)).unwrap();
+        assert!(helper.exists() && bin.join("permission-2-2.exe").exists());
+        assert_eq!(names().len(), 2);
+    }
+}

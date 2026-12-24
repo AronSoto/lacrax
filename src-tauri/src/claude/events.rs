@@ -1,7 +1,9 @@
 //! What the events of a turn mean.
 
-use super::Limit;
-use crate::permissions::{self, Denier};
+use super::{
+    Limit,
+    permissions::{self, Denier},
+};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::{
@@ -319,6 +321,7 @@ fn find_question(text: &str) -> Option<(String, Question)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::common::TestFolder;
 
     #[test]
     fn paths() {
@@ -330,7 +333,8 @@ mod tests {
 
     #[test]
     fn a_figure_of_the_plan_is_told_once() {
-        let file = std::env::temp_dir().join(format!("lacrax-events-{}", uuid::Uuid::new_v4()));
+        let folder = TestFolder::new();
+        let file = folder.join("events.jsonl");
         let limit = r#"{"type":"rate_limit_event","rate_limit_info":{"unifiedWindows":{"five_hour":{"utilization":0.3}}}}"#;
         let mut reader = EventReader::new("");
         std::fs::write(&file, format!("{limit}\n")).unwrap();
@@ -340,7 +344,6 @@ mod tests {
         std::fs::write(&file, format!("{limit}\n{{\"type\":\"system\"}}\n")).unwrap();
         assert!(reader.read(&file));
         assert!(reader.new_limits().is_empty());
-        std::fs::remove_file(&file).unwrap();
     }
 
     #[test]

@@ -3,6 +3,7 @@
 mod account;
 mod cli;
 mod events;
+pub mod permissions;
 
 pub use account::*;
 pub use cli::*;

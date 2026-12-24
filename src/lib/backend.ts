@@ -1,4 +1,4 @@
-// Written by `pnpm types` from the types of Rust: change them there (src-tauri/src/contract.rs)
+// Written by `pnpm types` from the types that src-tauri/src/desktop/contract.rs lists
 
 export type Project = { id: string; name: string; path: string };
 

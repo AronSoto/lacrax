@@ -1,5 +1,6 @@
 //! What failed, in `logs/lacrax.log`: the installed app has no console to say it in.
 
+use super::lock;
 use std::{
     collections::HashMap,
     fs::{self, OpenOptions},
@@ -27,7 +28,7 @@ impl Log {
     /// Returns false when it said the same thing a moment ago.
     pub fn write(&self, what: &str) -> bool {
         {
-            let mut said = self.said.lock().unwrap_or_else(|e| e.into_inner());
+            let mut said = lock(&self.said);
             said.retain(|_, at| at.elapsed() < AGAIN);
             if said.contains_key(what) {
                 return false;
@@ -54,10 +55,11 @@ impl Log {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::common::TestFolder;
 
     #[test]
     fn what_goes_on_failing_is_said_once_and_the_file_never_grows_without_end() {
-        let home = std::env::temp_dir().join(format!("lacrax-log-{}", uuid::Uuid::new_v4()));
+        let home = TestFolder::new();
         let log = Log::new(&home);
         assert!(log.write("the disk is full"));
         assert!(!log.write("the disk is full"));
@@ -70,6 +72,5 @@ mod tests {
         log.write("one more");
         assert_eq!(fs::read_to_string(&log.file).unwrap().lines().count(), 1);
         assert!(log.file.with_extension("old.log").exists());
-        fs::remove_dir_all(home).unwrap();
     }
 }

@@ -2,10 +2,9 @@
 
 use super::{Engine, Event};
 use crate::{
-    Res,
+    common::{Reason, Res, lock},
     db::{Status, Task},
     git::{self, Work},
-    problem::Reason,
 };
 use serde_json::Value;
 use std::{
@@ -23,13 +22,11 @@ fn has_copy(t: &Task) -> bool {
 impl Engine {
     /// Taken before `step`, never after: closing, going on and deleting a copy never meet.
     pub(super) fn lock_copies(&self) -> MutexGuard<'_, ()> {
-        self.copies.lock().unwrap_or_else(|e| e.into_inner())
+        lock(&self.copies)
     }
 
     fn repo_of(&self, t: &Task) -> Res<PathBuf> {
-        let projects = self.db().projects()?;
-        let project = projects.into_iter().find(|p| p.id == t.project);
-        Ok(project.ok_or(Reason::ProjectMissing)?.path.into())
+        Ok(self.db().project(&t.project)?.path.into())
     }
 
     /// Closes a task that needs nothing else, done or cancelled, with its work in its branch.
