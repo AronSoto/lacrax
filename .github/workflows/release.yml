@@ -38,6 +38,9 @@ jobs:
     name: CI
     needs: plan
     if: needs.plan.outputs.new == 'true'
+    permissions:
+      contents: read
+      actions: read # ci.yml has a job that asks for it
     uses: ./.github/workflows/ci.yml
     with:
       clean: true

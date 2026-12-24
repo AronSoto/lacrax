@@ -15,7 +15,39 @@ on:
 permissions:
   contents: read
 
+# A newer push stops the one before. Never in a release: it ends what it started
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !inputs.clean }}
+
 jobs:
+  # Windows takes nearly all the minutes, and a document does not change the program
+  changes:
+    name: What changed
+    if: ${{ !inputs.clean }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read # which commit was the last one in green
+    outputs:
+      build: ${{ steps.look.outputs.build }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      # not the push before: that one may have failed, or been stopped by this one
+      - id: look
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          green=${BASE:-$(gh run list --workflow ci.yml --branch develop --event push \
+            --status success --limit 1 --json headSha --jq '.[0].headSha // ""' || true)}
+          node scripts/needs-build.mjs "$green" | tee -a "$GITHUB_OUTPUT"
+
   interface:
     name: Interface
     runs-on: ubuntu-latest
@@ -31,9 +63,8 @@ jobs:
 
       - run: pnpm check --fast
 
-  # Its rules are in src-tauri/deny.toml
   packages:
-    name: Packages of Rust
+    name: Packages and workflows
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -41,6 +72,7 @@ jobs:
         with:
           persist-credentials: false
 
+      # their rules are in src-tauri/deny.toml
       - name: Licenses and where they come from
         uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
         with:
@@ -55,8 +87,20 @@ jobs:
           manifest-path: src-tauri/Cargo.toml
           command: check advisories
 
+      # pinned: a new version brings new rules, and would stop a change that has nothing to do
+      - name: Holes in the workflows
+        uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
+        with:
+          version: 1.33.1
+          min-severity: medium
+          online-audits: false
+          advanced-security: false # its page of results is only for public repositories
+
   rust:
     name: Rust (Windows)
+    needs: changes
+    # in doubt it compiles: only a clear "no" stops it
+    if: ${{ !cancelled() && needs.changes.outputs.build != 'false' }}
     runs-on: windows-latest
     timeout-minutes: 45
     # with PowerShell, pnpm 12 returns without waiting and every step passes empty
@@ -76,6 +120,8 @@ jobs:
 
   installer:
     name: Installer (Windows)
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.build != 'false' }}
     runs-on: windows-latest
     timeout-minutes: 60
     defaults:
