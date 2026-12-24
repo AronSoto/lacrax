@@ -19,11 +19,13 @@ use uuid::Uuid;
 mod conversation;
 mod copies;
 mod helper;
+mod pulls;
 mod turns;
 mod watch;
 
 use conversation::Readers;
 pub use copies::Loss;
+pub use pulls::{ProjectRepo, PullCheck, PullOffer};
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Event {
@@ -124,6 +126,8 @@ pub struct Engine {
     creating: Mutex<()>,
     /// The copies of closed tasks: taken before `step`, never after.
     copies: Mutex<()>,
+    /// Two uploads of the same task never make two pull requests.
+    publishing: Mutex<()>,
     notify: Box<dyn Fn(Event) + Send + Sync>,
 }
 
@@ -152,6 +156,7 @@ impl Engine {
             step: Mutex::default(),
             creating: Mutex::default(),
             copies: Mutex::default(),
+            publishing: Mutex::default(),
             notify: Box::new(notify),
         })
     }

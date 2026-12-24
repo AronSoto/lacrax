@@ -1,5 +1,7 @@
 //! Stands in for Claude Code, offline and free: the first word of the prompt says what it does.
 
+mod fake_gh;
+
 use serde_json::{Value, json};
 use std::{
     env, fs,
@@ -68,6 +70,10 @@ fn tell_the_account() {
 
 fn main() {
     let args: Vec<String> = env::args().collect();
+    // One program for the two: Claude Code is never asked for these.
+    if args.get(1).is_some_and(|a| a == "api") || args.iter().any(|a| a == "--hostname") {
+        return fake_gh::run(&args);
+    }
     if args.iter().any(|a| a == "--version") {
         return println!("0.0.0 (fake Claude)");
     }

@@ -18,6 +18,7 @@ Lacrax's promise in one line: **an agent does nothing that asks for permission u
 - Another program that can answer a permission from outside your Windows account.
 - A git hook written by an agent that runs because of Lacrax, which turns hooks off in every git command of its own.
 - Work of an agent that reaches your folder without you pressing Merge, or that writes over something of yours there.
+- Something of a task that reaches GitHub without you pressing Create PR or Upload, or that is not what the window showed before you pressed it.
 
 What Claude Code allows through its own settings, without asking, does not go through Lacrax.
 
@@ -26,6 +27,8 @@ What Claude Code allows through its own settings, without asking, does not go th
 - Lacrax never asks for, reads or stores your Claude credentials. It uses the Claude Code you already have installed.
 - Tasks, conversations and images stay on your machine, in `~/.lacrax`. There are no accounts, no telemetry and no server of ours.
 - The copy of each task gets the `.env` files of your project, only where git ignores them. They stay in `~/.lacrax/worktrees` until the task is closed, and the agent reads them without asking, as Claude Code does in your folder.
+- Your code leaves your machine through Lacrax in one case: when you create a PR for a task, or upload new work to it. The window says before which branch goes, to which repository, with what words and whether anyone can read it. It uploads only that branch, never over what is already there, and stops if a commit holds a `.env` file that git ignores.
+- For that it uses [GitHub CLI](https://cli.github.com), with the session you opened in it: git asks it for the password by itself, and Lacrax never sees it. When you open a closed task of a project that is on GitHub, or Settings, Connections, it asks GitHub CLI whose session it has. Without GitHub CLI, everything else works the same.
 - To know if there is a new version, Lacrax reads a file from GitHub Releases when it opens and every six hours. It sends nothing about you or your tasks, and it can be turned off in Settings, General.
 
 ## Downloads

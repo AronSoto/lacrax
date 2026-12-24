@@ -66,6 +66,8 @@ impl Engine {
             started_from: git::current_branch(repo).unwrap_or_default(),
             merged_into: String::new(),
             discarded: false,
+            pull_request: String::new(),
+            uploaded: String::new(),
             doing: None,
         };
         {

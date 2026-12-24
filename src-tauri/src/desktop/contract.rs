@@ -3,7 +3,7 @@
 use super::commands;
 use crate::{
     claude::{self, permissions},
-    common, db, engine, git,
+    common, db, engine, git, github,
 };
 use std::collections::BTreeSet;
 use ts_rs::{Config, TS};
@@ -46,6 +46,12 @@ fn types() -> String {
         git::Fit,
         git::MergeCheck,
         engine::Loss,
+        github::Connection,
+        github::Github,
+        github::PullTarget,
+        engine::PullOffer,
+        engine::PullCheck,
+        engine::ProjectRepo,
         common::Reason,
         common::Problem,
         commands::ClaudeInfo,

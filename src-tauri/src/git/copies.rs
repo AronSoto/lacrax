@@ -75,11 +75,11 @@ fn bring_env_files(repo: &Path, target: &Path) -> Res<()> {
     Ok(())
 }
 
-fn is_env(path: &str) -> bool {
+pub(super) fn is_env(path: &str) -> bool {
     path.rsplit('/').next().is_some_and(|name| name.starts_with(".env"))
 }
 
-fn is_ignored(folder: &Path, path: &str) -> bool {
+pub(super) fn is_ignored(folder: &Path, path: &str) -> bool {
     git(folder, &["check-ignore", "--quiet", "--", path]).is_ok()
 }
 

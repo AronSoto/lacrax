@@ -1,0 +1,8 @@
+.area {
+  padding: 8px 10px;
+  border: 1px solid var(--field);
+  border-radius: var(--radius);
+  background: var(--sheet);
+  line-height: 1.5;
+  resize: vertical;
+}

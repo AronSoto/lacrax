@@ -36,7 +36,7 @@ impl Engine {
         lock(&self.copies)
     }
 
-    fn repo_of(&self, t: &Task) -> Res<PathBuf> {
+    pub(super) fn repo_of(&self, t: &Task) -> Res<PathBuf> {
         Ok(self.db().project(&t.project)?.path.into())
     }
 
@@ -115,7 +115,7 @@ impl Engine {
     }
 
     /// Until it is closed, part of the work may be only in its copy.
-    fn mergeable(&self, id: &str) -> Res<Task> {
+    pub(super) fn mergeable(&self, id: &str) -> Res<Task> {
         let t = self.db().task(id)?;
         match t {
             t if t.discarded => Err(Reason::WorkDiscarded.into()),

@@ -1,7 +1,16 @@
 import { emit } from '@tauri-apps/api/event';
 import { mockIPC, mockWindows } from '@tauri-apps/api/mocks';
 import { act } from '@testing-library/react';
-import type { Account, AppState, Prompt, Settings, Status, Task } from '@lacrax/lib/api';
+import type {
+  Account,
+  AppState,
+  Prompt,
+  PullCheck,
+  PullTarget,
+  Settings,
+  Status,
+  Task,
+} from '@lacrax/lib/api';
 
 export const settings: Settings = {
   theme: 'dark',
@@ -14,6 +23,7 @@ export const settings: Settings = {
   permission_hours: 24,
   editor: 'code',
   claude: '',
+  gh: '',
   notify_decision: true,
   notify_done: true,
   notify_error: true,
@@ -47,6 +57,7 @@ export const task = (status: Status, change: Partial<Task> = {}): Task => ({
   started_from: 'develop',
   merged_into: '',
   discarded: false,
+  pull_request: '',
   doing: null,
   ...change,
 });
@@ -88,6 +99,24 @@ export const account = (change: Partial<Account> = {}): Account => ({
   ...change,
 });
 
+export const pullCheck = (
+  change: Partial<PullCheck> = {},
+  target: Partial<PullTarget> = {},
+): PullCheck => ({
+  target: {
+    login: 'ana',
+    repo: 'ana/shop',
+    is_public: false,
+    base: 'develop',
+    url: '',
+    ...target,
+  },
+  text: 'The cart keeps its prices.',
+  own_commits: 0,
+  skips_hook: false,
+  ...change,
+});
+
 export const emptyPrompt: Prompt = {
   text: '',
   images: [],
@@ -110,6 +139,10 @@ export function backend(answers: Record<string, unknown> = {}) {
     external_sessions: [],
     discard_loss: { files: 1, added: 12, kept_in: '' },
     check_merge: { fit: 'ready', into: 'develop', files: [] },
+    pull_offer: { repo: '', is_behind: false },
+    check_pull: pullCheck(),
+    github_info: { state: 'ready', login: 'ana' },
+    project_repos: [],
     ...answers,
   };
   mockWindows('main');

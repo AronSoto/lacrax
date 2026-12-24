@@ -1,0 +1,65 @@
+import { useT } from '@verbaly/react';
+import { LoaderCircle } from 'lucide-react';
+import { useEffect } from 'react';
+import { useApp } from '@lacrax/app/context';
+import { Button } from '@lacrax/components/ui/Button';
+import { useLoad } from '@lacrax/hooks/useLoad';
+import { api } from '@lacrax/lib/api';
+import { classes } from '@lacrax/utils/classes';
+import { GITHUB_CLI } from '@lacrax/utils/links';
+import { explain } from '@lacrax/utils/problems';
+import { SettingRow } from './SettingRow';
+import styles from './ConnectionSettings.module.css';
+
+export function ConnectionSettings() {
+  const app = useApp();
+  const t = useT();
+  const { info, error, running, refresh } = app.github;
+  const { data: repos = [] } = useLoad('repos', api.projectRepos);
+  useEffect(() => void refresh(), [refresh]);
+  const { state, login = '' } = info ?? {};
+  const isReady = state === 'ready';
+  const notes = {
+    ready: t`Connected as ${login}, with GitHub CLI.`,
+    signed_out: t`GitHub CLI is installed, without a session. You sign in on the page of GitHub: Lacrax does not see your password.`,
+    missing: t`GitHub CLI is missing: it is the official program of GitHub.`,
+  };
+  const note = state ? notes[state] : error ? explain(t, error) : t`Asking GitHub…`;
+  return (
+    <>
+      <SettingRow name="GitHub" note={note}>
+        {state === 'signed_out' && (
+          <Button variant="primary" onClick={() => void app.run(api.signInGithub)}>
+            {t`Sign in`}
+          </Button>
+        )}
+        {state === 'missing' && (
+          <Button variant="primary" onClick={() => void app.run(() => api.openLink(GITHUB_CLI))}>
+            {t`How to install it`}
+          </Button>
+        )}
+        <Button disabled={running} onClick={() => void refresh()}>
+          {running && <LoaderCircle size={14} className="spin" aria-hidden />}
+          {running ? t`Checking…` : t`Check now`}
+        </Button>
+      </SettingRow>
+      <p className={classes(styles.tip, 'muted')}>
+        {t`It is only needed to create a PR. Keeping a task in its branch and merging it work without GitHub.`}
+      </p>
+      {repos.length > 0 && <h4 className={styles.projects}>{t`Projects`}</h4>}
+      {repos.map(({ project, repo }) => (
+        <SettingRow
+          key={project}
+          name={app.project(project)?.name ?? ''}
+          note={repo || t`It is not on GitHub.`}
+        >
+          {repo && state && (
+            <span className={isReady ? 'muted' : 'amber'}>
+              {isReady ? t`Ready for a PR` : t`Connect GitHub first`}
+            </span>
+          )}
+        </SettingRow>
+      ))}
+    </>
+  );
+}

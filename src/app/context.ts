@@ -3,6 +3,7 @@ import type {
   AppState,
   ClaudeInfo,
   ExternalSession,
+  Github,
   Project,
   Settings,
   Task,
@@ -14,12 +15,21 @@ export type TabName = 'conversation' | 'changes' | 'files';
 // The parts of the sidebar that fold on their own.
 export type SectionName = 'projects' | 'elsewhere';
 
+// The program of GitHub on this PC, asked only when something needs it.
+export interface GithubCheck {
+  info: Github | null;
+  error: Problem | null;
+  running: boolean;
+  refresh: () => Promise<void>;
+}
+
 export interface AppValue extends AppState {
   claude: ClaudeInfo | null;
   // Asking Claude for its account: it takes a few seconds.
   checkingAccount: boolean;
   accountError: Problem | null;
   refreshAccount: () => Promise<void>;
+  github: GithubCheck;
   externalSessions: ExternalSession[];
   theme: 'dark' | 'light';
   // The sidebar is only its icons: the person chose it, or the window is narrow.
@@ -50,7 +60,8 @@ export interface AppValue extends AppState {
   reloadClaude: () => void;
 }
 
-export type DialogName = '' | 'new-task' | 'settings' | 'palette';
+// "connections" is the settings, open in that section.
+export type DialogName = '' | 'new-task' | 'settings' | 'connections' | 'palette';
 
 export const AppContext = createContext<AppValue | null>(null);
 

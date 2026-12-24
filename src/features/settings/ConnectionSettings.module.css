@@ -1,0 +1,8 @@
+.tip {
+  margin-top: 10px;
+}
+.projects {
+  margin-top: 20px;
+  font-size: var(--text-m);
+  font-weight: 600;
+}

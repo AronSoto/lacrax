@@ -33,3 +33,10 @@ pub(crate) fn no_window(c: &mut Command) -> &mut Command {
     std::os::windows::process::CommandExt::creation_flags(c, 0x0800_0000);
     c
 }
+
+/// Gives a program a console of its own, where the person answers it.
+pub(crate) fn own_window(c: &mut Command) -> &mut Command {
+    #[cfg(windows)]
+    std::os::windows::process::CommandExt::creation_flags(c, 0x0000_0010);
+    c
+}

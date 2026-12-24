@@ -4,6 +4,7 @@ pub mod db;
 mod desktop;
 pub mod engine;
 pub mod git;
+pub mod github;
 
 use common::{Problem, Reason, Res};
 use desktop::{commands, notices, update, window};
@@ -102,6 +103,12 @@ pub fn run() {
             commands::close_task,
             commands::check_merge,
             commands::merge_task,
+            commands::github_info,
+            commands::sign_in_github,
+            commands::project_repos,
+            commands::pull_offer,
+            commands::check_pull,
+            commands::publish_task,
             commands::discard_loss,
             commands::discard_task,
             commands::conversation,

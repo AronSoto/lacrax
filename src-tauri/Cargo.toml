@@ -43,9 +43,9 @@ time = { version = "0.3", features = ["parsing"] }
 uuid = { version = "1", features = ["v4"] }
 tauri-plugin-updater = { version = "2", default-features = false, features = ["native-tls"] }
 
-# The same version as Tauri: only its notices are ours
+# Only the notices use it. Tauri brings an older one of its own
 [target.'cfg(windows)'.dependencies]
-windows = { version = "0.62", features = ["Data_Xml_Dom", "Foundation", "UI_Notifications"] }
+windows = { version = "0.101", features = ["Data_Xml_Dom", "Foundation", "UI_Notifications"] }
 
 # Writes the types of the window: src/desktop/contract.rs. Nothing of it reaches the program
 [dev-dependencies]

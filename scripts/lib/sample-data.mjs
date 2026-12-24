@@ -28,6 +28,7 @@ const task = (id, project, title, status, branch, model, minutes, counts, decisi
   started_from: 'develop',
   merged_into: '',
   discarded: false,
+  pull_request: '',
   doing: DOING[id] ?? null,
 });
 const OPUS = 'claude-opus-5-6';
@@ -117,6 +118,7 @@ export const sampleAnswers = {
       permission_hours: 24,
       editor: 'code',
       claude: '',
+      gh: '',
       notify_decision: true,
       notify_done: true,
       notify_error: true,
@@ -153,6 +155,25 @@ export const sampleAnswers = {
   external_sessions: [],
   discard_loss: { files: 2, added: 89, kept_in: '' },
   check_merge: { fit: 'ready', into: 'develop', files: [] },
+  pull_offer: { repo: 'acme/customer-panel', is_behind: false },
+  check_pull: {
+    target: {
+      login: 'someone',
+      repo: 'acme/customer-panel',
+      is_public: false,
+      base: 'develop',
+      url: '',
+    },
+    text: review.summary,
+    own_commits: 0,
+    skips_hook: false,
+  },
+  github_info: { state: 'ready', login: 'someone' },
+  project_repos: [
+    { project: 'l', repo: '' },
+    { project: 'p', repo: 'acme/customer-panel' },
+    { project: 't', repo: 'acme/store-api' },
+  ],
   conversation: [
     message('user', 'I need to save whether an order is pending, shipped or delivered.'),
     message('action', 'db/schema.sql', 'read'),

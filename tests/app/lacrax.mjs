@@ -51,7 +51,24 @@ export function workplace() {
     );
   // What the person does in their own folder, in another window
   const own = (...args) => git(repo, ...args);
-  return { folder, repo, home: join(folder, 'home'), picture, own, complaints: [] };
+  const home = join(folder, 'home');
+  return { folder, repo, home, picture, own, complaints: [] };
+}
+
+// Gives the repository a GitHub that is a folder, and tells the fake GitHub CLI how it is
+export function onGithub({ folder, home, own }) {
+  const github = join(folder, 'github');
+  mkdirSync(github);
+  git(github, 'init', '-q', '--bare');
+  own('remote', 'add', 'origin', 'https://github.com/ana/shop.git');
+  own('config', `url.${github}.pushInsteadOf`, 'https://github.com/ana/shop.git');
+  const [main] = own('branch', '--show-current').split('\n');
+  const state = { permission: 'WRITE', visibility: 'PRIVATE', branches: [main] };
+  writeFileSync(join(home, 'gh.json'), JSON.stringify(state));
+  return {
+    uploaded: () => git(github, 'for-each-ref', '--format=%(refname:short)'),
+    leave: () => own('remote', 'remove', 'origin'),
+  };
 }
 
 const processes = (which, show) => {
@@ -274,7 +291,8 @@ export async function open({ home, complaints }, size) {
 export async function prepare(app) {
   const { settings } = await app.ask('load_state');
   const quiet = { notify_decision: false, notify_done: false, notify_error: false };
-  const change = { language: 'en', claude: FAKE_CLAUDE, check_updates: false, ...quiet };
+  const programs = { claude: FAKE_CLAUDE, gh: FAKE_CLAUDE };
+  const change = { language: 'en', check_updates: false, ...programs, ...quiet };
   await app.ask('save_settings', { settings: { ...settings, ...change } });
   await app.reload();
   await app.see('Add your first project');

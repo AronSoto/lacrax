@@ -13,13 +13,18 @@ const READ_IN = 8000;
 export function FinishedCard({ task, onClose }: { task: Task; onClose: () => void }) {
   const { settings } = useApp();
   const t = useT();
-  const [isPlaced, setPlaced] = useState(false);
+  const [isSettled, setSettled] = useState(false);
   useEffect(() => {
-    if (!isPlaced) return;
+    if (!isSettled) return;
     const i = setTimeout(onClose, READ_IN);
     return () => clearTimeout(i);
-  }, [isPlaced, onClose]);
-  const { merged_into } = task;
+  }, [isSettled, onClose]);
+  const { merged_into, pull_request } = task;
+  const title = !isSettled
+    ? ''
+    : merged_into
+      ? t`Merged into ${merged_into}`
+      : pull_request && t`Its PR is on GitHub`;
   return (
     <section
       className={styles.card}
@@ -27,9 +32,9 @@ export function FinishedCard({ task, onClose }: { task: Task; onClose: () => voi
       style={{ width: settings.queue_width - 20 }}
     >
       <h2 className="truncate" title={task.title}>
-        {isPlaced && merged_into ? t`Merged into ${merged_into}` : t`Done: ${task.title}`}
+        {title || t`Done: ${task.title}`}
       </h2>
-      <MergeOffer task={task} onPlaced={() => setPlaced(true)} />
+      <MergeOffer task={task} onSettled={() => setSettled(true)} />
       <IconButton name={t`Close notice`} className={styles.close} onClick={onClose}>
         <X size={14} />
       </IconButton>

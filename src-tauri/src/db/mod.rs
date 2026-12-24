@@ -11,7 +11,7 @@ use serde::{Serialize, de::DeserializeOwned};
 pub struct Db(Connection);
 
 const TASK_COLUMNS: &str = "id, project, title, status, decision, branch, folder, base, session, session_started, model, actual_model, \
-effort, permissions, (select coalesce(sum(tokens), 0) from turns where task = tasks.id), added, removed, created_at, since, started_from, merged_into, discarded, files";
+effort, permissions, (select coalesce(sum(tokens), 0) from turns where task = tasks.id), added, removed, created_at, since, started_from, merged_into, discarded, files, pull_request, uploaded";
 
 fn db_error(x: rusqlite::Error) -> Problem {
     Reason::HistoryError.with(x)
@@ -47,6 +47,8 @@ fn read_task(r: &Row) -> rusqlite::Result<Task> {
         merged_into: r.get(20)?,
         discarded: r.get(21)?,
         files: r.get(22)?,
+        pull_request: r.get(23)?,
+        uploaded: r.get(24)?,
         doing: None,
     })
 }
@@ -158,6 +160,17 @@ impl Db {
     pub fn set_merged(&self, id: &str, into: &str) -> Res<()> {
         self.0
             .execute("update tasks set merged_into = ?2 where id = ?1", [id, into])
+            .map_err(db_error)
+            .map(drop)
+    }
+
+    /// Where its pull request is, and how far its branch was uploaded.
+    pub fn set_pull(&self, id: &str, url: &str, uploaded: &str) -> Res<()> {
+        self.0
+            .execute(
+                "update tasks set pull_request = ?2, uploaded = ?3 where id = ?1",
+                [id, url, uploaded],
+            )
             .map_err(db_error)
             .map(drop)
     }

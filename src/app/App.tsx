@@ -105,7 +105,12 @@ export function App() {
         </div>
       </div>
       {dialog === 'new-task' && <NewTaskDialog onClose={() => setDialog('')} />}
-      {dialog === 'settings' && <SettingsDialog onClose={() => setDialog('')} />}
+      {(dialog === 'settings' || dialog === 'connections') && (
+        <SettingsDialog
+          first={dialog === 'settings' ? 'general' : 'connections'}
+          onClose={() => setDialog('')}
+        />
+      )}
       {dialog === 'palette' && <CommandPalette onClose={() => setDialog('')} />}
     </AppContext.Provider>
   );

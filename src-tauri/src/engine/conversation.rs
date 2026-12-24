@@ -123,6 +123,8 @@ mod tests {
                 started_from: String::new(),
                 merged_into: String::new(),
                 discarded: false,
+                pull_request: String::new(),
+                uploaded: String::new(),
                 doing: None,
             };
             let turn = Turn {

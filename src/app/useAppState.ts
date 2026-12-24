@@ -19,6 +19,7 @@ import { type Problem, toProblem } from '@lacrax/utils/problems';
 import { queue, type ViewName } from '@lacrax/utils/queue';
 import { hasChanges, hasWork } from '@lacrax/utils/tasks';
 import type { AppValue, DialogName, TabName } from './context';
+import { useGithub } from './useGithub';
 
 // Enough to see the piece go into its place before the next decision takes it.
 const SETTLES_IN = 260;
@@ -88,6 +89,7 @@ export function useAppState() {
     addEventListener('focus', check);
     return () => removeEventListener('focus', check);
   }, [signedOut, refreshAccount]);
+  const github = useGithub();
   useBackendEvent('tasks', reload);
   useBackendEvent('account', reload);
   useBackendEvent<Problem>('trouble', setError);
@@ -196,6 +198,7 @@ export function useAppState() {
       checkingAccount: accountCheck.running,
       accountError: accountCheck.error,
       refreshAccount,
+      github,
       externalSessions,
       theme,
       folded: isNarrow ? !shownAnyway : folded.includes('sidebar'),
@@ -228,6 +231,7 @@ export function useAppState() {
     claude,
     accountCheck,
     refreshAccount,
+    github,
     externalSessions,
     theme,
     isNarrow,

@@ -35,6 +35,8 @@ export type Task = {
   merged_into: string;
   // The person threw its work away: only what was said is left.
   discarded: boolean;
+  // The address of its pull request, open or not. Empty: it never had one.
+  pull_request: string;
   // The last thing its agent did, while it works. It is not in the history.
   doing: Doing | null;
 };
@@ -50,6 +52,8 @@ export type Settings = {
   permission_hours: number;
   editor: string;
   claude: string;
+  // GitHub CLI, when it is not where it is looked for.
+  gh: string;
   notify_decision: boolean;
   notify_done: boolean;
   notify_error: boolean;
@@ -211,6 +215,50 @@ export type Loss = {
   kept_in: string;
 };
 
+export type Connection = 'ready' | 'signed_out' | 'missing';
+
+export type Github = {
+  state: Connection;
+  // Whose account it is.
+  login: string;
+};
+
+export type PullTarget = {
+  // The account that signs it.
+  login: string;
+  // "owner/name", as it is called today.
+  repo: string;
+  // Anybody can read what goes there.
+  is_public: boolean;
+  // The branch it asks to enter.
+  base: string;
+  // The one that is already open for this branch. Empty: there is none.
+  url: string;
+};
+
+export type PullOffer = {
+  // "owner/name", where it would go. Empty: its project is not on GitHub.
+  repo: string;
+  // It has one, and its branch has something that was not uploaded.
+  is_behind: boolean;
+};
+
+export type PullCheck = {
+  target: PullTarget;
+  // What its agent said at the end: the text it starts with.
+  text: string;
+  // The commits of the person that go with it, since GitHub does not have them yet.
+  own_commits: number;
+  // The project checks something before each push, and Lacrax does not run it.
+  skips_hook: boolean;
+};
+
+export type ProjectRepo = {
+  project: string;
+  // "owner/name", or empty when it is not on GitHub.
+  repo: string;
+};
+
 export type Reason =
   | 'unexpected'
   | 'home_unavailable'
@@ -254,6 +302,18 @@ export type Reason =
   | 'files_in_the_way'
   | 'merge_failed'
   | 'work_discarded'
+  | 'github_missing'
+  | 'github_signed_out'
+  | 'github_silent'
+  | 'github_failed'
+  | 'not_on_github'
+  | 'repo_hidden'
+  | 'repo_read_only'
+  | 'keys_in_branch'
+  | 'pull_changed'
+  | 'branch_taken'
+  | 'push_failed'
+  | 'pull_failed'
   | 'claude_missing'
   | 'claude_moved'
   | 'claude_not_opened'

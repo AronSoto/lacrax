@@ -27,7 +27,7 @@
 2. **It works on its own copy.** Each agent gets its own worktree and branch, so several at once never collide. When you close the task, its work stays in the branch and the copy is deleted.
 3. **It waits for you.** When it needs something, it shows up in your inbox. The others keep going.
 4. **You decide.** Approve, answer or correct, and the next one that waits opens on its own.
-5. **You keep it or not.** Merge its changes into your branch, ready for you to read and commit, or discard them.
+5. **You keep it or not.** Merge its changes into your branch, ready for you to read and commit, create a PR on GitHub, or discard them.
 
 ## Nothing important happens without you
 
@@ -36,11 +36,11 @@
 - **It uses the Claude Code you already have**, with your own session and your own plan. Lacrax never reads or stores your Claude credentials.
 - **You can close the window.** Agents keep working, and the inbox catches up when you come back.
 - **It updates without getting in your way.** A new version comes while you work and goes in when you restart or close Lacrax. Your agents keep working.
-- **Your data stays on your machine.** No accounts, no telemetry. Claude Code still sends Anthropic what it needs to answer, as always.
+- **Your data stays on your machine.** No accounts, no telemetry. Claude Code still sends Anthropic what it needs to answer, as always, and a PR goes to GitHub only when you create it, after showing you where and with what words.
 
 ## Install
 
-You need Windows 11, [Git](https://git-scm.com/downloads/win) and [Claude Code](https://code.claude.com/docs/en/overview), signed in.
+You need Windows 11, [Git](https://git-scm.com/downloads/win) and [Claude Code](https://code.claude.com/docs/en/overview), signed in. To create PRs, also [GitHub CLI](https://cli.github.com).
 
 Download the installer from the [latest release](https://github.com/Lacraxx/lacrax/releases) and open it. It asks for no administrator rights. It is not signed for Windows yet, so you will see an unknown publisher warning: [SECURITY.md](SECURITY.md) says how to check that the file came from this repository.
 

@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, onTestFailed, test } from 'vitest';
-import { clean, open, prepare, processesOf, workplace } from './lacrax.mjs';
+import { clean, onGithub, open, prepare, processesOf, workplace } from './lacrax.mjs';
 
 let place;
 let before;
@@ -183,6 +183,31 @@ describe.for([
     expect(place.own('status', '--porcelain')).toBe('M  README.md\nA  new.txt');
     expect(place.own('rev-parse', 'HEAD')).toBe(before[1]);
     place.own('reset', '-q', '--hard');
+    expect(place.picture()).toEqual(before);
+  });
+
+  walk('a PR takes the branch to GitHub, once it is connected from here', async () => {
+    const github = onGithub(place);
+    await create('change the menu');
+    await app.see('Finished and waits for your review');
+    await app.decide('Mark as done');
+    const { branch } = await app.task('change the menu', 'done');
+    await app.press('change the menu');
+    await app.press('Connect GitHub');
+    await app.press('Sign in');
+    await expect
+      .poll(async () => (await app.ask('github_info')).state, { timeout: 20000 })
+      .toBe('ready');
+    await app.press('Check now');
+    await app.see('Connected as ana, with GitHub CLI.');
+    await app.press('Close settings');
+    await app.press('Create a PR');
+    await app.see('published with your account ana');
+    expect(github.uploaded()).toBe('');
+    await app.press('Create PR');
+    await app.see('Its PR is ana/shop#1.');
+    expect(github.uploaded()).toBe(branch);
+    github.leave();
     expect(place.picture()).toEqual(before);
   });
 

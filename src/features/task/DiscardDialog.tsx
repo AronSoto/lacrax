@@ -12,16 +12,18 @@ export function DiscardDialog({ task, onClose }: { task: Task; onClose: () => vo
   const app = useApp();
   const t = useT();
   const [busy, setBusy] = useState(false);
-  const { branch } = task;
+  const { branch, pull_request } = task;
   // As it is now: the person may have written in the copy, or undone what was merged.
   const { data: loss, error } = useLoad(task.id, () => api.loss(task.id));
   const { added = 0, kept_in = '' } = loss ?? {};
   const title = t`Discard the work of this task?`;
   const lost = kept_in
     ? t`Its branch ${branch} is deleted. All its work is already in ${kept_in}, and stays there.`
-    : added
-      ? t`{${added} | one: Its branch and its copy are deleted, with # new line that is nowhere else. | other: Its branch and its copy are deleted, with # new lines that are nowhere else.}`
-      : t`Its branch and its copy are deleted, with all that the agent did.`;
+    : pull_request
+      ? t`Its branch and its copy are deleted from this PC. What you uploaded stays on GitHub, in its PR, and whatever was done after that is lost.`
+      : added
+        ? t`{${added} | one: Its branch and its copy are deleted, with # new line that is nowhere else. | other: Its branch and its copy are deleted, with # new lines that are nowhere else.}`
+        : t`Its branch and its copy are deleted, with all that the agent did.`;
   const discard = async () => {
     setBusy(true);
     await app.run(() => api.discard(task.id), t`Discarded.`);

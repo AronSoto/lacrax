@@ -5,6 +5,7 @@ import { Dialog } from '@lacrax/components/ui/Dialog';
 import { IconButton } from '@lacrax/components/ui/IconButton';
 import { Option } from '@lacrax/components/ui/Option';
 import { AppearanceSettings } from './AppearanceSettings';
+import { ConnectionSettings } from './ConnectionSettings';
 import { GeneralSettings } from './GeneralSettings';
 import { ModelSettings } from './ModelSettings';
 import { NoticeSettings } from './NoticeSettings';
@@ -18,18 +19,20 @@ const SECTIONS = {
   model: ModelSettings,
   permissions: PermissionSettings,
   notices: NoticeSettings,
+  connections: ConnectionSettings,
 };
 type SectionName = keyof typeof SECTIONS;
 
-export function SettingsDialog({ onClose }: { onClose: () => void }) {
+export function SettingsDialog({ first, onClose }: { first: SectionName; onClose: () => void }) {
   const t = useT();
-  const [section, setSection] = useState<SectionName>('general');
+  const [section, setSection] = useState(first);
   const names: Record<SectionName, string> = {
     general: t`General`,
     appearance: t`Appearance`,
     model: t`Model`,
     permissions: t`Permissions`,
     notices: t`Notifications`,
+    connections: t`Connections`,
   };
   const Section = SECTIONS[section];
   return (

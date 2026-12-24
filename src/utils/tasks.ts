@@ -32,6 +32,10 @@ export const hasChanges = (t: Task) => t.files + t.added + t.removed > 0;
 // Closed, with changes that are in its branch.
 export const hasWork = (t: Task) => isClosed(t) && !t.discarded && hasChanges(t);
 
+// "https://github.com/ana/shop/pull/12" is "ana/shop#12".
+export const pullName = (url: string) =>
+  url.replace(/^https:\/\/[^/]+\/([^/]+\/[^/]+)\/pull\/(\d+).*$/, '$1#$2');
+
 const NAMED = 3;
 export function fileList(t: T, files: string[]) {
   const named = files.slice(0, NAMED).join(', ');
@@ -121,6 +125,7 @@ export function taskLine(t: T, x: Task, project: string): string {
       const { merged_into } = x;
       if (x.discarded) return t`Discarded in ${project}`;
       if (merged_into) return t`Already in ${merged_into}`;
+      if (x.pull_request) return t`Its PR is on GitHub`;
       if (x.status === 'cancelled') return t`Cancelled in ${project}`;
       return hasWork(x) ? t`In its branch, ${project}` : t`Done in ${project}`;
     }

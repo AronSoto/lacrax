@@ -28,6 +28,8 @@ const MIGRATIONS: &[&str] = &[
      alter table tasks add column merged_into text not null default '';
      alter table tasks add column discarded integer not null default 0;
      alter table tasks add column files integer not null default 0;",
+    "alter table tasks add column pull_request text not null default '';
+     alter table tasks add column uploaded text not null default '';",
 ];
 
 fn cannot_open(path: &Path, x: rusqlite::Error) -> Problem {
@@ -192,12 +194,10 @@ mod tests {
             let db = Db::open(&h.path()).unwrap();
             assert_eq!(version(&db.0) as usize, MIGRATIONS.len());
             assert_nothing_lost(&db);
-            // Of before anybody could merge or discard from here.
+            // Of before anybody could merge, discard or publish from here.
             let t = db.task("t1").unwrap();
-            assert_eq!(
-                (t.started_from.as_str(), t.merged_into.as_str(), t.discarded),
-                ("", "", false)
-            );
+            assert_eq!([t.started_from, t.merged_into, t.pull_request, t.uploaded], [""; 4]);
+            assert!(!t.discarded);
         }
     }
 

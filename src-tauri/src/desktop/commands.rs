@@ -9,8 +9,9 @@ use crate::{
     StartupProblem, claude,
     common::{Problem, Reason, Res, no_window},
     db::{ModelRecord, Project, Settings, Task},
-    engine::{AppState, Engine, Loss, Prompt},
+    engine::{AppState, Engine, Loss, ProjectRepo, Prompt, PullCheck, PullOffer},
     git,
+    github::{Github, PullTarget},
 };
 use serde::Serialize;
 use std::{path::Path, process::Command, sync::Arc, thread};
@@ -115,6 +116,43 @@ pub fn check_merge(engine: Backend, task: String) -> Res<git::MergeCheck> {
 #[tauri::command(async)]
 pub fn merge_task(engine: Backend, task: String, into: String) -> Res<()> {
     engine.merge(&task, &into)
+}
+
+#[tauri::command(async)]
+pub fn github_info(engine: Backend) -> Res<Github> {
+    engine.github()
+}
+
+#[tauri::command(async)]
+pub fn sign_in_github(engine: Backend) -> Res<()> {
+    engine.sign_in_github()
+}
+
+#[tauri::command(async)]
+pub fn project_repos(engine: Backend) -> Res<Vec<ProjectRepo>> {
+    engine.project_repos()
+}
+
+#[tauri::command(async)]
+pub fn pull_offer(engine: Backend, task: String) -> Res<PullOffer> {
+    engine.pull_offer(&task)
+}
+
+#[tauri::command(async)]
+pub fn check_pull(engine: Backend, task: String) -> Res<PullCheck> {
+    engine.check_pull(&task)
+}
+
+/// `seen` is what the person had in front when they pressed it: nothing else is published.
+#[tauri::command(async)]
+pub fn publish_task(
+    engine: Backend,
+    task: String,
+    seen: PullTarget,
+    title: String,
+    text: String,
+) -> Res<()> {
+    engine.publish(&task, &seen, &title, &text)
 }
 
 #[tauri::command(async)]

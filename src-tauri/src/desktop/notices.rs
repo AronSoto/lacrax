@@ -50,7 +50,7 @@ fn layout(title: &str, body: &str, project: &str) -> String {
 pub fn show(
     id: &str,
     [task, project, title, body]: [&str; 4],
-    on_click: impl Fn() + Send + 'static,
+    on_click: impl Fn() + Send + Sync + 'static,
 ) -> Result<()> {
     let xml = XmlDocument::new()?;
     xml.LoadXml(&HSTRING::from(layout(title, body, project)))?;
@@ -83,7 +83,7 @@ mod tests {
         let texts = xml.GetElementsByTagName(&HSTRING::from("text")).unwrap();
         assert_eq!(texts.Length().unwrap(), 3);
         assert_eq!(xml.GetElementsByTagName(&HSTRING::from("actions")).unwrap().Length(), Ok(0));
-        let said = texts.GetAt(0).unwrap().InnerText().unwrap().to_string();
+        let said = texts.GetAt(0).unwrap().InnerText().unwrap().to_string_lossy();
         assert_eq!(said, "</text></binding></visual><actions/> & [31m \"a\"  ñ 🎉");
     }
 }

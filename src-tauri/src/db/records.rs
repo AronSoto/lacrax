@@ -70,6 +70,11 @@ pub struct Task {
     pub merged_into: String,
     /// The person threw its work away: only what was said is left.
     pub discarded: bool,
+    /// The address of its pull request, open or not. Empty: it never had one.
+    pub pull_request: String,
+    /// The last commit of its branch that went to GitHub.
+    #[serde(skip)]
+    pub uploaded: String,
     /// The last thing its agent did, while it works. It is not in the history.
     pub doing: Option<Doing>,
 }
@@ -98,6 +103,8 @@ pub struct Settings {
     pub permission_hours: u64,
     pub editor: String,
     pub claude: String,
+    /// GitHub CLI, when it is not where it is looked for.
+    pub gh: String,
     pub notify_decision: bool,
     pub notify_done: bool,
     pub notify_error: bool,
@@ -121,6 +128,7 @@ impl Default for Settings {
             permission_hours: 24,
             editor: "code".into(),
             claude: String::new(),
+            gh: String::new(),
             notify_decision: true,
             notify_done: true,
             notify_error: true,
