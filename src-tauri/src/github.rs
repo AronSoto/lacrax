@@ -174,6 +174,8 @@ pub fn create_pull(
 pub fn sign_in(gh: &Path, folder: &Path) -> Res<()> {
     let mut c = Command::new(gh);
     own_window(&mut c).args(["auth", "login", "--hostname", HOST]).current_dir(folder);
+    // Otherwise it first offers to change the git of the person, which nobody needs here.
+    c.env("GH_PROMPT_DISABLED", "1");
     let opened = c.args(["--git-protocol", "https", "--web"]).spawn();
     opened.map(drop).map_err(|e| Reason::GithubMissing.with(e))
 }

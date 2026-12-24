@@ -20,6 +20,10 @@ pub fn run(args: &[String]) {
         .and_then(|t| serde_json::from_str(&t).ok())
         .unwrap_or(json!({}));
     if args[1] == "auth" {
+        // The real one stops here to ask whether it can change the git of the person.
+        if std::env::var_os("GH_PROMPT_DISABLED").is_none() {
+            return;
+        }
         github["login"] = "ana".into();
         fs::write(STATE, github.to_string()).unwrap();
         return;

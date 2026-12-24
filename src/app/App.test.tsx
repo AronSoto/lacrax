@@ -627,6 +627,10 @@ test('without GitHub CLI or its session, it is connected from here', async () =>
   dispatchEvent(new Event('focus'));
   await person.click(await dialog.findByRole('button', { name: 'Sign in' }));
   expect(rust.asked('sign_in_github')).toHaveLength(1);
+  // The code is copied by GitHub CLI, and this is where it goes
+  await waitFor(() =>
+    expect(rust.asked('open_link').at(-1)).toEqual({ url: 'https://github.com/login/device' }),
+  );
   rust.answer('github_info', { state: 'ready', login: 'ana' });
   dispatchEvent(new Event('focus'));
   expect(await dialog.findByText('Connected as ana, with GitHub CLI.')).toBeTruthy();

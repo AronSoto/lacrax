@@ -194,7 +194,9 @@ describe.for([
     const { branch } = await app.task('change the menu', 'done');
     await app.press('change the menu');
     await app.press('Connect GitHub');
-    await app.press('Sign in');
+    await app.see('without a session');
+    // Not with its button, which also opens a page of GitHub in the browser
+    await app.ask('sign_in_github');
     await expect
       .poll(async () => (await app.ask('github_info')).state, { timeout: 20000 })
       .toBe('ready');

@@ -1118,6 +1118,13 @@ fn github_says_whose_session_it_has_or_what_is_missing() {
     assert_eq!(repos.iter().map(|p| p.repo.as_str()).collect::<Vec<_>>(), ["ana/shop"]);
     g.change("login", Value::Null);
     assert_eq!(engine.github().unwrap(), is(Connection::SignedOut, ""));
+    // It signs in without asking anything first.
+    engine.sign_in_github().unwrap();
+    let t0 = Instant::now();
+    while engine.github().unwrap().state != Connection::Ready {
+        assert!(t0.elapsed() < Duration::from_secs(20), "it never signed in");
+        sleep(Duration::from_millis(100));
+    }
     g.change("offline", json!(true));
     assert_eq!(engine.github().unwrap_err().reason, Reason::GithubSilent);
     let gone = Settings { gh: "C:/nowhere/gh.exe".into(), ..engine.db().settings() };

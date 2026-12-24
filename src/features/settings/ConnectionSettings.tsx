@@ -6,7 +6,7 @@ import { Button } from '@lacrax/components/ui/Button';
 import { useLoad } from '@lacrax/hooks/useLoad';
 import { api } from '@lacrax/lib/api';
 import { classes } from '@lacrax/utils/classes';
-import { GITHUB_CLI } from '@lacrax/utils/links';
+import { GITHUB_CLI, GITHUB_SIGN_IN } from '@lacrax/utils/links';
 import { explain } from '@lacrax/utils/problems';
 import { SettingRow } from './SettingRow';
 import styles from './ConnectionSettings.module.css';
@@ -17,11 +17,15 @@ export function ConnectionSettings() {
   const { info, error, running, refresh } = app.github;
   const { data: repos = [] } = useLoad('repos', api.projectRepos);
   useEffect(() => void refresh(), [refresh]);
+  const signIn = async () => {
+    await api.signInGithub();
+    await api.openLink(GITHUB_SIGN_IN);
+  };
   const { state, login = '' } = info ?? {};
   const isReady = state === 'ready';
   const notes = {
     ready: t`Connected as ${login}, with GitHub CLI.`,
-    signed_out: t`GitHub CLI is installed, without a session. You sign in on the page of GitHub: Lacrax does not see your password.`,
+    signed_out: t`GitHub CLI is installed, without a session. Signing in opens the page of GitHub and gives you a code to paste there, already copied. Lacrax does not see your password.`,
     missing: t`GitHub CLI is missing: it is the official program of GitHub.`,
   };
   const note = state ? notes[state] : error ? explain(t, error) : t`Asking GitHub…`;
@@ -29,7 +33,7 @@ export function ConnectionSettings() {
     <>
       <SettingRow name="GitHub" note={note}>
         {state === 'signed_out' && (
-          <Button variant="primary" onClick={() => void app.run(api.signInGithub)}>
+          <Button variant="primary" onClick={() => void app.run(signIn)}>
             {t`Sign in`}
           </Button>
         )}
