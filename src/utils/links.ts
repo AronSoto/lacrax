@@ -1,4 +1,4 @@
-const REPO = 'https://github.com/AronSoto/lacrax';
+const REPO = 'https://github.com/Lacraxx/lacrax';
 
 export const RELEASES = `${REPO}/releases`;
 

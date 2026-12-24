@@ -14,7 +14,7 @@ Thanks for your interest! Lacrax is in early development (`0.x`) and maintained 
 You need Windows 11, [Node](https://nodejs.org) 22.12 or newer, [pnpm](https://pnpm.io), [Rust](https://rustup.rs) and the [Visual Studio Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/) with the C++ desktop workload.
 
 ```bash
-git clone https://github.com/AronSoto/lacrax
+git clone https://github.com/Lacraxx/lacrax
 cd lacrax
 pnpm install
 pnpm tauri dev

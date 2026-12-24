@@ -40,7 +40,7 @@ export const manifest = (version, name, signature, date, notes) => ({
   platforms: {
     'windows-x86_64': {
       signature,
-      url: `https://github.com/AronSoto/lacrax/releases/download/v${version}/${name}`,
+      url: `https://github.com/Lacraxx/lacrax/releases/download/v${version}/${name}`,
     },
   },
 });

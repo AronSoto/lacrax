@@ -6,7 +6,7 @@ Lacrax is pre-1.0: only the latest published `0.x` release receives security fix
 
 ## Reporting a vulnerability
 
-Please do **not** open a public issue. Use [GitHub private vulnerability reporting](https://github.com/AronSoto/lacrax/security/advisories/new) and include the version, the steps and the impact as you understand it.
+Please do **not** open a public issue. Use [GitHub private vulnerability reporting](https://github.com/Lacraxx/lacrax/security/advisories/new) and include the version, the steps and the impact as you understand it.
 
 ## What counts as a vulnerability
 
@@ -28,6 +28,6 @@ What Claude Code allows through its own settings, without asking, does not go th
 
 ## Downloads
 
-- Installers are built by GitHub Actions from the tagged commit, and published only in [Releases](https://github.com/AronSoto/lacrax/releases).
+- Installers are built by GitHub Actions from the tagged commit, and published only in [Releases](https://github.com/Lacraxx/lacrax/releases).
 - An update is installed only if it carries our signature for that exact version. A changed file, or an old one announced as new, is refused.
 - They are not signed for Windows yet, so you will see the unknown publisher warning.

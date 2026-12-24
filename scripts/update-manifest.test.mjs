@@ -58,6 +58,6 @@ test('the manifest points to the installer of that release, and says what it bri
   assert.equal(notes, '### Highlights');
   assert.deepEqual(platforms['windows-x86_64'], {
     signature: 's',
-    url: 'https://github.com/AronSoto/lacrax/releases/download/v0.2.0/Lacrax_0.2.0_x64-setup.exe',
+    url: 'https://github.com/Lacraxx/lacrax/releases/download/v0.2.0/Lacrax_0.2.0_x64-setup.exe',
   });
 });

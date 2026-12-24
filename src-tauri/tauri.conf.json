@@ -30,7 +30,7 @@
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEUzNEFGNDgyQzEyMTk2QTMKUldTamxpSEJndlJLNDVGYTd4Rml6UFQyU2FKZWF4d2p2cGZsRjVseSt6MkFPR2dpakF3dkdWUFQK",
       "endpoints": [
-        "https://github.com/AronSoto/lacrax/releases/latest/download/latest.json"
+        "https://github.com/Lacraxx/lacrax/releases/latest/download/latest.json"
       ],
       "requireSignedVersion": true,
       "windows": {
@@ -52,7 +52,7 @@
     "publisher": "Aron Soto",
     "copyright": "Copyright (C) 2026 Aron Soto",
     "license": "GPL-3.0-only",
-    "homepage": "https://github.com/AronSoto/lacrax",
+    "homepage": "https://github.com/Lacraxx/lacrax",
     "category": "DeveloperTool",
     "shortDescription": "A decision inbox for your coding agents",
     "windows": {

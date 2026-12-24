@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/AronSoto/lacrax/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/AronSoto/lacrax/ci.yml?logo=github&label=CI" alt="CI" /></a>
+  <a href="https://github.com/Lacraxx/lacrax/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/Lacraxx/lacrax/ci.yml?logo=github&label=CI" alt="CI" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-1a1c22" alt="GPL-3.0" /></a>
   <img src="https://img.shields.io/badge/Windows-11-1a1c22" alt="Windows 11" />
 </p>
@@ -41,7 +41,7 @@
 
 You need Windows 11, [Git](https://git-scm.com/downloads/win) and [Claude Code](https://code.claude.com/docs/en/overview), signed in.
 
-Download the installer from the [latest release](https://github.com/AronSoto/lacrax/releases) and open it. It asks for no administrator rights. It is not signed for Windows yet, so you will see an unknown publisher warning: [SECURITY.md](SECURITY.md) says how to check that the file came from this repository.
+Download the installer from the [latest release](https://github.com/Lacraxx/lacrax/releases) and open it. It asks for no administrator rights. It is not signed for Windows yet, so you will see an unknown publisher warning: [SECURITY.md](SECURITY.md) says how to check that the file came from this repository.
 
 Lacrax is just getting started. It speaks English and Spanish, and Mac and Linux come later.
 
