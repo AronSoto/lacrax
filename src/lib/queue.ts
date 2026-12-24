@@ -1,7 +1,7 @@
 import type { Task } from './api';
 import { isActive, isClosed, needsYou } from './tasks';
 
-export type ViewName = 'inbox' | 'history';
+export type ViewName = 'inbox' | 'history' | 'ais';
 
 export interface Group {
   id: 'waiting' | 'working' | 'today' | 'closed';

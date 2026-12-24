@@ -4,7 +4,8 @@ import { type ClipboardEvent, useRef } from 'react';
 import { useApp } from '../../app/context';
 import type { ImageAttachment, Prompt } from '../../lib/api';
 import type { Problem } from '../../lib/problems';
-import { efforts, permissionModes } from '../../lib/tasks';
+import { effortFor, effortsOf } from '../../lib/ais';
+import { permissionModes } from '../../lib/tasks';
 import { ModelMenu } from './ModelMenu';
 
 const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];
@@ -128,7 +129,10 @@ export function Composer({
         <ModelMenu
           note={note}
           value={prompt.model}
-          onChange={(model) => onChange({ ...prompt, model })}
+          onChange={(model) => {
+            const effort = effortFor(t, app.account, model, prompt.effort);
+            onChange({ ...prompt, model, effort });
+          }}
         />
         <select
           className="field quiet"
@@ -136,7 +140,7 @@ export function Composer({
           value={prompt.effort}
           onChange={(e) => onChange({ ...prompt, effort: e.target.value })}
         >
-          {efforts(t).map(([v, n]) => (
+          {effortsOf(t, app.account, prompt.model).map(([v, n]) => (
             <option key={v} value={v}>
               {n}
             </option>

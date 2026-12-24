@@ -125,6 +125,16 @@ impl Default for Settings {
     }
 }
 
+/// The tasks that one model finished, and how many needed nothing after the first instruction.
+#[derive(Serialize, Clone, Debug, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct ModelRecord {
+    /// As it names itself: "claude-opus-5-6".
+    pub model: String,
+    pub tasks: u32,
+    pub first_try: u32,
+}
+
 #[derive(Serialize, Clone, Debug)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 pub struct AllowedCommand {
@@ -385,6 +395,23 @@ impl Db {
             .map_err(db_error)?
             .collect::<Result<_, _>>()
             .map_err(db_error)
+    }
+
+    /// How each model has done with the tasks the person marked as done.
+    pub fn model_records(&self) -> Res<Vec<ModelRecord>> {
+        let mut q = self
+            .0
+            .prepare(
+                "select actual_model, count(*), sum(1 = (select count(*) from turns where task = tasks.id))
+                 from tasks where status = 'done' and actual_model <> '' group by actual_model",
+            )
+            .map_err(db_error)?;
+        q.query_map([], |r| {
+            Ok(ModelRecord { model: r.get(0)?, tasks: r.get(1)?, first_try: r.get(2)? })
+        })
+        .map_err(db_error)?
+        .collect::<Result<_, _>>()
+        .map_err(db_error)
     }
 
     pub fn create_turn(&self, task: &str, t: &Turn) -> Res<()> {

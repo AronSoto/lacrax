@@ -1,5 +1,6 @@
 //! What the events of a turn mean.
 
+use super::Limit;
 use crate::permissions::{self, Denier};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -61,15 +62,6 @@ pub struct Doing {
     pub text: String,
 }
 
-#[derive(Serialize, Deserialize, Clone, Default, Debug, PartialEq)]
-#[cfg_attr(test, derive(ts_rs::TS))]
-pub struct Usage {
-    pub five_hour: f64,
-    pub five_hour_resets_at: i64,
-    pub weekly: f64,
-    pub weekly_resets_at: i64,
-}
-
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Question {
@@ -95,7 +87,7 @@ pub struct EventReader {
     pub model: String,
     pub initialized: bool,
     pub tokens: u64,
-    pub usage: Option<Usage>,
+    limits: Vec<Limit>,
     pub finish: Option<Finish>,
     /// How many actions the window was told about.
     told: usize,
@@ -134,6 +126,11 @@ impl EventReader {
         let m = self.messages.iter().rfind(|m| m.kind == MessageKind::Action)?;
         let line = m.text.lines().next().unwrap_or_default();
         Some(Doing { verb: m.verb?, text: truncate_text(line, 200) })
+    }
+
+    /// Each figure once: said again later, it would hide a newer one.
+    pub fn new_limits(&mut self) -> Vec<Limit> {
+        std::mem::take(&mut self.limits)
     }
 
     /// True once for each new action.
@@ -207,18 +204,14 @@ impl EventReader {
                 }
             }
             "rate_limit_event" => {
-                let v = &e["rate_limit_info"]["unifiedWindows"];
-                if let (Some(h), Some(s)) =
-                    (v["five_hour"]["utilization"].as_f64(), v["seven_day"]["utilization"].as_f64())
-                {
-                    let resets_at = |k: &str| v[k]["resetsAt"].as_i64().unwrap_or(0);
-                    self.usage = Some(Usage {
-                        five_hour: h,
-                        five_hour_resets_at: resets_at("five_hour"),
-                        weekly: s,
-                        weekly_resets_at: resets_at("seven_day"),
-                    });
-                }
+                let windows = &e["rate_limit_info"]["unifiedWindows"];
+                let window = |(key, kind): (&str, &str)| {
+                    let v = &windows[key];
+                    let resets_at = v["resetsAt"].as_i64().unwrap_or(0) * 1000;
+                    Some(Limit::new(kind, v["utilization"].as_f64()? * 100.0, resets_at))
+                };
+                let known = [("five_hour", "session"), ("seven_day", "weekly_all")];
+                self.limits = known.into_iter().filter_map(window).collect();
             }
             "result" => {
                 let u = |k: &str| e["usage"][k].as_u64().unwrap_or(0);
@@ -333,6 +326,21 @@ mod tests {
         assert_eq!(relative_path("C:/x/copy", "C:/x/copy2/a.rs"), "C:/x/copy2/a.rs");
         assert_eq!(relative_path("C:/x/copy", "C:\\x\\copy"), ".");
         assert_eq!(relative_path("", "C:/a"), "C:/a");
+    }
+
+    #[test]
+    fn a_figure_of_the_plan_is_told_once() {
+        let file = std::env::temp_dir().join(format!("lacrax-events-{}", uuid::Uuid::new_v4()));
+        let limit = r#"{"type":"rate_limit_event","rate_limit_info":{"unifiedWindows":{"five_hour":{"utilization":0.3}}}}"#;
+        let mut reader = EventReader::new("");
+        std::fs::write(&file, format!("{limit}\n")).unwrap();
+        assert!(reader.read(&file));
+        assert_eq!(reader.new_limits(), [Limit::new("session", 30.0, 0)]);
+        // More of the same task, with no figure: the one before may already be old.
+        std::fs::write(&file, format!("{limit}\n{{\"type\":\"system\"}}\n")).unwrap();
+        assert!(reader.read(&file));
+        assert!(reader.new_limits().is_empty());
+        std::fs::remove_file(&file).unwrap();
     }
 
     #[test]

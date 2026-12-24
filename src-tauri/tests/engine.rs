@@ -3,7 +3,7 @@
 
 use lacrax_lib::{
     claude::{MessageKind, Verb},
-    db::{Settings, Status, Task},
+    db::{ModelRecord, Settings, Status, Task},
     engine::{Engine, Event, ImageAttachment, Prompt},
     git,
     permissions::Denier,
@@ -165,6 +165,72 @@ fn finishes_and_shows_changes() {
     );
     m.engine.close(&t.id, true).unwrap();
     assert_eq!(m.engine.db().task(&t.id).unwrap().status, Status::Done);
+}
+
+#[test]
+fn the_account_is_known_before_any_task_and_each_answer_brings_it_up_to_date() {
+    let m = bench(4);
+    assert!(m.engine.load_state().unwrap().account.is_none());
+    m.engine.refresh_account().unwrap();
+    let s = m.engine.load_state().unwrap();
+    let account = s.account.unwrap();
+    assert_eq!((account.email.as_str(), account.plan.as_str()), ("someone@example.com", "Max"));
+    assert_eq!(account.models[0].efforts, ["low", "high"]);
+    let used = |m: &Bench| -> Vec<(String, i64)> {
+        let limits = m.engine.load_state().unwrap().limits;
+        limits.into_iter().map(|l| (l.kind, l.used.round() as i64)).collect()
+    };
+    assert_eq!(used(&m), [("session".into(), 20), ("weekly_scoped".into(), 5)]);
+    let t = m.wait_for(&m.create("fix it").id, Status::Review);
+    let known = [("session".into(), 55), ("weekly_all".into(), 29), ("weekly_scoped".into(), 5)];
+    assert_eq!(used(&m), known);
+    // It needed one instruction, and only counts once the person says it is done.
+    assert!(m.engine.db().model_records().unwrap().is_empty());
+    m.engine.close(&t.id, true).unwrap();
+    let record = ModelRecord { model: "fake-claude-1".into(), tasks: 1, first_try: 1 };
+    assert_eq!(m.engine.db().model_records().unwrap(), [record]);
+    m.engine.send(&t.id, Prompt { text: "and more".into(), ..Default::default() }).unwrap();
+    m.wait_for(&t.id, Status::Review);
+    m.engine.close(&t.id, true).unwrap();
+    assert_eq!(m.engine.db().model_records().unwrap()[0].first_try, 0);
+}
+
+#[test]
+fn a_notice_is_old_once_the_person_has_answered() {
+    let m = bench(4);
+    let t = m.wait_for(&m.create("permission echo hi").id, Status::Permission);
+    let told = |m: &Bench| {
+        let events = m.events.lock().unwrap();
+        events
+            .iter()
+            .filter_map(|e| match e {
+                Event::Notice(n) if n.task == t.id => Some(format!("asks from {}", n.project)),
+                Event::Settled(id) if *id == t.id => Some("settled".into()),
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(told(&m), ["settled", "asks from shop"]);
+    m.engine.answer(&t.id, &Bench::id(&t), true, None, false).unwrap();
+    assert_eq!(told(&m), ["settled", "asks from shop", "settled"]);
+    m.wait_for(&t.id, Status::Review);
+    m.engine.close(&t.id, true).unwrap();
+    assert_eq!(told(&m)[3..], ["settled", "asks from shop", "settled"]);
+}
+
+#[test]
+fn stopping_a_task_takes_away_what_it_was_asking() {
+    let m = bench(4);
+    let t = m.wait_for(&m.create("permission echo hi").id, Status::Permission);
+    m.events.lock().unwrap().clear();
+    m.engine.stop(&t.id).unwrap();
+    // First the old one, whether or not the window lets the new one out.
+    let events = m.events.lock().unwrap();
+    let at = |f: &dyn Fn(&Event) -> bool| events.iter().position(f).unwrap();
+    assert!(
+        at(&|e| matches!(e, Event::Settled(id) if *id == t.id))
+            < at(&|e| matches!(e, Event::Notice(_)))
+    );
 }
 
 /// Commits some files in the person's repo, and leaves others without committing.

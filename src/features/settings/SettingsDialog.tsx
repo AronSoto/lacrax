@@ -4,13 +4,13 @@ import { X } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { useApp } from '../../app/context';
 import { Dialog } from '../../components/Dialog';
-import { UsageMeter } from '../../components/UsageMeter';
 import { api, type Settings } from '../../lib/api';
 import { LANGUAGES } from '../../lib/i18n';
 import { explain } from '../../lib/problems';
-import { efforts, models, permissionModes } from '../../lib/tasks';
+import { effortFor, effortsOf, modelsOf } from '../../lib/ais';
+import { permissionModes } from '../../lib/tasks';
 
-const SECTIONS = ['general', 'appearance', 'model', 'permissions', 'notices', 'usage'] as const;
+const SECTIONS = ['general', 'appearance', 'model', 'permissions', 'notices'] as const;
 
 export function SettingsDialog({ onClose }: { onClose: () => void }) {
   const [section, setSection] = useState<(typeof SECTIONS)[number]>('general');
@@ -22,7 +22,6 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
     model: t`Model`,
     permissions: t`Permissions`,
     notices: t`Notifications`,
-    usage: t`Plan usage`,
   };
   const a = app.settings;
   return (
@@ -100,13 +99,18 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
             <>
               <fieldset style={{ padding: '6px 0 10px', borderBottom: '1px solid var(--border)' }}>
                 <legend style={{ padding: '12px 0 2px' }}>{t`Model for new tasks`}</legend>
-                {models(t).map((x) => (
+                {modelsOf(t, app.account).map((x) => (
                   <label key={x.id} className="row" style={{ gap: 12, padding: '7px 0' }}>
                     <input
                       type="radio"
                       name="model"
                       checked={a.model === x.id}
-                      onChange={() => app.updateSettings({ model: x.id })}
+                      onChange={() =>
+                        app.updateSettings({
+                          model: x.id,
+                          effort: effortFor(t, app.account, x.id, a.effort),
+                        })
+                      }
                     />
                     <span>
                       <b>{x.name}</b>
@@ -120,7 +124,7 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
                 name={t`Effort`}
                 note={t`More effort improves the result and uses more of your plan`}
               >
-                <SettingSelect setting="effort" options={efforts(t)} />
+                <SettingSelect setting="effort" options={effortsOf(t, app.account, a.model)} />
               </SettingRow>
               <SettingRow
                 name={t`Agents at once`}
@@ -211,30 +215,6 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
               ))}
             </>
           )}
-          {section === 'usage' &&
-            (app.usage ? (
-              <div style={{ display: 'grid', gap: 22, paddingTop: 16 }}>
-                <UsageMeter
-                  detail
-                  name={t`5-hour window`}
-                  fraction={app.usage.five_hour}
-                  resetsAt={app.usage.five_hour_resets_at}
-                />
-                <UsageMeter
-                  detail
-                  name={t`Week`}
-                  fraction={app.usage.weekly}
-                  resetsAt={app.usage.weekly_resets_at}
-                />
-                <p className="muted">
-                  {t`It is the last figure Claude gave, when it answered in a task of Lacrax. What you use in other windows will show with the next answer.`}
-                </p>
-              </div>
-            ) : (
-              <p className="muted" style={{ paddingTop: 12 }}>
-                {t`It will show up when Claude answers in your first task.`}
-              </p>
-            ))}
         </div>
       </div>
     </Dialog>

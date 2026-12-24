@@ -123,14 +123,27 @@ export const sampleAnswers = {
     news: null,
     reopen: null,
     version: '0.1.0',
-    usage: {
-      five_hour: 0.34,
-      five_hour_resets_at: now / 1000 + 7200,
-      weekly: 0.21,
-      weekly_resets_at: now / 1000 + 260000,
+    account: {
+      signed_in: true,
+      email: 'someone@example.com',
+      plan: 'Max',
+      models: [
+        ['opus', 'Opus 5.5'],
+        ['sonnet', 'Sonnet 5.5'],
+        ['fable', 'Fable 5.1'],
+        ['haiku', 'Haiku 4.5'],
+      ].map(([id, name]) => ({ id, name, note: '', efforts: ['low', 'medium', 'high'] })),
     },
+    limits: [
+      { kind: 'session', scope: '', used: 34, resets_at: now + 7200000 },
+      { kind: 'weekly_all', scope: '', used: 21, resets_at: now + 260000000 },
+    ],
   },
   claude_info: { path: '', version: '2.1.355', error: null },
+  model_records: [
+    { model: 'claude-opus-5-5', tasks: 13, first_try: 11 },
+    { model: 'claude-haiku-4-5-20251001', tasks: 9, first_try: 6 },
+  ],
   external_sessions: [],
   conversation: [
     message('user', 'I need to save whether an order is pending, shipped or delivered.'),

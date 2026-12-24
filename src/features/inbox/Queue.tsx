@@ -13,7 +13,9 @@ export function Queue({ width }: { width: number }) {
   const now = useNow();
   const container = useRef<HTMLElement>(null);
   const project = app.project(app.projectFilter)?.name;
-  const title = { inbox: t`Inbox`, history: t`History` }[app.view];
+  const title = { inbox: t`Inbox`, history: t`History` }[
+    app.view === 'history' ? 'history' : 'inbox'
+  ];
   const names = {
     waiting: t`Need you`,
     working: t.id('queue.working')`Working`,

@@ -32,7 +32,6 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
-tauri-plugin-notification = "2"
 tauri-plugin-opener = "2"
 tauri-plugin-single-instance = "2"
 base64 = "0.23"
@@ -40,9 +39,13 @@ rusqlite = { version = "0.44", features = ["bundled"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sysinfo = { version = "0.40", default-features = false, features = ["system"] }
-time = "0.3"
+time = { version = "0.3", features = ["parsing"] }
 uuid = { version = "1", features = ["v4"] }
 tauri-plugin-updater = { version = "2", default-features = false, features = ["native-tls"] }
+
+# The same version as Tauri: only its notices are ours
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = ["Data_Xml_Dom", "Foundation", "UI_Notifications"] }
 
 # Writes the types of the window: src/contract.rs. Nothing of it reaches the program
 [dev-dependencies]

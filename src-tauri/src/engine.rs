@@ -2,7 +2,7 @@
 
 use crate::{
     Res,
-    claude::{self, Doing, EventReader, Launch, Message, MessageKind, Usage},
+    claude::{self, Account, Doing, EventReader, Launch, Limit, Message, MessageKind},
     db::{Db, Project, Settings, Status, Task, Turn},
     git,
     log::Log,
@@ -28,8 +28,11 @@ pub enum Event {
     Tasks,
     /// There is something new in this task's conversation.
     Conversation(String),
-    Usage,
+    /// Whose Claude it is, or what is left of its plan.
+    Account,
     Notice(Notice),
+    /// What this task asked for no longer waits: a notice of it would be old.
+    Settled(String),
     /// Something failed behind the window, where nobody was waiting for an answer.
     Trouble(Problem),
 }
@@ -40,6 +43,8 @@ pub enum Event {
 pub struct Notice {
     pub task: String,
     pub title: String,
+    /// The name of its project.
+    pub project: String,
     pub status: Status,
     #[cfg_attr(test, ts(type = "Decision | null"))]
     pub decision: Value,
@@ -77,7 +82,9 @@ pub struct AppState {
     pub tasks: Vec<Task>,
     pub settings: Settings,
     pub allowed: Vec<crate::db::AllowedCommand>,
-    pub usage: Option<Usage>,
+    /// As Claude last said it.
+    pub account: Option<Account>,
+    pub limits: Vec<Limit>,
     /// What this version brings, until the person has seen it.
     pub news: Option<News>,
     /// The task that was open when an update closed the window.
@@ -147,6 +154,18 @@ impl Engine {
         claude::locate(&chosen)
     }
 
+    /// Asks Claude for the account, its models and what is left of the plan.
+    pub fn refresh_account(&self) -> Res<()> {
+        let (account, limits) = claude::account(&self.claude()?, &self.home)?;
+        {
+            let db = self.db();
+            db.set_data("account", &account)?;
+            db.set_data("limits", &limits)?;
+        }
+        (self.notify)(Event::Account);
+        Ok(())
+    }
+
     pub fn load_state(&self) -> Res<AppState> {
         let mut tasks = self.db().tasks()?;
         for t in tasks.iter_mut().filter(|t| t.status == Status::Running) {
@@ -158,7 +177,8 @@ impl Engine {
             tasks,
             settings: db.settings(),
             allowed: db.allowed()?,
-            usage: db.data("usage"),
+            account: db.data("account"),
+            limits: db.data("limits").unwrap_or_default(),
             news: db.data::<News>("news").and_then(|n| n.of(env!("CARGO_PKG_VERSION"))),
             reopen: self.reopen.clone(),
             version: env!("CARGO_PKG_VERSION"),
@@ -256,6 +276,7 @@ impl Engine {
         }
         self.dispatch_now();
         (self.notify)(Event::Tasks);
+        (self.notify)(Event::Settled(id.into()));
         (self.notify)(Event::Conversation(id.into()));
         Ok(())
     }
@@ -339,6 +360,7 @@ impl Engine {
         }
         self.db().set_status(id, Status::Running, &Value::Null)?;
         (self.notify)(Event::Tasks);
+        (self.notify)(Event::Settled(id.into()));
         Ok(())
     }
 
@@ -365,6 +387,7 @@ impl Engine {
             &Value::Null,
         )?;
         (self.notify)(Event::Tasks);
+        (self.notify)(Event::Settled(id.into()));
         Ok(())
     }
 
@@ -468,11 +491,11 @@ impl Engine {
         let run = self.run(&turn.id);
         // Checked before reading: otherwise an ending written in between is lost.
         let live = claude::is_alive(turn.pid, turn.started_at);
-        let (fresh, moved_on, model, initialized, usage, finish) =
+        let (fresh, moved_on, model, initialized, limits, finish) =
             self.with_reader(t, &turn.id, |l| {
                 let fresh = l.read(&run.join("events.jsonl"));
                 let moved_on = fresh && l.moved_on();
-                (fresh, moved_on, l.model.clone(), l.initialized, l.usage.clone(), l.finish.clone())
+                (fresh, moved_on, l.model.clone(), l.initialized, l.new_limits(), l.finish.clone())
             });
         if fresh {
             (self.notify)(Event::Conversation(t.id.clone()));
@@ -483,12 +506,14 @@ impl Engine {
         if initialized && self.db().mark_session_started(&t.id, &model)? {
             (self.notify)(Event::Tasks);
         }
-        if let Some(u) = usage.filter(|_| fresh) {
+        if fresh && !limits.is_empty() {
             let db = self.db();
-            if db.data::<Usage>("usage").as_ref() != Some(&u) {
-                db.set_data("usage", &u)?;
+            let known: Vec<Limit> = db.data("limits").unwrap_or_default();
+            let limits = claude::merge_limits(known.clone(), limits);
+            if limits != known {
+                db.set_data("limits", &limits)?;
                 drop(db);
-                (self.notify)(Event::Usage);
+                (self.notify)(Event::Account);
             }
         }
         if !live {
@@ -566,14 +591,16 @@ impl Engine {
     }
 
     fn change_status(&self, t: &Task, status: Status, decision: Value) -> Res<()> {
-        let (change, a) = {
+        let (change, a, projects) = {
             let db = self.db();
-            (db.set_status(&t.id, status, &decision)?, db.settings())
+            (db.set_status(&t.id, status, &decision)?, db.settings(), db.projects()?)
         };
         if !change {
             return Ok(());
         }
         (self.notify)(Event::Tasks);
+        // Before the new one: with the window in front, that one does not come out.
+        (self.notify)(Event::Settled(t.id.clone()));
         let wanted = match status {
             Status::Permission | Status::Question => a.notify_decision,
             Status::Review => a.notify_done,
@@ -582,7 +609,12 @@ impl Engine {
         };
         if wanted {
             let (task, title) = (t.id.clone(), t.title.clone());
-            (self.notify)(Event::Notice(Notice { task, title, status, decision }));
+            let project = projects
+                .into_iter()
+                .find(|p| p.id == t.project)
+                .map(|p| p.name)
+                .unwrap_or_default();
+            (self.notify)(Event::Notice(Notice { task, title, project, status, decision }));
         }
         Ok(())
     }
@@ -638,7 +670,7 @@ impl Engine {
         let own: Vec<String> = self.db().tasks()?.into_iter().map(|t| t.session).collect();
         Ok(claude::external_sessions(&self.claude()?)?
             .into_iter()
-            .filter(|x| !own.contains(&x.session))
+            .filter(|s| is_elsewhere(s, &own, &self.home))
             .collect())
     }
 }
@@ -680,6 +712,11 @@ fn permission_helper(
         fs::rename(copy, &helper)?;
     }
     Ok(helper)
+}
+
+/// Neither a task of Lacrax nor the Claude it asks for the account, which runs in its folder.
+fn is_elsewhere(s: &claude::ExternalSession, own: &[String], home: &Path) -> bool {
+    !own.contains(&s.session) && claude::relative_path(&home.to_string_lossy(), &s.folder) != "."
 }
 
 fn valid_mode(p: &str) -> Res<&str> {
@@ -845,6 +882,21 @@ mod tests {
         assert_eq!(super::slug("Añadir envío: ¿ya?"), "anadir-envio-ya");
         assert_eq!(super::slug("¿¿??"), "task");
         assert_eq!(super::slug("../../etc && rm"), "etc-rm");
+    }
+
+    #[test]
+    fn what_lacrax_opens_is_not_a_session_from_elsewhere() {
+        let is_elsewhere = |session: &str, folder: &str| {
+            let s = claude::ExternalSession {
+                folder: folder.into(),
+                status: "busy".into(),
+                session: session.into(),
+            };
+            super::is_elsewhere(&s, &["mine".into()], Path::new("C:\\Users\\a\\.lacrax"))
+        };
+        assert!(is_elsewhere("other", "C:/repos/shop"));
+        assert!(!is_elsewhere("mine", "C:/repos/shop"));
+        assert!(!is_elsewhere("other", "c:/users/a/.lacrax/"));
     }
 
     #[test]

@@ -11,9 +11,9 @@ import {
 } from '../lib/api';
 import { useBackendEvent, useMedia, useOneAtATime } from '../lib/hooks';
 import { applyLanguage } from '../lib/i18n';
+import { noticeWords } from '../lib/notices';
 import { type Problem, toProblem } from '../lib/problems';
 import { queue, type ViewName } from '../lib/queue';
-import { noticeText } from '../lib/tasks';
 import type { AppValue, DialogName, TabName } from './context';
 
 // Enough to see the piece go into its place before the next decision takes it.
@@ -24,6 +24,10 @@ export function useAppState() {
   const t = useT();
   const [data, setData] = useState<AppState>();
   const [claude, setClaude] = useState<ClaudeInfo | null>(null);
+  const [accountCheck, setAccountCheck] = useState<{ running: boolean; error: Problem | null }>({
+    running: false,
+    error: null,
+  });
   const [externalSessions, setExternalSessions] = useState<ExternalSession[]>([]);
   const [view, setView] = useState<ViewName>('inbox');
   const [projectFilter, filterByProject] = useState('');
@@ -55,19 +59,35 @@ export function useAppState() {
     void reload();
     reloadClaude();
   }, [reload, reloadClaude]);
+  const refreshAccount = useOneAtATime(async () => {
+    setAccountCheck((now) => ({ ...now, running: true }));
+    const error = await api.refreshAccount().then(() => null, toProblem);
+    setAccountCheck({ running: false, error });
+  });
+  // On opening, with another Claude Code, and on coming back from signing in.
+  const signedOut = data?.account?.signed_in === false;
+  useEffect(() => {
+    if (claude?.version) void refreshAccount();
+  }, [claude, refreshAccount]);
+  useEffect(() => {
+    if (!signedOut) return;
+    const check = () => void refreshAccount();
+    addEventListener('focus', check);
+    return () => removeEventListener('focus', check);
+  }, [signedOut, refreshAccount]);
   useBackendEvent('tasks', reload);
-  useBackendEvent('usage', reload);
+  useBackendEvent('account', reload);
   useBackendEvent<Problem>('trouble', setError);
   // The backend says what happened, and here it gets its words.
   useBackendEvent<Notice>('notice', (n) =>
-    api.notify(n.task, n.title, noticeText(t, n.status, n.decision ?? {})),
+    api.notify({ task: n.task, project: n.project, ...noticeWords(t, n) }),
   );
   const openTask = useCallback((id: string, tab: TabName = 'conversation') => {
     const task = latest.current.find((x) => x.id === id);
     setView((now) => {
       if (!task) return 'inbox';
-      if (queue([task], now).length) return now;
-      return now === 'inbox' ? 'history' : 'inbox';
+      if (now !== 'ais' && queue([task], now).length) return now;
+      return queue([task], 'inbox').length ? 'inbox' : 'history';
     });
     filterByProject((project) => (!task || task.project === project ? project : ''));
     setOpened({ id, tab });
@@ -166,6 +186,9 @@ export function useAppState() {
     return {
       ...data,
       claude,
+      checkingAccount: accountCheck.running,
+      accountError: accountCheck.error,
+      refreshAccount,
       externalSessions,
       theme,
       view,
@@ -198,6 +221,8 @@ export function useAppState() {
     t,
     data,
     claude,
+    accountCheck,
+    refreshAccount,
     externalSessions,
     theme,
     view,

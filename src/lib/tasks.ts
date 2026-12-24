@@ -2,26 +2,6 @@ import type { Decision, Message, Prompt, RequestKind, Status, Task, Verb } from 
 import type { T } from './i18n';
 import { explain, toProblem } from './problems';
 
-export const MODEL_NAMES: Record<string, string> = {
-  opus: 'Opus',
-  sonnet: 'Sonnet',
-  haiku: 'Haiku',
-};
-
-export const models = (t: T) => [
-  { id: 'opus', name: 'Opus', note: t`For long or difficult work` },
-  { id: 'sonnet', name: 'Sonnet', note: t`A balance between quality and usage` },
-  { id: 'haiku', name: 'Haiku', note: t`The fastest, for simple tasks` },
-];
-
-export const efforts = (t: T) =>
-  [
-    ['', t`Normal effort`],
-    ['low', t`Low effort`],
-    ['medium', t`Medium effort`],
-    ['high', t`High effort`],
-  ] as const;
-
 export const permissionModes = (t: T) =>
   [
     ['default', t`Ask for permission`],
@@ -56,11 +36,14 @@ export const emptyPrompt = (o: Pick<Prompt, 'model' | 'effort' | 'permissions'>)
 });
 
 // "claude-haiku-4-5-20251001" becomes "Haiku 4.5".
-export function modelName(t: T, task: Task) {
-  const p = /^claude-([a-z]+)-(\d+)(?:-(\d{1,2}))?(?!\d)/.exec(task.actual_model);
-  if (p) return `${p[1]![0]!.toUpperCase()}${p[1]!.slice(1)} ${p[2]}${p[3] ? '.' + p[3] : ''}`;
-  return MODEL_NAMES[task.model] ?? (task.actual_model || t`Default`);
+export function modelLabel(model: string) {
+  const p = /^claude-([a-z]+)-(\d+)(?:-(\d{1,2}))?(?!\d)/.exec(model);
+  return p ? `${p[1]![0]!.toUpperCase()}${p[1]!.slice(1)} ${p[2]}${p[3] ? '.' + p[3] : ''}` : model;
 }
+
+// What answered or, before it does, what it was asked for: "opus" becomes "Opus".
+export const modelName = (t: T, { model, actual_model }: Task) =>
+  modelLabel(actual_model) || `${model.slice(0, 1).toUpperCase()}${model.slice(1)}` || t`Default`;
 
 const requests = (t: T): Record<RequestKind, string> => ({
   command: t`Wants to run a command`,
@@ -113,15 +96,4 @@ export function taskLine(t: T, x: Task): string {
     default:
       return label;
   }
-}
-
-// The second part of a Windows notice; the first is the title of the task.
-export function noticeText(t: T, status: Status, d: Decision) {
-  const lines: Partial<Record<Status, (string | undefined)[]>> = {
-    permission: [requestTitle(t, d), d.subject],
-    question: [t`Has a question`, d.question],
-    review: [t`Finished and waits for your review`],
-    stopped: [t`It stopped`, explain(t, toProblem(d))],
-  };
-  return (lines[status] ?? []).filter(Boolean).join('\n').slice(0, 220);
 }

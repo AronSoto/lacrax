@@ -33,6 +33,7 @@ function FirstSteps() {
   const app = useApp();
   const t = useT();
   const { version = '', error } = app.claude ?? {};
+  const signedOut = !!version && app.account?.signed_in === false;
   const hasProject = app.projects.length > 0;
   return (
     <section className="first-steps" aria-labelledby="first-steps">
@@ -42,18 +43,30 @@ function FirstSteps() {
       </p>
       <ol>
         <Step
-          done={!!version}
-          current={!!error}
-          name={error ? t`Claude Code is missing` : t`Claude Code is ready`}
+          done={!!version && !signedOut}
+          current={!!error || signedOut}
+          name={
+            error
+              ? t`Claude Code is missing`
+              : signedOut
+                ? t`Sign in to Claude`
+                : t`Claude Code is ready`
+          }
           note={error ? explain(t, error) : version ? t`Version ${version}` : t`Looking for it…`}
         >
-          <button className="button primary" onClick={() => app.openDialog('settings')}>
-            {t`Open settings`}
-          </button>
+          {signedOut ? (
+            <button className="button primary" onClick={() => app.showView('ais')}>
+              {t`Sign in`}
+            </button>
+          ) : (
+            <button className="button primary" onClick={() => app.openDialog('settings')}>
+              {t`Open settings`}
+            </button>
+          )}
         </Step>
         <Step
           done={hasProject}
-          current={!!version && !hasProject}
+          current={!!version && !signedOut && !hasProject}
           name={t`Add your first project`}
           note={
             app.projects[0]?.name ??
@@ -65,7 +78,7 @@ function FirstSteps() {
           </button>
         </Step>
         <Step
-          current={!!version && hasProject}
+          current={!!version && !signedOut && hasProject}
           name={t`Ask for something small`}
           note={t`A text to correct or a test that is missing: easy to review, and you see how it all works.`}
         >

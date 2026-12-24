@@ -1,11 +1,16 @@
 import { createContext, useContext } from 'react';
 import type { AppState, ClaudeInfo, ExternalSession, Project, Settings, Task } from '../lib/api';
+import type { Problem } from '../lib/problems';
 import type { Group, ViewName } from '../lib/queue';
 
 export type TabName = 'conversation' | 'changes' | 'files';
 
 export interface AppValue extends AppState {
   claude: ClaudeInfo | null;
+  // Asking Claude for its account: it takes a few seconds.
+  checkingAccount: boolean;
+  accountError: Problem | null;
+  refreshAccount: () => Promise<void>;
   externalSessions: ExternalSession[];
   theme: 'dark' | 'light';
   view: ViewName;

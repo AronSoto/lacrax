@@ -5,7 +5,7 @@ import { expect, test, vi } from 'vitest';
 import { AppContext, type AppValue } from '../../app/context';
 import type { Prompt } from '../../lib/api';
 import { toProblem } from '../../lib/problems';
-import { emptyPrompt } from '../../test/backend';
+import { account, emptyPrompt } from '../../test/backend';
 import { Composer } from './Composer';
 
 function open(onBack?: () => void) {
@@ -26,7 +26,7 @@ function open(onBack?: () => void) {
     const [prompt, setPrompt] = useState(emptyPrompt);
     written = prompt;
     return (
-      <AppContext value={{ run } as AppValue}>
+      <AppContext value={{ run, account: account() } as AppValue}>
         <Composer
           prompt={prompt}
           onChange={setPrompt}
@@ -94,4 +94,13 @@ test('what Claude cannot read is refused before sending it', async () => {
   paste(png(10 * 1024 * 1024 + 1));
   await waitFor(() => expect(problems).toEqual(['image_type', 'image_too_big']));
   expect(prompt().images).toEqual([]);
+});
+
+test('a model that does not take the chosen effort goes back to the normal one', async () => {
+  const { person, prompt } = open();
+  await person.selectOptions(screen.getByRole('combobox', { name: 'Effort' }), 'Maximum effort');
+  expect(prompt().effort).toBe('max');
+  await person.click(screen.getByRole('button', { name: 'Model: Opus 5.5' }));
+  await person.click(screen.getByRole('menuitemradio', { name: /Haiku 4\.5/ }));
+  expect(prompt()).toMatchObject({ model: 'haiku', effort: '' });
 });

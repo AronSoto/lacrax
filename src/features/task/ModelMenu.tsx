@@ -1,7 +1,9 @@
 import { useT } from '@verbaly/react';
 import { Check, ChevronDown } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { MODEL_NAMES, models } from '../../lib/tasks';
+import { useApp } from '../../app/context';
+import { AiLogo } from '../../components/AiLogo';
+import { modelsOf } from '../../lib/ais';
 
 export function ModelMenu({
   value,
@@ -13,7 +15,8 @@ export function ModelMenu({
   onChange: (m: string) => void;
 }) {
   const t = useT();
-  const name = MODEL_NAMES[value] ?? value;
+  const models = modelsOf(t, useApp().account);
+  const name = models.find((m) => m.id === value)?.name ?? value;
   const [open, setOpen] = useState(false);
   const container = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -60,12 +63,13 @@ export function ModelMenu({
         aria-label={t`Model: ${name}`}
         onClick={() => setOpen(!open)}
       >
+        <AiLogo />
         {name}
         <ChevronDown size={14} aria-hidden />
       </button>
       {open && (
         <div className="menu" role="menu" aria-label={t`Model`}>
-          {models(t).map((x) => (
+          {models.map((x) => (
             <button
               key={x.id}
               type="button"

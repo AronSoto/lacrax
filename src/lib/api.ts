@@ -7,6 +7,7 @@ import type {
   ExternalSession,
   FileChange,
   Message,
+  ModelRecord,
   Project,
   Prompt,
   Settings,
@@ -18,6 +19,9 @@ export type * from './backend';
 export const api = {
   loadState: () => invoke<AppState>('load_state'),
   claude: () => invoke<ClaudeInfo>('claude_info'),
+  refreshAccount: () => invoke<void>('refresh_account'),
+  signIn: () => invoke<void>('sign_in'),
+  modelRecords: () => invoke<ModelRecord[]>('model_records'),
   addProject: (path: string) => invoke<Project>('add_project', { path }),
   create: (project: string, prompt: Prompt) => invoke<Task>('create_task', { project, prompt }),
   send: (task: string, prompt: Prompt) => invoke<void>('send_message', { task, prompt }),
@@ -37,8 +41,8 @@ export const api = {
   revokeCommand: (p: AllowedCommand) => invoke<void>('revoke_command', { ...p }),
   externalSessions: () => invoke<ExternalSession[]>('external_sessions'),
   checkUpdate: () => invoke<string | null>('check_update'),
-  notify: (task: string, title: string, body: string) =>
-    invoke<void>('notify', { task, title, body }),
+  notify: (words: { task: string; project: string; title: string; body: string }) =>
+    invoke<void>('notify', words),
   downloadUpdate: () => invoke<void>('download_update'),
   installUpdate: (task: string) => invoke<void>('install_update', { task }),
   dismissNews: () => invoke<void>('dismiss_news'),

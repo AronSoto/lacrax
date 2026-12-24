@@ -151,6 +151,14 @@ pub fn external_sessions(claude: &Path) -> Res<Vec<ExternalSession>> {
         .collect())
 }
 
+/// The sign-in is of Claude Code, in a window of its own: Lacrax neither sees it nor takes part.
+pub fn sign_in(claude: &Path) -> Res<()> {
+    let mut c = command(claude);
+    #[cfg(windows)]
+    std::os::windows::process::CommandExt::creation_flags(&mut c, 0x0000_0010);
+    c.args(["auth", "login"]).spawn().map(drop).map_err(|e| Reason::ClaudeNotOpened.with(e))
+}
+
 pub fn version(claude: &Path) -> Res<String> {
     let s = command(claude)
         .arg("--version")

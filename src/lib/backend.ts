@@ -57,7 +57,9 @@ export type AppState = {
   tasks: Array<Task>;
   settings: Settings;
   allowed: Array<AllowedCommand>;
-  usage: Usage | null;
+  // As Claude last said it.
+  account: Account | null;
+  limits: Array<Limit>;
   // What this version brings, until the person has seen it.
   news: News | null;
   // The task that was open when an update closed the window.
@@ -77,7 +79,14 @@ export type Prompt = {
 
 export type Review = { summary: string };
 
-export type Notice = { task: string; title: string; status: Status; decision: Decision | null };
+export type Notice = {
+  task: string;
+  title: string;
+  // The name of its project.
+  project: string;
+  status: Status;
+  decision: Decision | null;
+};
 
 export type RequestKind =
   'command' | 'edit' | 'write' | 'read' | 'web_page' | 'web_search' | 'plan' | 'tool';
@@ -100,11 +109,39 @@ export type Denier = 'person' | 'time';
 
 export type Question = { question: string; options: Array<string> };
 
-export type Usage = {
-  five_hour: number;
-  five_hour_resets_at: number;
-  weekly: number;
-  weekly_resets_at: number;
+export type Account = {
+  signed_in: boolean;
+  email: string;
+  // "Max", "Team"... Empty when it pays by use.
+  plan: string;
+  models: Array<Model>;
+};
+
+export type Model = {
+  // What it is asked for by: "opus".
+  id: string;
+  name: string;
+  // What Claude Code says of it, in English.
+  note: string;
+  efforts: Array<string>;
+};
+
+export type Limit = {
+  // "session", "weekly_all" or whatever Claude adds.
+  kind: string;
+  // When it is only of one model, which.
+  scope: string;
+  // From 0 to 100.
+  used: number;
+  // In milliseconds, or 0 if it was not said.
+  resets_at: number;
+};
+
+export type ModelRecord = {
+  // As it names itself: "claude-opus-5-6".
+  model: string;
+  tasks: number;
+  first_try: number;
 };
 
 export type MessageKind = 'user' | 'text' | 'action';

@@ -2,6 +2,7 @@ import { useT } from '@verbaly/react';
 import { TriangleAlert, X } from 'lucide-react';
 import { useEffect } from 'react';
 import { ResizeHandle } from '../components/ResizeHandle';
+import { AiView } from '../features/ais/AiView';
 import { NothingHere } from '../features/inbox/NothingHere';
 import { Queue } from '../features/inbox/Queue';
 import { SettingsDialog } from '../features/settings/SettingsDialog';
@@ -78,7 +79,9 @@ export function App() {
               </div>
             )}
             <NewsCard />
-            {groups.length > 0 && selected ? (
+            {value.view === 'ais' ? (
+              <AiView />
+            ) : groups.length > 0 && selected ? (
               <div className="body">
                 <Queue width={settings.queue_width} />
                 <ResizeHandle

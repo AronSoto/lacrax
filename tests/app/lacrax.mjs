@@ -265,10 +265,11 @@ export async function open({ home, complaints }, size) {
   return app;
 }
 
-// Once per folder: English whatever the machine speaks, and the Claude that costs nothing
+// Once per folder: English whatever the machine speaks, a Claude that costs nothing, and no notices
 export async function prepare(app) {
   const { settings } = await app.ask('load_state');
-  const change = { language: 'en', claude: FAKE_CLAUDE, check_updates: false };
+  const quiet = { notify_decision: false, notify_done: false, notify_error: false };
+  const change = { language: 'en', claude: FAKE_CLAUDE, check_updates: false, ...quiet };
   await app.ask('save_settings', { settings: { ...settings, ...change } });
   await app.reload();
   await app.see('Add your first project');

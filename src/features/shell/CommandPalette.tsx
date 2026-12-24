@@ -24,6 +24,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
       },
       { name: t`Go to the inbox`, kind: t`View`, f: () => app.showView('inbox') },
       { name: t`Go to the history`, kind: t`View`, f: () => app.showView('history') },
+      { name: t`Go to your AIs`, kind: t`View`, f: () => app.showView('ais') },
       ...app.projects.map((p) => ({
         name: p.name,
         kind: t`Project`,

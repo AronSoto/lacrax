@@ -1,7 +1,7 @@
 import { emit } from '@tauri-apps/api/event';
 import { mockIPC, mockWindows } from '@tauri-apps/api/mocks';
 import { act } from '@testing-library/react';
-import type { AppState, Prompt, Settings, Status, Task } from '../lib/api';
+import type { Account, AppState, Prompt, Settings, Status, Task } from '../lib/api';
 
 export const settings: Settings = {
   theme: 'dark',
@@ -63,10 +63,23 @@ export const state = (tasks: Task[] = [], change: Partial<AppState> = {}): AppSt
   tasks,
   settings,
   allowed: [],
-  usage: null,
+  account: null,
+  limits: [],
   news: null,
   reopen: null,
   version: '0.1.0',
+  ...change,
+});
+
+export const account = (change: Partial<Account> = {}): Account => ({
+  signed_in: true,
+  email: 'ana@example.com',
+  plan: 'Max',
+  models: [
+    { id: 'opus', name: 'Opus 5.5', note: 'Best', efforts: ['low', 'high', 'max', 'unheard'] },
+    { id: 'haiku', name: 'Haiku 4.5', note: 'Fast', efforts: [] },
+    { id: 'nova', name: 'Nova 1', note: 'A new one', efforts: [] },
+  ],
   ...change,
 });
 
@@ -86,6 +99,7 @@ export function backend(answers: Record<string, unknown> = {}) {
   const known: Record<string, unknown> = {
     load_state: state(),
     claude_info: { path: 'C:/bin/claude.exe', version: '2.1.288', error: null },
+    model_records: [],
     conversation: [],
     list_changes: [],
     external_sessions: [],

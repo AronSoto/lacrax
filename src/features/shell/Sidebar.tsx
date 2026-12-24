@@ -1,16 +1,8 @@
 import { useT } from '@verbaly/react';
-import {
-  ExternalLink,
-  Folder,
-  History,
-  Inbox,
-  Plus,
-  SlidersHorizontal,
-  TriangleAlert,
-} from 'lucide-react';
+import { ExternalLink, Folder, History, Inbox, Plus, SlidersHorizontal } from 'lucide-react';
 import { useApp } from '../../app/context';
-import { UsageMeter } from '../../components/UsageMeter';
 import { needsYou } from '../../lib/tasks';
+import { AiRow } from '../ais/AiRow';
 import { UpdateCard } from './UpdateCard';
 
 const VIEWS = [
@@ -72,7 +64,10 @@ export function Sidebar({ width }: { width: number }) {
             className="option"
             title={p.path}
             aria-pressed={app.projectFilter === p.id}
-            onClick={() => app.filterByProject(app.projectFilter === p.id ? '' : p.id)}
+            onClick={() => {
+              app.filterByProject(app.projectFilter === p.id ? '' : p.id);
+              if (app.view === 'ais') app.showView('inbox');
+            }}
           >
             <Folder size={16} aria-hidden />
             <span className="grow truncate">{p.name}</span>
@@ -106,26 +101,10 @@ export function Sidebar({ width }: { width: number }) {
         </section>
       )}
       <div className="grow" />
-      {app.claude?.error && app.tasks.length > 0 && (
-        <button className="option" onClick={() => app.openDialog('settings')}>
-          <TriangleAlert size={16} className="red" aria-hidden />
-          <span className="label">{t`Claude Code is missing`}</span>
-        </button>
-      )}
-      {app.usage && (
-        <section className="wide-only" aria-label={t`Plan usage`} style={{ padding: '0 10px' }}>
-          <UsageMeter
-            name={t`5-hour usage`}
-            fraction={app.usage.five_hour}
-            resetsAt={app.usage.five_hour_resets_at}
-          />
-          <UsageMeter
-            name={t`Weekly usage`}
-            fraction={app.usage.weekly}
-            resetsAt={app.usage.weekly_resets_at}
-          />
-        </section>
-      )}
+      <section aria-labelledby="sidebar-ais">
+        <h2 id="sidebar-ais" className="label ais-title">{t`Your AIs`}</h2>
+        <AiRow />
+      </section>
       <UpdateCard />
       <button className="option" title="Ctrl ," onClick={() => app.openDialog('settings')}>
         <SlidersHorizontal size={16} aria-hidden />

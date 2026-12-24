@@ -2,16 +2,16 @@
 
 use crate::{
     Res, StartupProblem, claude,
-    db::{Project, Settings, Task},
+    db::{ModelRecord, Project, Settings, Task},
     engine::{AppState, Engine, Prompt},
-    git, no_window,
+    git, no_window, notices,
     problem::{Problem, Reason},
     update::{self, FoundUpdate},
+    window,
 };
 use serde::Serialize;
 use std::{path::Path, process::Command, sync::Arc};
-use tauri::{AppHandle, Manager, State};
-use tauri_plugin_notification::NotificationExt;
+use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_opener::OpenerExt;
 
 type Backend<'a> = State<'a, Arc<Engine>>;
@@ -41,6 +41,21 @@ pub fn claude_info(engine: Backend) -> ClaudeInfo {
             ClaudeInfo { path: String::new(), version: String::new(), error: Some(error) }
         }
     }
+}
+
+#[tauri::command(async)]
+pub fn refresh_account(engine: Backend) -> Res<()> {
+    engine.refresh_account()
+}
+
+#[tauri::command(async)]
+pub fn sign_in(engine: Backend) -> Res<()> {
+    claude::sign_in(&engine.claude()?)
+}
+
+#[tauri::command(async)]
+pub fn model_records(engine: Backend) -> Res<Vec<ModelRecord>> {
+    engine.db().model_records()
 }
 
 #[tauri::command(async)]
@@ -175,7 +190,18 @@ pub fn dismiss_news(engine: Backend) -> Res<()> {
 
 /// A Windows notice, already written by the window. A click on it opens its task.
 #[tauri::command(async)]
-pub fn notify(app: AppHandle, task: String, title: String, body: String) -> Res<()> {
-    let notice = app.notification().builder().title(title).body(body).extra("task", task);
-    notice.show().map_err(|e| Reason::NoticeFailed.with(e))
+pub fn notify(
+    app: AppHandle,
+    task: String,
+    project: String,
+    title: String,
+    body: String,
+) -> Res<()> {
+    let (handle, open) = (app.clone(), task.clone());
+    let on_click = move || {
+        window::bring_to_front(&handle);
+        let _ = handle.emit("open-task", &open);
+    };
+    notices::show(&app.config().identifier, [&task, &project, &title, &body], on_click)
+        .map_err(|e| Reason::NoticeFailed.with(e))
 }

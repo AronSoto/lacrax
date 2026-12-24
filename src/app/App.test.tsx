@@ -2,7 +2,7 @@ import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, test, vi } from 'vitest';
 import type { AppState, Decision, Message } from '../lib/api';
-import { backend, failure, permission, settings, state, task } from '../test/backend';
+import { account, backend, failure, permission, settings, state, task } from '../test/backend';
 import { App } from './App';
 
 // Clicks wait 700 ms after a decision: this clock moves on its own, and never back between tests
@@ -345,14 +345,61 @@ test('a notice is written here, in the language of the person', async () => {
   const { rust } = await open({ load_state: state([permission()], { settings: spanish }) });
   expect(screen.getAllByRole('heading', { level: 1 })[0]!.textContent).toBe('Bandeja');
   const { id, title, status, decision: asked } = permission();
-  await rust.tell('notice', { task: id, title, status, decision: asked });
+  await rust.tell('notice', { task: id, title, project: 'shop', status, decision: asked });
   await waitFor(() => expect(rust.asked('notify')).toHaveLength(1));
-  expect(rust.asked('notify')[0]).toMatchObject({ task: id, title });
-  expect(rust.asked('notify')[0]!.body).toContain('ejecutar un comando');
+  expect(rust.asked('notify')[0]).toMatchObject({ task: id, title, project: 'shop' });
+  expect(rust.asked('notify')[0]!.body).toMatch(/^Pide permiso para ejecutar /);
 });
 
 test('a click on a notice opens its task', async () => {
   const { rust } = await open({ load_state: state([task('question'), permission()]) });
   await rust.tell('open-task', 'permission');
   await waitFor(() => expect(opened()).toBe('A task in permission'));
+});
+
+const limits = [
+  { kind: 'session', scope: '', used: 62, resets_at: Date.now() + 3600000 },
+  { kind: 'weekly_all', scope: '', used: 20, resets_at: Date.now() + 90000000 },
+];
+
+test('the foot of the sidebar says what is left of Claude, and opens its page', async () => {
+  const { person, rust } = await open({
+    load_state: state([task('review')], { account: account(), limits }),
+  });
+  expect(rust.asked('refresh_account')).toHaveLength(1);
+  // The window that ends first, and not the week.
+  const row = screen.getByRole('button', { name: /Claude.*38%? ?%? left/ });
+  await person.click(row);
+  expect(screen.getByRole('heading', { level: 1, name: 'Your AIs' })).toBeTruthy();
+  expect(screen.getByText('ana@example.com')).toBeTruthy();
+  expect(screen.getByRole('meter', { name: 'Week' }).getAttribute('aria-valuenow')).toBe('80');
+  await person.click(screen.getByRole('button', { name: 'Check now' }));
+  expect(rust.asked('refresh_account')).toHaveLength(2);
+  // Whatever opens a task leaves this page.
+  await rust.tell('open-task', 'review');
+  expect(screen.getByRole('heading', { level: 1, name: 'A task in review' })).toBeTruthy();
+});
+
+test('each model says how it did with what the person approved', async () => {
+  const model_records = [
+    { model: 'claude-opus-5-5', tasks: 2, first_try: 1 },
+    { model: 'claude-opus-5-5-20261001', tasks: 3, first_try: 3 },
+  ];
+  const { person } = await open({ load_state: state([], { account: account() }), model_records });
+  await person.click(screen.getByRole('button', { name: /^Claude/ }));
+  expect((await screen.findByRole('row', { name: /Opus 5\.5/ })).textContent).toMatch(/54 of 5$/);
+  expect(screen.getByRole('row', { name: /Haiku 4\.5/ }).textContent).toContain('None yet');
+});
+
+test('without a session, Claude Code opens its own sign-in, and coming back checks it', async () => {
+  const signedOut = account({ signed_in: false, email: '', plan: '' });
+  const { person, rust } = await open({
+    load_state: state([task('review')], { account: signedOut }),
+  });
+  await person.click(screen.getByRole('button', { name: /Claude.*Sign in/ }));
+  await person.click(screen.getByRole('button', { name: 'Sign in' }));
+  expect(rust.asked('sign_in')).toHaveLength(1);
+  const before = rust.asked('refresh_account').length;
+  dispatchEvent(new Event('focus'));
+  await waitFor(() => expect(rust.asked('refresh_account')).toHaveLength(before + 1));
 });

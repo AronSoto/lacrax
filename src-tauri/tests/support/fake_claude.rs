@@ -44,6 +44,28 @@ fn ask_permission(settings: &str, command: &str) -> Value {
     s["hookSpecificOutput"]["decision"].clone()
 }
 
+/// Asked for no turn: who it is, and what is left of its plan.
+fn tell_the_account() {
+    for line in std::io::stdin().lines().map_while(Result::ok) {
+        let asked: Value = serde_json::from_str(&line).unwrap();
+        if asked["type"] == "control_request" {
+            say(
+                json!({"type": "control_response", "response": {"subtype": "success", "response": {
+                "account": {"email": "someone@example.com", "subscriptionType": "Claude Max", "apiProvider": "firstParty"},
+                "models": [{"value": "opus", "displayName": "Opus 5.5", "description": "Best", "supportedEffortLevels": ["low", "high"]},
+                    {"value": "haiku", "displayName": "Haiku 4.5", "description": "Fastest"}]}}}),
+            );
+        } else {
+            say(
+                json!({"type": "assistant", "message": {"content": []}, "usage_report": {"rate_limits": {"limits": [
+                {"kind": "session", "percent": 20, "resets_at": "2027-01-01T00:00:00+00:00"},
+                {"kind": "weekly_scoped", "percent": 5, "resets_at": null, "scope": {"model": {"display_name": "Opus"}}}]}}}),
+            );
+            say(json!({"type": "result", "subtype": "success", "is_error": false, "result": ""}));
+        }
+    }
+}
+
 fn main() {
     let args: Vec<String> = env::args().collect();
     if args.iter().any(|a| a == "--version") {
@@ -51,6 +73,9 @@ fn main() {
     }
     if args.get(1).is_some_and(|a| a == "agents") {
         return println!("[]");
+    }
+    if args.iter().any(|a| a == "--input-format") {
+        return tell_the_account();
     }
     let after_flag =
         |f: &str| args.iter().position(|a| a == f).and_then(|i| args.get(i + 1)).cloned();
