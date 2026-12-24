@@ -13,5 +13,5 @@ Closes #
 - [ ] Targets `develop`, with a title like `fix: One short idea`
 - [ ] `pnpm check` green
 - [ ] Behavior changes come with tests
-- [ ] Interface changes come with a screenshot in light and in dark
+- [ ] Interface changes work with the keyboard alone, and come with a screenshot in light and in dark
 - [ ] No version bumps and no changelog edits
