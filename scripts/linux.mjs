@@ -27,9 +27,11 @@ const volumes = [
   'lacrax-linux-cargo:/home/lacrax/.cargo/registry',
 ];
 const tests = process.argv.slice(2);
-const inside = tests.length
+const work = tests.length
   ? 'node scripts/rust.mjs test "$@"'
   : 'node scripts/rust.mjs lint && node scripts/rust.mjs test';
+// With two names, as on macOS: what compares a folder by the wrong one fails here too
+const inside = `mkdir /tmp/real && ln -s /tmp/real /tmp/link && export TMPDIR=/tmp/link && ${work}`;
 run('docker', [
   ...['run', '--rm', '--init', '--workdir', '/lacrax'],
   ...volumes.flatMap((volume) => ['--volume', volume]),

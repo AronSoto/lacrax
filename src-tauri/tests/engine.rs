@@ -533,7 +533,8 @@ fn a_chat_needs_no_project_and_waits_for_nobody() {
     assert_eq!((t.project.as_str(), t.branch.as_str(), t.files), ("", "", 0));
     // A folder of its own, out of any repository, and the project of the person as it was.
     let folder = Path::new(&t.folder);
-    assert!(folder.starts_with(m.dir.join("home/chats")) && folder.join("new.txt").exists());
+    let chats = lacrax_lib::common::make_home(m.dir.join("home")).join("chats");
+    assert!(folder.starts_with(chats) && folder.join("new.txt").exists());
     assert!(!folder.join(".git").exists());
     assert_eq!(git_says(&m.dir.join("shop"), &["branch", "--list", "lacrax/*"]), "");
     let rules = |m: &Bench| {
