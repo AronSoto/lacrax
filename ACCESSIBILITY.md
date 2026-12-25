@@ -34,4 +34,4 @@ A change to the interface works with the keyboard alone, says in words whatever 
 
 ## This statement
 
-Last reviewed on 2026-12-24, before the first public version. Suggestions are welcome as an issue.
+Last reviewed on 2026-12-25, before the first public version. Suggestions are welcome as an issue.

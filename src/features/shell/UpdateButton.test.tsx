@@ -35,8 +35,8 @@ test('a new version comes on its own, and goes in only when asked', async () => 
   expect(await screen.findByRole('button', { name: 'Update' })).toBeTruthy();
   expect(screen.getByRole('heading').textContent).toBe('Lacrax 0.2.0 is ready');
   expect(rust.asked('install_update')).toEqual([]);
-  // From now on it can be asked for next to the clock too
-  expect(offerVersion.mock.calls).toEqual([[''], ['0.2.0']]);
+  // From now on it can be asked for next to the clock too, a moment after it is drawn
+  await waitFor(() => expect(offerVersion.mock.calls).toEqual([[''], ['0.2.0']]));
   await userEvent.click(screen.getByRole('button', { name: 'Restart now' }));
   const cover = screen.getByRole('status');
   expect(cover.textContent).toContain('Updating to 0.2.0');
