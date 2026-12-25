@@ -3,14 +3,14 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
-const KINDS = ['feat', 'fix', 'docs', 'test', 'chore'];
+const KINDS = ['Feat', 'Fix', 'Doc', 'Test', 'Chore'];
 const LONGEST = 72;
 
 // Its title is the commit that stays in develop
 export function titleProblem(title, branch = '') {
-  const [, kind, text] = /^(\w+): (\S.*)$/.exec(title) ?? [];
+  const [, kind, text] = /^\[(\w+)\]: (\S.*)$/.exec(title) ?? [];
   if (!KINDS.includes(kind)) {
-    return `"${title}" does not start with ${KINDS.join(', ')} and a colon`;
+    return `"${title}" does not start with ${KINDS.map((x) => `[${x}]`).join(', ')} and a colon`;
   }
   // Dependabot writes its own, with the whole name of what it updates
   if (title.length > LONGEST && !branch.startsWith('dependabot/')) {

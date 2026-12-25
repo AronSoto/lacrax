@@ -11,7 +11,7 @@ updates:
       default-days: 7
     assignees: [AronSoto]
     commit-message:
-      prefix: chore
+      prefix: '[Chore]'
     ignore:
       # it is the TypeScript 6 API that eslint needs, on purpose: see AGENTS.md
       - dependency-name: typescript
@@ -28,7 +28,7 @@ updates:
       default-days: 7
     assignees: [AronSoto]
     commit-message:
-      prefix: chore
+      prefix: '[Chore]'
     groups:
       rust:
         patterns: ['*']
@@ -41,7 +41,7 @@ updates:
       default-days: 7
     assignees: [AronSoto]
     commit-message:
-      prefix: chore
+      prefix: '[Chore]'
     groups:
       actions:
         patterns: ['*']
