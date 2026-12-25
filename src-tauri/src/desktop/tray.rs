@@ -10,10 +10,6 @@ use tauri::{
     menu::{IconMenuItem, Menu, MenuItem, PredefinedMenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
 };
-use windows::{
-    Win32::System::Registry::{HKEY_CURRENT_USER, RRF_RT_REG_DWORD, RegGetValueW},
-    core::w,
-};
 
 const ID: &str = "lacrax";
 /// What the icon measures before the scale of the screen.
@@ -162,7 +158,7 @@ fn literal(text: &str) -> String {
 fn icon(app: &AppHandle, is_waiting: bool) -> Image<'static> {
     let screen = app.primary_monitor().ok().flatten();
     let scale = screen.map_or(1.0, |m| m.scale_factor());
-    logo((SIZE * scale).round() as u32, taskbar_is_light(), is_waiting)
+    logo((SIZE * scale).round() as u32, taskbar_is_light(app), is_waiting)
 }
 
 /// The frame alone, and with its piece when it is the turn of the person.
@@ -192,7 +188,12 @@ fn paint(px: u32, shapes: &[(Shape, Ink)], whole: f64) -> Image<'static> {
 }
 
 /// Its color is a setting of its own, apart from that of the windows.
-fn taskbar_is_light() -> bool {
+#[cfg(windows)]
+fn taskbar_is_light(_: &AppHandle) -> bool {
+    use windows::{
+        Win32::System::Registry::{HKEY_CURRENT_USER, RRF_RT_REG_DWORD, RegGetValueW},
+        core::w,
+    };
     let key = w!(r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
     let (mut value, mut size) = (0_u32, 4_u32);
     // SAFETY: only a number of 32 bits is asked for, and both pointers outlive the call.
@@ -208,6 +209,13 @@ fn taskbar_is_light() -> bool {
         )
     };
     read.is_ok() && value == 1
+}
+
+/// The bar of a Mac goes with its windows. On Linux, the one of GNOME is always dark.
+#[cfg(not(windows))]
+fn taskbar_is_light(app: &AppHandle) -> bool {
+    let theme = app.get_webview_window("main").and_then(|v| v.theme().ok());
+    cfg!(target_os = "macos") && theme == Some(tauri::Theme::Light)
 }
 
 #[cfg(test)]

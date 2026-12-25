@@ -9,7 +9,11 @@ use std::{
     time::Duration,
 };
 
-const SHELL: &str = r"'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe' -Command";
+const SHELL: &str = if cfg!(windows) {
+    r"'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe' -Command"
+} else {
+    "/bin/bash -lc"
+};
 
 struct Codex {
     told: Lines<StdinLock<'static>>,

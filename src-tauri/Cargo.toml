@@ -54,6 +54,13 @@ windows = { version = "0.101", features = [
     "Win32_System_Registry",
 ] }
 
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+# The notices. The plugins of Tauri already bring it
+[target.'cfg(target_os = "linux")'.dependencies]
+zbus = "5"
+
 # Writes the types of the window: src/desktop/contract.rs. Nothing of it reaches the program
 [dev-dependencies]
 ts-rs = "12"

@@ -1,6 +1,6 @@
 # Lacrax
 
-A desktop app to run coding agents from one decision inbox: the agent works, and the person only sees what needs an answer. Tauri 2 and Rust behind, React and TypeScript in front, SQLite for the history. Windows only for now. Human contributors: [CONTRIBUTING.md](CONTRIBUTING.md) says the same in fewer words.
+A desktop app to run coding agents from one decision inbox: the agent works, and the person only sees what needs an answer. Tauri 2 and Rust behind, React and TypeScript in front, SQLite for the history. Published only for Windows for now: on Linux and macOS it builds and passes its tests, with less. Human contributors: [CONTRIBUTING.md](CONTRIBUTING.md) says the same in fewer words.
 
 ## Commands
 
@@ -20,7 +20,8 @@ pnpm test                      # the interface and the scripts, with Vitest
 pnpm test src/app              # one folder or file
 pnpm test:rust                 # the Rust suite
 pnpm test:rust many_at_once    # one test
-pnpm test:app                  # builds Lacrax and uses its window from start to end, in minutes
+pnpm test:linux                # clippy and the Rust suite on Linux, in Docker
+pnpm test:app                  # Windows only: builds Lacrax and uses its window from start to end, in minutes
 pnpm tauri build               # the installer, in src-tauri/target/release/bundle/nsis
 node scripts/version.mjs       # the version, and whether every file agrees
 ```
@@ -47,10 +48,10 @@ node scripts/version.mjs       # the version, and whether every file agrees
   - `git/`: the copies (`copies.rs`), what an agent did in them (`work.rs`), taking it to the folder of the person (`merge.rs`) and to GitHub (`push.rs`). It never runs a hook: an agent could have written it.
   - `github.rs`: what is asked to GitHub CLI: whose session it has, where a PR would go, and creating it.
   - `db/`: the history. `records.rs` is what it keeps, and `history.rs` opens it and brings an old one up to date.
-  - `desktop/`: the window and Windows. `commands.rs`: what the window can ask for, the other half of `src/lib/api.ts`. `contract.rs`: the types the window shares, only for the tests. `window.rs`: how the window opens, and where the person left it. `closing.rs`: closing the window, which leaves Lacrax next to the clock, and quitting, which stops the agents. `tray.rs`: that icon and its menu. `notices.rs`: the notices of Windows. `update.rs`: finds a new version of Lacrax, brings it and installs it. `diagnosis.rs`: what is copied for an issue.
-  - `common/`: what every folder uses. `problem.rs`: everything that can go wrong, by its name. `log.rs`: what failed with nobody waiting for the answer, in `~/.lacrax/logs`.
+  - `desktop/`: the window and the system. `commands.rs`: what the window can ask for, the other half of `src/lib/api.ts`. `contract.rs`: the types the window shares, only for the tests. `window.rs`: how the window opens, and where the person left it. `closing.rs`: closing the window, which leaves Lacrax next to the clock, and quitting, which stops the agents. `tray.rs`: that icon and its menu. `notices.rs`: the notices of Windows, with `notices_linux.rs` and `notices_macos.rs` in its place there. `update.rs`: finds a new version of Lacrax, brings it and installs it. `diagnosis.rs`: what is copied for an issue.
+  - `common/`: what every folder uses. `problem.rs`: everything that can go wrong, by its name. `log.rs`: what failed with nobody waiting for the answer, in `~/.lacrax/logs`. `unix.rs`: how Linux and macOS open a program.
 - `src-tauri/tests/`: end-to-end runs of the engine with real processes. `tests/app/`: the built program, used through its window. CI does it with the installer it has just made, installed.
-- `scripts/`: the check, the commands of Rust that `package.json` runs, what a pull request must keep, the version, what a release says, when it goes out and what the installed ones read to update, the icons and screenshots, and the start time and memory the README promises. `assets/`: the logo and the images of the README.
+- `scripts/`: the check, the commands of Rust that `package.json` runs, what a pull request must keep, the version, what a release says, when it goes out and what the installed ones read to update, the Linux of Docker (`linux/`), the icons and screenshots, and the start time and memory the README promises. `assets/`: the logo and the images of the README.
 - `locales/`: the texts in each language, written by Verbaly. `verbaly.lock` goes with them.
 - `changelog/CHANGELOG.md`: one entry per version, newest first.
 

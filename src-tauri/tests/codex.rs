@@ -13,6 +13,14 @@ use lacrax_lib::{
 use serde_json::Value;
 use std::{fs, path::Path, thread::sleep, time::Duration};
 
+/// How a plain reading ends: only those of the PowerShell of Windows are known not to do more.
+const READING: Status = if cfg!(windows) { Status::Review } else { Status::Permission };
+
+/// A command as the person reads it. That shell is the only one that is left out.
+fn shown(command: &str) -> String {
+    if cfg!(windows) { command.into() } else { format!("/bin/bash -lc '{command}'") }
+}
+
 fn ask(m: &Bench, text: &str, permissions: &str) -> Task {
     let (text, permissions) = (text.into(), permissions.into());
     let prompt = Prompt { ai: Ai::Codex, text, permissions, ..Default::default() };
@@ -78,7 +86,7 @@ fn nothing_runs_until_the_person_allows_it() {
         (m.wait_for(&yes.id, Status::Permission), m.wait_for(&no.id, Status::Permission));
     assert_eq!(
         (&yes.decision["code"], &yes.decision["detail"]),
-        (&"npm test".into(), &"Test".into())
+        (&shown("npm test").into(), &"Test".into())
     );
     assert!(!has_run(&yes) && !has_run(&no));
     m.engine.answer(&yes.id, &Bench::id(&yes), true, None, false).unwrap();
@@ -90,7 +98,7 @@ fn nothing_runs_until_the_person_allows_it() {
     let (ran, denied) = (action(&yes), action(&no));
     assert_eq!(
         (ran.verb, ran.text.as_str(), ran.result.as_str()),
-        (Some(Verb::Run), "npm test", "done")
+        (Some(Verb::Run), shown("npm test").as_str(), "done")
     );
     assert_eq!((denied.denied, denied.live), (Some(Denier::Person), false));
 }
@@ -111,11 +119,9 @@ fn a_denial_takes_what_to_do_instead() {
 #[test]
 fn only_plain_readings_of_the_copy_do_not_ask() {
     let m = bench(4);
-    let t = m.wait_for(
-        &create(&m, "permission Get-Content README.md; git status --short").id,
-        Status::Review,
-    );
-    assert!(has_run(&t));
+    let t =
+        m.wait_for(&create(&m, "permission Get-Content README.md; git status --short").id, READING);
+    assert_eq!(has_run(&t), READING == Status::Review);
     for text in [
         "permission Get-Content ../../lacrax.db",
         "elsewhere Get-Content win.ini",
@@ -178,7 +184,7 @@ fn accepting_edits_is_only_that_and_planning_changes_nothing() {
         let t = m.wait_for(&ask(&m, text, "acceptEdits").id, Status::Permission);
         assert!(!has_run(&t) && !outside.exists(), "{text}");
     }
-    m.wait_for(&ask(&m, "permission Get-Content README.md", "acceptEdits").id, Status::Review);
+    m.wait_for(&ask(&m, "permission Get-Content README.md", "acceptEdits").id, READING);
     let plan = m.wait_for(&ask(&m, "edit notes.txt", "plan").id, Status::Review);
     assert_eq!(said(&m, &plan), "Edited: false");
     assert!(!Path::new(&plan.folder).join("notes.txt").exists());
@@ -246,7 +252,7 @@ fn a_request_that_codex_takes_back_stops_waiting() {
         sleep(Duration::from_millis(50));
         m.engine.tick();
         let t = m.engine.db().task(&t.id).unwrap();
-        (t.decision["code"] == "npm test").then_some(t)
+        (t.decision["code"] == shown("npm test")).then_some(t)
     });
     let next = next.expect("the next one stayed behind it");
     m.engine.answer(&t.id, &Bench::id(&next), true, None, false).unwrap();
@@ -265,11 +271,7 @@ fn it_outlives_the_window_and_dies_with_the_program_that_stays() {
 
     let t = m.wait_for(&create(&m, "permission rm all").id, Status::Permission);
     let turn = m.engine.db().turns(&t.id).unwrap().pop().unwrap();
-    // Only it, without the rest of its family: as when it fails.
-    std::process::Command::new("taskkill")
-        .args(["/PID", &turn.pid.to_string(), "/F"])
-        .output()
-        .unwrap();
+    kill(turn.pid);
     let t = m.wait_for(&t.id, Status::Stopped);
     assert_eq!(t.decision["reason"], "process_closed");
     assert!(!has_run(&t));

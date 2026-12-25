@@ -1,6 +1,9 @@
 //! A Lacrax of its own for each test, with real processes and false AIs. Nothing of it stays.
 #![allow(dead_code)]
 
+#[path = "system.rs"]
+mod system;
+
 use lacrax_lib::{
     db::{Settings, Status, Task},
     engine::{Engine, Event, Prompt},
@@ -13,6 +16,8 @@ use std::{
     thread::sleep,
     time::{Duration, Instant},
 };
+
+pub use system::*;
 
 pub struct TempFolder(pub PathBuf);
 

@@ -13,15 +13,23 @@ use sysinfo::System;
 /// The last problems that fit in a glance.
 const LAST: usize = 10;
 
+const WEB_VIEW: &str = if cfg!(windows) {
+    "WebView2"
+} else if cfg!(target_os = "macos") {
+    "WebKit"
+} else {
+    "WebKitGTK"
+};
+
 /// `trouble` is why there is no engine, if there is none.
 pub fn write(engine: Option<&Engine>, trouble: Option<&Problem>) -> String {
-    let windows = System::long_os_version().unwrap_or_default();
+    let system = System::long_os_version().unwrap_or_default();
     let build = System::kernel_version().unwrap_or_default();
     let web = tauri::webview_version();
     let mut lines = vec![
         format!("Lacrax {}", env!("CARGO_PKG_VERSION")),
-        format!("{windows} ({build})"),
-        format!("WebView2 {}", web.as_deref().unwrap_or("unknown")),
+        format!("{system} ({build})"),
+        format!("{WEB_VIEW} {}", web.as_deref().unwrap_or("unknown")),
     ];
     if let Some(problem) = trouble {
         lines.push(format!("Could not open: {:?}", problem.reason));

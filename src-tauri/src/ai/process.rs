@@ -1,12 +1,16 @@
 //! The process of a turn, which outlives Lacrax: how it opens, is known again and stops.
 
+#[cfg(windows)]
 use crate::common::no_window;
+#[cfg(unix)]
+use crate::common::{own_session, see_off};
 use std::{
     fs::{File, OpenOptions},
     io,
-    path::{Path, PathBuf},
+    path::Path,
     process::{Command, Stdio},
 };
+#[cfg(not(target_os = "linux"))]
 use sysinfo::{Pid, ProcessesToUpdate, System};
 
 /// What every agent is told, before what the person asks for.
@@ -29,15 +33,6 @@ pub struct Launch<'a> {
     pub seconds: u64,
 }
 
-/// The first of these files, in the PATH and then where their installers leave them.
-pub fn find(names: &[&str], places: impl IntoIterator<Item = PathBuf>) -> Option<PathBuf> {
-    let path = std::env::var_os("PATH").unwrap_or_default();
-    std::env::split_paths(&path)
-        .chain(places)
-        .flat_map(|d| names.iter().map(move |n| d.join(n)))
-        .find(|p| p.is_file())
-}
-
 /// The three files of a turn: what it reads, what it says and what fails.
 pub fn write_to_files(c: &mut Command, run: &Path) -> io::Result<()> {
     let append_to = |n: &str| OpenOptions::new().create(true).append(true).open(run.join(n));
@@ -49,24 +44,135 @@ pub fn write_to_files(c: &mut Command, run: &Path) -> io::Result<()> {
 
 /// Its pid and start time.
 pub fn open(c: &mut Command) -> io::Result<(u32, u64)> {
-    let pid = c.spawn()?.id();
-    Ok((pid, started_at(pid).unwrap_or(0)))
+    #[cfg(unix)]
+    let c = own_session(c);
+    let child = c.spawn()?;
+    let pid = child.id();
+    let since = started_at(pid).unwrap_or(0);
+    #[cfg(unix)]
+    see_off(child);
+    Ok((pid, since))
 }
 
+/// In seconds. One that ended and that nobody has seen off yet does not count.
+#[cfg(not(target_os = "linux"))]
 fn started_at(pid: u32) -> Option<u64> {
     let (mut s, pid) = (System::new().ok()?, Pid::from_u32(pid));
     s.refresh_processes(ProcessesToUpdate::Some(&[pid]), true);
-    s.process(pid).map(|p| p.start_time())
+    let p = s.process(pid).filter(|p| p.status() != sysinfo::ProcessStatus::Zombie);
+    p.map(|p| p.start_time())
 }
 
-/// Compares the start time too: Windows reuses pids.
+/// In ticks since the machine started: an hour would change each time the clock is put right.
+#[cfg(target_os = "linux")]
+fn started_at(pid: u32) -> Option<u64> {
+    let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
+    // "4321 (name) S ...": the name can have anything, also a ")". What follows is in proc(5).
+    let mut fields = stat.rsplit_once(") ")?.1.split(' ');
+    let is_over = matches!(fields.next()?, "Z" | "X");
+    fields.nth(18)?.parse().ok().filter(|_| !is_over)
+}
+
+/// Compares the start time too: pids are used again.
 pub fn is_alive(pid: u32, since: u64) -> bool {
     pid != 0 && started_at(pid) == Some(since)
 }
 
+/// With everything it opened.
 pub fn stop(pid: u32, since: u64) {
     if is_alive(pid, since) {
-        let mut c = Command::new("taskkill");
-        let _ = no_window(&mut c).args(["/PID", &pid.to_string(), "/T", "/F"]).output();
+        #[cfg(windows)]
+        let _ = no_window(&mut Command::new("taskkill"))
+            .args(["/PID", &pid.to_string(), "/T", "/F"])
+            .output();
+        #[cfg(unix)]
+        stop_family(pid);
+    }
+}
+
+/// Its children, those of each one, and who was left in its session when their parent ended.
+#[cfg(unix)]
+fn stop_family(pid: u32) {
+    use std::{collections::HashSet, thread::sleep, time::Duration};
+    use sysinfo::{Pid, ProcessRefreshKind, ProcessStatus, ProcessesToUpdate, System};
+    let mut family = HashSet::from([Pid::from_u32(pid)]);
+    // More than once: whoever is not stopped yet can open another one, and nobody ends at once.
+    for _ in 0..200 {
+        let Ok(mut s) = System::new() else { return };
+        s.refresh_processes_specifics(ProcessesToUpdate::All, true, ProcessRefreshKind::nothing());
+        let mut known = 0;
+        while known < family.len() {
+            known = family.len();
+            for (pid, p) in s.processes() {
+                let of = [p.parent(), p.session_id()];
+                if of.iter().flatten().any(|id| family.contains(id)) {
+                    family.insert(*pid);
+                }
+            }
+        }
+        let is_over = |p: &sysinfo::Process| p.status() == ProcessStatus::Zombie;
+        let left: Vec<_> = family.iter().filter_map(|id| s.process(*id)).collect();
+        if left.iter().all(|p| is_over(p)) {
+            return;
+        }
+        for p in left {
+            p.kill();
+        }
+        sleep(Duration::from_millis(10));
+    }
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+    use crate::common::TestFolder;
+    use std::{
+        fs,
+        thread::sleep,
+        time::{Duration, Instant},
+    };
+
+    fn until(what: &str, check: impl Fn() -> bool) {
+        let start = Instant::now();
+        while !check() {
+            assert!(start.elapsed() < Duration::from_secs(20), "{what} never happened");
+            sleep(Duration::from_millis(10));
+        }
+    }
+
+    #[test]
+    fn one_that_ends_is_not_taken_for_alive_nor_stays_behind() {
+        let (pid, since) = open(Command::new("sleep").arg("0.2")).unwrap();
+        assert!(is_alive(pid, since));
+        assert!(!is_alive(pid, since + 1), "another one with its pid");
+        until("its end", || !is_alive(pid, since));
+        // SAFETY: a signal 0 only asks whether there is somebody to get it.
+        until("its farewell", || unsafe { libc::kill(pid as i32, 0) } == -1);
+    }
+
+    #[test]
+    fn stopping_one_stops_everything_it_opened() {
+        let folder = TestFolder::new();
+        // A child, one whose parent is no longer there, and one that left for its own session.
+        let script = "sleep 60 & echo $! >> pids
+            sh -c 'sleep 60 & echo $! >> pids'
+            perl -MPOSIX -e 'POSIX::setsid(); exec \"sleep\", \"60\"' & echo $! >> pids
+            wait";
+        let mut c = Command::new("sh");
+        let (pid, since) = open(c.args(["-c", script]).current_dir(&*folder)).unwrap();
+        let pids = || -> Vec<u32> {
+            let text = fs::read_to_string(folder.join("pids")).unwrap_or_default();
+            text.lines().filter_map(|l| l.parse().ok()).collect()
+        };
+        until("its family", || pids().len() == 3);
+        // What closes the terminal of Lacrax does not reach it: it has a session of its own.
+        let session = |pid: u32| unsafe { libc::getsid(pid as i32) } as u32;
+        assert_eq!(session(pid), pid);
+        until("the one that leaves", || session(pids()[2]) == pids()[2]);
+        stop(pid, since);
+        assert!(!is_alive(pid, since));
+        for pid in pids() {
+            assert_eq!(started_at(pid), None, "{pid} goes on without anybody who knows it");
+        }
     }
 }

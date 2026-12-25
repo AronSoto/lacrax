@@ -1,5 +1,6 @@
 //! What Windows shows outside the window, which writes its words. A click opens the task.
 
+use super::escape;
 use crate::common::no_window;
 use std::{fs, path::Path, process::Command};
 use windows::{
@@ -26,19 +27,6 @@ pub fn introduce(id: &str, program: &Path, home: &Path) {
         let mut c = Command::new("reg");
         let _ = no_window(&mut c).args(["add", &key, "/v", name, "/d", &value, "/f"]).output();
     }
-}
-
-/// An agent can write anything: here it is only text, and what XML does not allow is left out.
-fn escape(text: &str) -> String {
-    text.chars()
-        .filter(|c| !c.is_control() && !matches!(c, '\u{fffe}' | '\u{ffff}'))
-        .map(|c| match c {
-            '&' => "&amp;".into(),
-            '<' => "&lt;".into(),
-            '>' => "&gt;".into(),
-            c => c.to_string(),
-        })
-        .collect()
 }
 
 fn layout(title: &str, body: &str, project: &str) -> String {

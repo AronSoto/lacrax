@@ -5,6 +5,7 @@ use crate::{
     db::{Db, Status, Task},
 };
 use std::{
+    env::consts::EXE_SUFFIX,
     fs,
     path::{Path, PathBuf},
 };
@@ -31,7 +32,7 @@ pub(super) fn permission_helper(
     let m = program.metadata()?;
     let stamp = m.modified()?.duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
     let dir = home.join("bin");
-    let helper = dir.join(format!("permission-{stamp}-{}.exe", m.len()));
+    let helper = dir.join(format!("permission-{stamp}-{}{EXE_SUFFIX}", m.len()));
     if !helper.exists() {
         fs::create_dir_all(&dir)?;
         // An agent opens its own only to ask: closed does not mean that nobody needs it.
@@ -44,10 +45,22 @@ pub(super) fn permission_helper(
         }
         // Whole or not at all: one cut halfway would deny everything from then on.
         let copy = helper.with_extension("tmp");
-        fs::copy(program, &copy)?;
+        copy_program(program, &copy)?;
         fs::rename(copy, &helper)?;
     }
     Ok(helper)
+}
+
+#[cfg(not(target_os = "macos"))]
+fn copy_program(program: &Path, copy: &Path) -> std::io::Result<()> {
+    fs::copy(program, copy).map(drop)
+}
+
+/// Without the note that it was downloaded, or a Mac would stop the copy until somebody allows it.
+#[cfg(target_os = "macos")]
+fn copy_program(program: &Path, copy: &Path) -> std::io::Result<()> {
+    fs::write(copy, fs::read(program)?)?;
+    fs::set_permissions(copy, program.metadata()?.permissions())
 }
 
 #[cfg(test)]
@@ -81,5 +94,21 @@ mod tests {
         permission_helper(&home, &program, Some(settings)).unwrap();
         assert!(helper.exists() && bin.join("permission-2-2.exe").exists());
         assert_eq!(names().len(), 2);
+    }
+
+    #[test]
+    #[cfg(target_os = "macos")]
+    fn a_program_that_was_downloaded_leaves_a_helper_that_opens() {
+        use std::process::Command;
+        let home = TestFolder::new();
+        let program = home.join("lacrax");
+        fs::copy("/usr/bin/true", &program).unwrap();
+        let note = |args: &[&str], file: &Path| {
+            Command::new("xattr").args(args).arg(file).output().unwrap().status.success()
+        };
+        assert!(note(&["-w", "com.apple.quarantine", "0081;0;Safari;"], &program));
+        let helper = permission_helper(&home, &program, None).unwrap();
+        assert!(!note(&["-p", "com.apple.quarantine"], &helper));
+        assert!(Command::new(helper).status().unwrap().success());
     }
 }

@@ -14,7 +14,11 @@ Whoever takes part follows the [Code of Conduct](CODE_OF_CONDUCT.md), which also
 
 ## Development setup
 
-You need Windows 11, [Node](https://nodejs.org) 22.12 or newer, [pnpm](https://pnpm.io), [Rust](https://rustup.rs) and the [Visual Studio Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/) with the C++ desktop workload.
+You need [Git](https://git-scm.com), [Node](https://nodejs.org) 22.12 or newer, [pnpm](https://pnpm.io), [Rust](https://rustup.rs) and what your system compiles with:
+
+- **Windows 11**: the [Visual Studio Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/) with the C++ desktop workload.
+- **Ubuntu 24.04**: `sudo apt install $(cat scripts/linux/packages.txt)`, inside the repository.
+- **macOS**: the command line tools of Xcode, with `xcode-select --install`.
 
 ```bash
 git clone https://github.com/Lacraxx/lacrax
@@ -24,6 +28,8 @@ pnpm tauri dev
 ```
 
 The first build takes several minutes.
+
+Lacrax is only published for Windows. On Linux and macOS, CI builds it, runs the Rust suite and opens the window once, and that is all that has been tried there: expect rough edges. `pnpm test:app` only works on Windows, and there are no notifications on macOS yet. To run clippy and the Rust suite on Linux from another system, `pnpm test:linux` does it with Docker.
 
 ## Pull requests
 
