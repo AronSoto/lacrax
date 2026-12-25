@@ -1,6 +1,6 @@
 # What the packages of Rust have to keep. CI reads it in the Packages job
 [graph]
-targets = ["x86_64-pc-windows-msvc"]
+targets = ["x86_64-pc-windows-msvc", "x86_64-unknown-linux-gnu", "aarch64-apple-darwin"]
 all-features = true
 
 # Known holes, and packages that were taken back or that nobody maintains
@@ -14,8 +14,10 @@ version = 2
 allow = [
     "0BSD",
     "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
     "BSD-3-Clause",
     "GPL-3.0-only",
+    "ISC",
     "MIT",
     "MPL-2.0",
     "Unicode-3.0",

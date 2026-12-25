@@ -1797,6 +1797,7 @@ name = "lacrax"
 version = "0.1.0"
 dependencies = [
  "base64 0.23.1",
+ "libc",
  "rusqlite",
  "serde",
  "serde_json",
@@ -1811,6 +1812,7 @@ dependencies = [
  "ts-rs",
  "uuid",
  "windows 0.101.0",
+ "zbus",
 ]
 
 [[package]]

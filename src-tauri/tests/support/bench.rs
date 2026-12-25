@@ -1,6 +1,9 @@
 //! A Lacrax of its own for each test, with real processes and false AIs. Nothing of it stays.
 #![allow(dead_code)]
 
+#[path = "system.rs"]
+mod system;
+
 use lacrax_lib::{
     db::{Settings, Status, Task},
     engine::{Engine, Event, Prompt},
@@ -13,6 +16,10 @@ use std::{
     thread::sleep,
     time::{Duration, Instant},
 };
+
+// Not every file of tests uses what is in there.
+#[allow(unused_imports)]
+pub use system::*;
 
 pub struct TempFolder(pub PathBuf);
 
@@ -66,10 +73,10 @@ pub fn git_says(d: &Path, args: &[&str]) -> String {
 
 pub fn open_engine(dir: &Path, events: &Arc<Mutex<Vec<Event>>>) -> Engine {
     let e = events.clone();
-    Engine::new(dir.join("home"), env!("CARGO_BIN_EXE_lacrax").into(), move |x| {
-        e.lock().unwrap().push(x)
-    })
-    .unwrap()
+    // As the app does: the folder of the tests has two names on a Mac.
+    let home = lacrax_lib::common::make_home(dir.join("home"));
+    Engine::new(home, env!("CARGO_BIN_EXE_lacrax").into(), move |x| e.lock().unwrap().push(x))
+        .unwrap()
 }
 
 pub fn bench(max_running: usize) -> Bench {
