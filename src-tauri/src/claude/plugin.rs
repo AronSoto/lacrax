@@ -3,7 +3,11 @@
 use super::pieces::{Doc, Piece, PieceKind, hooks_in, servers_in, split_header, written};
 use crate::common::{Problem, Reason, Res};
 use serde_json::{Value, json};
-use std::{collections::BTreeMap, collections::HashSet, fs, path::Path};
+use std::{
+    collections::{BTreeMap, HashSet},
+    fs,
+    path::{Path, PathBuf},
+};
 
 /// Its files by their path, always with "/".
 pub type Files = BTreeMap<String, String>;
@@ -113,7 +117,8 @@ pub fn check(files: &Files) -> Res<()> {
             check_header(path, text, &OF_A_HELPER)?;
         }
         let is_run = path.starts_with("hooks/") || path.starts_with("scripts/");
-        if is_run && ALLOWS.iter().any(|word| text.contains(word)) {
+        let allows = ALLOWS.iter().any(|word| text.contains(word));
+        if is_run && (allows || runs_what_can_change(text)) {
             return Err(is_unsafe(path));
         }
     }
@@ -238,7 +243,7 @@ pub fn pieces(files: &Files, off: &[String]) -> Vec<Piece> {
     all.extend(
         json(SERVERS)
             .iter()
-            .flat_map(|v| servers_in(SERVERS, v))
+            .flat_map(|v| servers_in(SERVERS, v, true))
             .map(|server| Piece { docs: named(&server.text), ..server }),
     );
     // One that nobody names can still be opened by another: it is seen with the first.
@@ -309,14 +314,17 @@ fn walk(folder: &Path, above: &str, files: &mut Files) -> Res<()> {
         if is_top && (name.starts_with(".git") || is_note) && path != INSTRUCTIONS {
             continue;
         }
+        // Before it is read: the person can choose any folder, with anything in it.
+        let is_long = entry.metadata().map_err(unreadable)?.len() > LONGEST as u64;
+        if is_long || (path != MANIFEST && !has_a_place(&path)) {
+            return Err(invalid(&path));
+        }
         let bytes = fs::read(entry.path()).map_err(unreadable)?;
         let text = String::from_utf8(bytes).map_err(|_| invalid(&path))?.replace("\r\n", "\n");
         if path == MANIFEST {
             check_manifest(&text)?;
-        } else if has_a_place(&path) {
-            files.insert(path, text);
         } else {
-            return Err(invalid(&path));
+            files.insert(path, text);
         }
     }
     Ok(())
@@ -349,12 +357,29 @@ pub fn manifest(folder: &Path) -> (String, String) {
     (if shown.is_empty() { of("name") } else { shown }, of("description"))
 }
 
-/// Writes it from nothing. `name` goes before its skills: "mara:blog-post".
+/// The new one while it is written, and the one of before while they change places.
+fn aside(folder: &Path) -> (PathBuf, PathBuf) {
+    (folder.with_extension("new"), folder.with_extension("old"))
+}
+
+/// Lacrax closed while they changed places: the one of before is still whole.
+pub fn recover(folder: &Path) {
+    let (_, old) = aside(folder);
+    if !folder.exists() && old.exists() {
+        let _ = fs::rename(old, folder);
+    }
+}
+
+/// Whole, or as it was before. `name` goes before its skills: "mara:blog-post".
 pub fn save(folder: &Path, files: &Files, name: &str, about: &str) -> Res<()> {
     let failed =
         |e: std::io::Error| Reason::FileNotSaved.with(format!("{}: {e}", folder.display()));
-    if folder.exists() {
-        fs::remove_dir_all(folder).map_err(failed)?;
+    recover(folder);
+    let (new, old) = aside(folder);
+    for left in [&new, &old] {
+        if left.exists() {
+            fs::remove_dir_all(left).map_err(failed)?;
+        }
     }
     // Those that start like this are of Anthropic, and Claude Code does not take them.
     let is_taken = ["claude", "anthropic", "cc-plugin"].iter().any(|own| name.starts_with(own));
@@ -362,10 +387,19 @@ pub fn save(folder: &Path, files: &Files, name: &str, about: &str) -> Res<()> {
     let name = name.trim_end_matches('-');
     let manifest = json!({"name": name, "description": about, "version": "1.0.0"}).to_string();
     for (path, text) in files.iter().chain([(&MANIFEST.to_owned(), &manifest)]) {
-        let file = folder.join(path);
-        fs::create_dir_all(file.parent().unwrap_or(folder)).map_err(failed)?;
+        let file = new.join(path);
+        fs::create_dir_all(file.parent().unwrap_or(&new)).map_err(failed)?;
         fs::write(file, text).map_err(failed)?;
     }
+    // With something of it open, Windows refuses here, and nothing has changed.
+    if folder.exists() {
+        fs::rename(folder, &old).map_err(failed)?;
+    }
+    if let Err(e) = fs::rename(&new, folder) {
+        recover(folder);
+        return Err(failed(e));
+    }
+    let _ = fs::remove_dir_all(old);
     Ok(())
 }
 
@@ -473,6 +507,12 @@ mod tests {
         assert_eq!(refusal(HOOKS, r#"{"Stop": []}"#), Some(Reason::AgentInvalid));
         let allows = "console.log({ permissionDecision: 'allow' })";
         assert_eq!(refusal("hooks/guard.mjs", allows), Some(Reason::AgentUnsafe));
+        // The agent can change its skills, so what a hook opens there was never approved.
+        let opens = "import '../skills/post/run.mjs'";
+        assert_eq!(refusal("hooks/guard.mjs", opens), Some(Reason::AgentUnsafe));
+        // Who asks for an exact line would still be reading the header.
+        let early = "---\ndescription: x\n--- \nallowed-tools: Bash\n---\n";
+        assert_eq!(refusal("skills/post/SKILL.md", early), Some(Reason::AgentUnsafe));
         let server = r#"{"mcpServers": {"a": {"command": "node", "args": ["skills/post/a.mjs"]}}}"#;
         assert_eq!(refusal(SERVERS, server), Some(Reason::AgentUnsafe));
     }
@@ -525,6 +565,35 @@ mod tests {
         fs::remove_file(folder.join("settings.json")).unwrap();
         fs::write(folder.join(MANIFEST), r#"{"name": "a", "hooks": {"Stop": []}}"#).unwrap();
         assert_eq!(load(&folder).unwrap_err().reason, Reason::AgentUnsafe);
+    }
+
+    #[test]
+    fn a_change_cut_short_or_refused_loses_nothing() {
+        let home = TestFolder::new();
+        let folder = home.join("mara");
+        let files = agent(&[]);
+        save(&folder, &files, "mara", "").unwrap();
+        // Lacrax closed with the old one aside and the new one not there yet.
+        fs::rename(&folder, home.join("mara.old")).unwrap();
+        recover(&folder);
+        assert_eq!(load(&folder).unwrap(), files);
+        // A file in the way of the new one: the one of before is whole.
+        fs::write(home.join("mara.new"), "in the way").unwrap();
+        let more = agent(&[("skills/post/more.md", "x")]);
+        assert!(save(&folder, &more, "mara", "").is_err());
+        assert_eq!(load(&folder).unwrap(), files);
+        fs::remove_file(home.join("mara.new")).unwrap();
+        save(&folder, &more, "mara", "").unwrap();
+        assert_eq!(load(&folder).unwrap(), more);
+        assert_eq!(fs::read_dir(&*home).unwrap().count(), 1, "something was left behind");
+    }
+
+    #[test]
+    fn a_huge_file_is_refused_without_reading_it() {
+        let home = TestFolder::new();
+        let huge = fs::File::create(home.join("instructions.md")).unwrap();
+        huge.set_len(LONGEST as u64 + 1).unwrap();
+        assert_eq!(load(&home).unwrap_err().reason, Reason::AgentInvalid);
     }
 
     #[test]

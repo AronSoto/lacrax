@@ -2,16 +2,20 @@ import { useT } from '@verbaly/react';
 import { X } from 'lucide-react';
 import { useState } from 'react';
 import { useApp } from '@lacrax/app/context';
-import { NEW_TASK, type NewTask, useEmptyTask } from '@lacrax/app/useNewTask';
+import {
+  NEW_TASK,
+  type NewTask,
+  useEmptyTask,
+  usePossible,
+  useSaved,
+} from '@lacrax/app/useNewTask';
 import { Button } from '@lacrax/components/ui/Button';
 import { Dialog } from '@lacrax/components/ui/Dialog';
 import { FormField } from '@lacrax/components/ui/FormField';
 import { IconButton } from '@lacrax/components/ui/IconButton';
 import { Select } from '@lacrax/components/ui/Select';
 import { useDraft } from '@lacrax/hooks/useDraft';
-import { api, type SavedTask } from '@lacrax/lib/api';
-import { askedOf } from '@lacrax/utils/agents';
-import { choiceFor } from '@lacrax/utils/ais';
+import { api } from '@lacrax/lib/api';
 import { classes } from '@lacrax/utils/classes';
 import { explain, type Problem, toProblem } from '@lacrax/utils/problems';
 import { WhoChoice } from './WhoChoice';
@@ -21,18 +25,13 @@ import styles from './NewTaskDialog.module.css';
 export function NewTaskDialog({ onClose }: { onClose: () => void }) {
   const app = useApp();
   const t = useT();
-  const [draft, write, clear] = useDraft<NewTask>(NEW_TASK, useEmptyTask());
+  const [kept, write, clear] = useDraft<NewTask>(NEW_TASK, useEmptyTask());
+  const draft = usePossible()(kept);
+  const again = useSaved();
   const { prompt, project } = draft;
   const isWritten = !!prompt.text.trim();
   const [keeps, setKeeps] = useState(false);
   const saved = app.saved.find((s) => s.instruction === prompt.text.trim());
-  const pick = (s: SavedTask) => {
-    const next = { prompt: { ...prompt, text: s.instruction }, project: s.project };
-    const agent = app.agent(s.agent);
-    if (agent && !agent.is_gone) return write(askedOf(next, agent));
-    const ai = app.ais.find((x) => x.id === s.ai) ?? app.ais[0]!;
-    write({ ...next, prompt: { ...next.prompt, ...choiceFor(t, ai, app.settings), agent: '' } });
-  };
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<Problem | null>(null);
   const create = async () => {
@@ -41,7 +40,8 @@ export function NewTaskDialog({ onClose }: { onClose: () => void }) {
     setError(null);
     try {
       const { id } = await api.create(project, prompt);
-      if (keeps && !saved) await api.saveTask(project, prompt);
+      // Apart: the task is already at work, and must not look as if it had failed.
+      if (keeps && !saved) void app.run(() => api.saveTask(project, prompt));
       await app.reload();
       clear();
       onClose();
@@ -76,7 +76,7 @@ export function NewTaskDialog({ onClose }: { onClose: () => void }) {
                     className={styles.one}
                     aria-pressed={s === saved}
                     title={s.instruction}
-                    onClick={() => pick(s)}
+                    onClick={() => write(again(draft, s))}
                   >
                     <span className="truncate">{s.name}</span>
                   </Button>

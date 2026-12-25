@@ -167,7 +167,12 @@ impl Engine {
 
     /// Its files as they are on disk, where the person can change them by hand.
     fn files_of(&self, a: &Agent) -> Res<Files> {
-        if a.is_draft { Ok(Files::new()) } else { plugin::load(&self.agent_folder(&a.id)) }
+        if a.is_draft {
+            return Ok(Files::new());
+        }
+        let folder = self.agent_folder(&a.id);
+        plugin::recover(&folder);
+        plugin::load(&folder)
     }
 
     /// Starts an agent from what the person wants it for. It comes to be when they say yes.

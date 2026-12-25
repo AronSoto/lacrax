@@ -309,3 +309,93 @@ test('deleting an agent says what stays, and at first keeps it', async () => {
   await person.click(dialog('Delete Mara').getByRole('button', { name: 'Delete' }));
   expect(rust.asked('delete_agent')).toEqual([{ agent: 'mara' }]);
 });
+
+const forCodex = {
+  id: 's',
+  name: 'The news',
+  instruction: 'Write the news',
+  project: 'shop',
+  ai: 'codex' as const,
+  agent: '',
+};
+const mayEdit = agent({ permissions: 'acceptEdits' });
+const asked = (rust: Awaited<ReturnType<typeof open>>['rust']) =>
+  rust.asked('create_task').at(-1)!.prompt;
+
+test('a saved task for an AI takes nothing of the agent that was chosen before', async () => {
+  const { rust, person } = await open(
+    { agents: [mayEdit], saved: [forCodex] },
+    { create_task: task('queued') },
+  );
+  const expected = { ai: 'codex', model: 'gpt-6-luna', agent: '', permissions: 'default' };
+  await goTo(person, /^New task/);
+  let create = dialog('New task');
+  await person.click(create.getByRole('button', { name: /^Mara/ }));
+  await person.click(create.getByRole('button', { name: 'The news' }));
+  await person.click(create.getByRole('button', { name: 'Create task' }));
+  expect(asked(rust)).toMatchObject(expected);
+  // From the search it is the same one
+  await person.keyboard('{Control>}k{/Control}');
+  const search = screen.getByRole('combobox', { name: 'Search tasks or actions' });
+  await person.type(search, 'the news{Enter}');
+  create = within(await screen.findByRole('dialog', { name: 'New task' }));
+  await person.click(create.getByRole('button', { name: 'Create task' }));
+  expect(rust.asked('create_task')).toHaveLength(2);
+  expect(asked(rust)).toMatchObject(expected);
+});
+
+test('what it can do on its own stays as it was chosen when the AI changes', async () => {
+  const { rust, person } = await open({ agents: [] }, { create_task: task('queued') });
+  await goTo(person, /^New task/);
+  const create = dialog('New task');
+  await person.selectOptions(create.getByRole('combobox', { name: 'Permissions' }), 'plan');
+  await person.click(create.getByRole('button', { name: /^Codex/ }));
+  await person.type(create.getByRole('textbox'), 'Do it');
+  await person.click(create.getByRole('button', { name: 'Create task' }));
+  expect(asked(rust)).toMatchObject({ ai: 'codex', permissions: 'plan' });
+});
+
+test('if it cannot be kept, the task that was created is not asked for twice', async () => {
+  const answers = { create_task: task('queued'), save_task: failure('history_error') };
+  const { rust, person } = await open({}, answers);
+  await goTo(person, /^New task/);
+  const create = dialog('New task');
+  await person.type(create.getByRole('textbox'), 'Once');
+  await person.click(create.getByRole('checkbox', { name: 'Save it to repeat it' }));
+  await person.click(create.getByRole('button', { name: 'Create task' }));
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'New task' })).toBeNull());
+  expect((await screen.findByRole('alert')).textContent).toContain('a problem with the history');
+  expect(rust.asked('create_task')).toHaveLength(1);
+});
+
+test('what was written for an agent that is gone goes to the AI, with its own permissions', async () => {
+  const only = { accounts: [claude()] };
+  const { rust, person } = await open(
+    { ...only, agents: [mayEdit] },
+    { create_task: task('queued') },
+  );
+  await goTo(person, /^New task/);
+  await person.click(dialog('New task').getByRole('button', { name: /^Mara/ }));
+  await person.type(dialog('New task').getByRole('textbox'), 'The news');
+  await person.click(dialog('New task').getByRole('button', { name: 'Close' }));
+  const agents = [{ ...mayEdit, is_gone: true }];
+  rust.answer('load_state', state([task('running')], { ...only, agents }));
+  await rust.tell('tasks');
+  await goTo(person, /^New task/);
+  await person.click(dialog('New task').getByRole('button', { name: 'Create task' }));
+  expect(asked(rust)).toMatchObject({ text: 'The news', agent: '', permissions: 'default' });
+});
+
+test('after an update, a page stays open while the agents work', async () => {
+  const { rust, person } = await open({ reopen: 'running' });
+  await goTo(person, /^shop/);
+  await page('shop');
+  await rust.tell('tasks');
+  expect(await page('shop')).toBeTruthy();
+});
+
+test('quitting while an agent is built says that somebody is at work', async () => {
+  const { rust } = await open({ tasks: [], agents: [agent({ builder: 'claude' })] });
+  await rust.tell('cue', 'leaving');
+  expect(await screen.findByRole('dialog', { name: '1 agent is still active' })).toBeTruthy();
+});

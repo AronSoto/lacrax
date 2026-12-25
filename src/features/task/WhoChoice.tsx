@@ -29,7 +29,8 @@ export function WhoChoice({ prompt, onChange }: { prompt: Prompt; onChange: (p: 
             chosen={!prompt.agent && ai.id === prompt.ai}
             onChoose={() => {
               if (!prompt.agent && ai.id === prompt.ai) return;
-              const { permissions } = app.settings;
+              // Those of an agent are its own. Between two AIs, what was chosen stays.
+              const { permissions } = prompt.agent ? app.settings : prompt;
               onChange({ ...prompt, permissions, ...choiceFor(t, ai, app.settings), agent: '' });
             }}
           />

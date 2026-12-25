@@ -1,9 +1,9 @@
 import { useT } from '@verbaly/react';
 import { useMemo, useState } from 'react';
 import { useApp } from '@lacrax/app/context';
-import { useNewTask } from '@lacrax/app/useNewTask';
+import { useNewTask, useSaved } from '@lacrax/app/useNewTask';
 import { Dialog } from '@lacrax/components/ui/Dialog';
-import { agentName, askedOf } from '@lacrax/utils/agents';
+import { agentName } from '@lacrax/utils/agents';
 import { classes } from '@lacrax/utils/classes';
 import { statusLabels } from '@lacrax/utils/tasks';
 import styles from './CommandPalette.module.css';
@@ -15,6 +15,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
   const app = useApp();
   const t = useT();
   const startTask = useNewTask();
+  const again = useSaved();
   const [query, setQuery] = useState('');
   const [index, setIndex] = useState(0);
   const entries = useMemo(
@@ -51,15 +52,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
       ...app.saved.map((s) => ({
         name: s.name,
         kind: t`Saved task`,
-        f: () =>
-          startTask((draft) => {
-            const next = {
-              project: s.project,
-              prompt: { ...draft.prompt, text: s.instruction, agent: '' },
-            };
-            const agent = app.agent(s.agent);
-            return agent && !agent.is_gone ? askedOf(next, agent) : next;
-          }),
+        f: () => startTask((draft) => again(draft, s)),
       })),
       ...app.tasks.map((x) => ({
         name: x.title,
@@ -67,7 +60,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
         f: () => app.openTask(x.id),
       })),
     ],
-    [app, t, startTask],
+    [app, t, startTask, again],
   );
   const words = fold(query).split(/\s+/).filter(Boolean);
   const results = entries

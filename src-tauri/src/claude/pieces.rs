@@ -57,10 +57,11 @@ pub(super) fn split_header(text: &str) -> Result<Header<'_>, ()> {
     let mut keys: Vec<(String, String)> = Vec::new();
     loop {
         let (line, after) = rest.split_once('\n').unwrap_or((rest, ""));
-        let line = line.trim_end();
+        // To the letter: one that only we take for its end would hide what comes after.
         if line == "---" {
             return Ok((keys, after));
         }
+        let line = line.trim_end();
         if after.is_empty() {
             return Err(());
         }
@@ -161,7 +162,7 @@ pub(super) fn hooks_in(file: &str, all: &Value) -> Vec<Piece> {
 }
 
 /// The programs and the addresses that give it more tools.
-pub(super) fn servers_in(file: &str, all: &Value) -> Vec<Piece> {
+pub(super) fn servers_in(file: &str, all: &Value, shows_values: bool) -> Vec<Piece> {
     let servers = all["mcpServers"].as_object().into_iter().flatten();
     servers
         .map(|(name, s)| {
@@ -171,6 +172,7 @@ pub(super) fn servers_in(file: &str, all: &Value) -> Vec<Piece> {
             // What it is given changes what it does, and a header can be a key: they are seen too.
             for (key, value) in ["env", "headers"].iter().flat_map(|k| s[k].as_object()).flatten() {
                 let value = value.as_str().map_or_else(|| value.to_string(), str::to_owned);
+                let value = if shows_values { value } else { "…".into() };
                 text.push_str(&format!("\n{key}={value}"));
             }
             Piece {
@@ -246,7 +248,8 @@ pub fn of_project(root: &Path) -> Vec<Piece> {
     let json = |path: &str| serde_json::from_str::<Value>(&read(root, path)?).ok();
     let settings = ".claude/settings.json";
     all.extend(json(settings).iter().flat_map(|v| hooks_in(settings, v)));
-    all.extend(json(".mcp.json").iter().flat_map(|v| servers_in(".mcp.json", v)));
+    // Here nobody approves them, and what they are given can be a key.
+    all.extend(json(".mcp.json").iter().flat_map(|v| servers_in(".mcp.json", v, false)));
     all
 }
 
@@ -302,7 +305,7 @@ mod tests {
         );
         write(
             ".mcp.json",
-            r#"{"mcpServers": {"db": {"command": "db-server", "args": ["--read"]}}}"#,
+            r#"{"mcpServers": {"db": {"command": "db-server", "args": ["--read"], "env": {"KEY": "s3cret"}}}}"#,
         );
         let all = of_project(&root);
         let told: Vec<_> = all
@@ -316,7 +319,7 @@ mod tests {
                 (PieceKind::Rule, "Styles", "src/**", "Tokens only."),
                 (PieceKind::Skill, "ship", "To publish", "Run the tests."),
                 (PieceKind::Hook, "node guard.mjs", "PreToolUse", "node guard.mjs"),
-                (PieceKind::Server, "db", "", "db-server --read"),
+                (PieceKind::Server, "db", "", "db-server --read\nKEY=…"),
             ]
         );
         assert_eq!(all[2].docs[0].path, ".claude/skills/ship/docs/steps.md");

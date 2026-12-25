@@ -43,6 +43,7 @@ export function useAppState() {
     tab: 'conversation',
   });
   const latest = useRef<Task[]>([]);
+  const hasReopened = useRef(false);
   const where = useRef({ view, place });
   useEffect(() => {
     where.current = { view, place };
@@ -62,7 +63,8 @@ export function useAppState() {
       latest.current = state.tasks;
       setData(state);
       // After an update, the task that was open.
-      const before = state.reopen;
+      const before = hasReopened.current ? null : state.reopen;
+      hasReopened.current = true;
       const tab = firstTab(state.tasks.find((x) => x.id === before));
       if (before) setOpened((now) => (now.id ? now : { id: before, tab }));
     } catch (e) {

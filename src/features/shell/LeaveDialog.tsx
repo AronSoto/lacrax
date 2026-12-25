@@ -13,7 +13,8 @@ export function LeaveDialog({ onClose }: { onClose: () => void }) {
   const t = useT();
   // How many there were on pressing it: they go one by one while it closes.
   const [stopping, setStopping] = useState(0);
-  const active = stopping || app.tasks.filter(hasAgent).length;
+  const building = app.agents.filter((agent) => agent.builder).length;
+  const active = stopping || app.tasks.filter(hasAgent).length + building;
   const title = active
     ? t`{${active} | one: # agent is still active | other: # agents are still active}`
     : t`Your agents have finished`;
