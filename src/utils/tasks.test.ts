@@ -39,9 +39,9 @@ test('a model is named as people know it', () => {
 });
 
 test('a request is announced by what it wants to do', () => {
-  expect(requestTitle(t, { kind: 'command' })).toBe('Wants to run a command');
-  expect(requestTitle(t, { kind: 'web_page' })).toBe('Wants to open a web page');
-  expect(requestTitle(t, {})).toBe('Wants to use a tool');
+  expect(requestTitle(t, { kind: 'command' }, 'Mara')).toBe('Mara wants to run a command');
+  expect(requestTitle(t, { kind: 'web_page' }, 'Claude')).toBe('Claude wants to open a web page');
+  expect(requestTitle(t, {}, 'Claude')).toBe('Claude wants to use a tool');
 });
 
 test('a task says in its line what it needs and where, or what its agent is on', () => {

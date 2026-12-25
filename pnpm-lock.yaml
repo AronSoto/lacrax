@@ -185,6 +185,12 @@ importers:
 
   .:
     dependencies:
+      '@dicebear/core':
+        specifier: ^11.2.1
+        version: 11.2.1
+      '@dicebear/styles':
+        specifier: ^11.2.1
+        version: 11.2.1
       '@fontsource-variable/geist':
         specifier: ^5.3.1
         version: 5.3.1
@@ -375,6 +381,13 @@ packages:
 
   '@cacheable/utils@2.5.2':
     resolution: {integrity: sha512-tg+/fHidqcD3cDa1n3CzrGjCVL9UzxP4UORvMgNtR1qSa3k95v8qkD3JfigHJwkoyec3ewI4pDlSIvWbs709pQ==}
+
+  '@dicebear/core@11.2.1':
+    resolution: {integrity: sha512-1Y2stXecpOYSn1JwUDi/2RD6YvBF6w83LZlv9vGDNP989cRCCuKo3p8G9Nyn7QWfYfXF4H6BoRsqgdscZhTFOg==}
+    engines: {node: '>=22.0.0'}
+
+  '@dicebear/styles@11.2.1':
+    resolution: {integrity: sha512-cPtytQkm2WwnniTjePWZI2jcdFVCGbQj1OLUnSr19MwF18/1ZfM/3W2freOoHguEK7ex1jFJ8KTjFGbMuLKSnQ==}
 
   '@eslint-community/eslint-utils@4.10.1':
     resolution: {integrity: sha512-cuadcxVFE8sDK6iWJbs8Sn0av2Nrh2QSGQhVlBW9AaAHqHwjWsZHT8LJ4hFGPh7ASBV2deFdM7H/DPjulmh8rg==}
@@ -2084,6 +2097,10 @@ snapshots:
     dependencies:
       hashery: 3.0.6
       keyv: 5.6.0
+
+  '@dicebear/core@11.2.1': {}
+
+  '@dicebear/styles@11.2.1': {}
 
   '@eslint-community/eslint-utils@4.10.1(eslint@10.17.0(jiti@2.7.0))':
     dependencies:

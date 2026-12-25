@@ -22,6 +22,7 @@ struct Codex {
     thread: String,
     config: Value,
     policy: Value,
+    rules: String,
     asked: u64,
     /// What the person said in the middle of the turn.
     steered: String,
@@ -116,6 +117,13 @@ impl Codex {
     fn turn(&mut self, input: &Value) {
         let prompt = input[0]["text"].as_str().unwrap().to_owned();
         self.say("turn/started", json!({"turn": {"id": "turn"}}));
+        if self.rules.starts_with("You build an agent") {
+            // It has its tools, but nobody would see what it asks: it is always no.
+            assert!(!self.run("1", "Get-Content lacrax.db", json!({})));
+            assert!(!self.edit("notes.txt"));
+            self.text(&super::fake_builder::answer(&prompt));
+            return self.end("completed", Value::Null);
+        }
         let (word, rest) = prompt.split_once(' ').unwrap_or((&prompt, ""));
         let rest = rest.lines().next().unwrap_or_default();
         match word {
@@ -257,6 +265,7 @@ impl Codex {
                 let is_managed = fs::exists("managed").unwrap_or(false);
                 self.policy = if is_managed { json!("never") } else { p["approvalPolicy"].clone() };
                 self.config = p["config"].clone();
+                self.rules = p["developerInstructions"].as_str().unwrap_or_default().into();
                 let features = &self.config["features"];
                 assert!(features["plugins"] == false && features["apps"] == false, "{features}");
                 // Any other one is noted down as trusted, or never ends an edit.
@@ -292,6 +301,7 @@ pub fn run() {
         thread: String::new(),
         config: Value::Null,
         policy: Value::Null,
+        rules: String::new(),
         asked: 0,
         steered: String::new(),
     };

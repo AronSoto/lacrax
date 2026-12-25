@@ -32,6 +32,22 @@ const MIGRATIONS: &[&str] = &[
      alter table tasks add column uploaded text not null default '';",
     "alter table tasks add column ai text not null default 'claude';
      alter table tasks add column starts_at integer not null default 0;",
+    "create table agents (
+       id text primary key, name text not null, job text not null, about text not null, face text not null,
+       model text not null, effort text not null, permissions text not null,
+       is_draft integer not null default 1, is_gone integer not null default 0,
+       approved text not null default '', hooks_off text not null default '[]',
+       proposal text not null default 'null', problem text not null default 'null', created_at integer not null);
+     create table agent_turns (
+       n integer primary key autoincrement, id text not null unique, agent text not null references agents (id),
+       ai text not null, instruction text not null, answer text not null default '',
+       pid integer not null default 0, started_at integer not null default 0, closed integer not null default 0);
+     create index turns_of_an_agent on agent_turns (agent);
+     create table saved (
+       id text primary key, name text not null, instruction text not null,
+       project text not null references projects (id), ai text not null, agent text not null default '');
+     alter table tasks add column agent text not null default '';
+     alter table tasks add column plugin text not null default '';",
 ];
 
 fn cannot_open(path: &Path, x: rusqlite::Error) -> Problem {
@@ -203,6 +219,9 @@ mod tests {
             assert!(!t.discarded);
             // And when there was only one AI, and nothing to wait for.
             assert_eq!((t.ai, t.starts_at), (Ai::Claude, 0));
+            // And before there were agents, or anything to repeat.
+            assert!(t.agent.is_empty() && db.plugin_of("t1").unwrap().is_empty());
+            assert!(db.agents().unwrap().is_empty() && db.saved_tasks().unwrap().is_empty());
         }
     }
 

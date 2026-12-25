@@ -3,10 +3,12 @@ import { useApp } from '@lacrax/app/context';
 import { Button } from '@lacrax/components/ui/Button';
 import { addToDraft, useDraft } from '@lacrax/hooks/useDraft';
 import { api, type Prompt, type Task } from '@lacrax/lib/api';
+import { whoDoes } from '@lacrax/utils/agents';
 import { classes } from '@lacrax/utils/classes';
 import { emptyPrompt, isEdit, joinPrompts, requestTitle } from '@lacrax/utils/tasks';
-import { Composer } from './Composer';
-import { DecisionCard } from './DecisionCard';
+import { Composer } from '@lacrax/components/Composer';
+import { DecisionCard } from '@lacrax/components/DecisionCard';
+import { TaskFace } from '@lacrax/components/TaskFace';
 import { useSettle } from './useSettle';
 import styles from './PermissionTurn.module.css';
 
@@ -42,7 +44,8 @@ export function PermissionTurn({ task, onStop }: { task: Task; onStop: () => voi
 
   return (
     <DecisionCard
-      title={requestTitle(t, d)}
+      face={<TaskFace task={task} size={24} />}
+      title={requestTitle(t, d, whoDoes(app, task))}
       busy={busy}
       settled={settled}
       about={

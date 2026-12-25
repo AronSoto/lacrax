@@ -4,7 +4,7 @@ use crate::{
     ai::{self, Account, Ai, Limit, permissions},
     claude,
     common::{Log, Problem, Reason, Res, lock},
-    db::{Db, Project, Settings, Status, Task, Turn},
+    db::{Agent, Db, Project, SavedTask, Settings, Status, Task, Turn},
     git,
 };
 use serde::{Deserialize, Serialize};
@@ -20,6 +20,7 @@ use std::{
 };
 use uuid::Uuid;
 
+mod agents;
 mod conversation;
 mod copies;
 mod helper;
@@ -27,6 +28,7 @@ mod pulls;
 mod turns;
 mod watch;
 
+pub use agents::{AgentPage, FileEdit, ProjectPage, Suggestion, Talk};
 use conversation::Readers;
 pub use copies::Loss;
 pub use pulls::{ProjectRepo, PullCheck, PullOffer};
@@ -89,6 +91,8 @@ pub struct Prompt {
     pub images: Vec<ImageAttachment>,
     /// Only for a new task: one that goes on keeps its own.
     pub ai: Ai,
+    /// The same: who does it, if it is not the AI as it comes.
+    pub agent: String,
     pub model: String,
     pub effort: String,
     pub permissions: String,
@@ -99,6 +103,9 @@ pub struct Prompt {
 pub struct AppState {
     pub projects: Vec<Project>,
     pub tasks: Vec<Task>,
+    pub agents: Vec<Agent>,
+    /// What the person keeps to ask for it again.
+    pub saved: Vec<SavedTask>,
     pub settings: Settings,
     pub allowed: Vec<crate::db::AllowedCommand>,
     pub accounts: Vec<AiAccount>,
@@ -222,6 +229,8 @@ impl Engine {
         Ok(AppState {
             projects: db.projects()?,
             tasks,
+            agents: db.agents()?,
+            saved: db.saved_tasks()?,
             settings: db.settings(),
             allowed: db.allowed()?,
             accounts: Ai::ALL
@@ -278,8 +287,10 @@ impl Engine {
 
     /// The agents that are alive: at work, or waiting for a permission.
     pub fn active(&self) -> usize {
-        let open = self.db().open_tasks().unwrap_or_default();
-        open.iter().filter(|t| t.status != Status::Queued).count()
+        let db = self.db();
+        let open = db.open_tasks().unwrap_or_default();
+        let building = db.open_agent_turns().map_or(0, |all| all.len());
+        open.iter().filter(|t| t.status != Status::Queued).count() + building
     }
 
     /// Before Lacrax closes for good: no agent goes on where nobody would see it.
@@ -296,7 +307,7 @@ impl Engine {
                     self.stop_now(&t.id).and(read)
                 });
             }
-            Ok(())
+            self.stop_builders()
         });
     }
 

@@ -5,8 +5,9 @@ import { useDraft } from '@lacrax/hooks/useDraft';
 import { api, type Prompt, type Task } from '@lacrax/lib/api';
 import { explain, toProblem } from '@lacrax/utils/problems';
 import { emptyPrompt, hasChanges, isClosed } from '@lacrax/utils/tasks';
-import { Composer } from './Composer';
-import { DecisionCard } from './DecisionCard';
+import { Composer } from '@lacrax/components/Composer';
+import { DecisionCard } from '@lacrax/components/DecisionCard';
+import { TaskFace } from '@lacrax/components/TaskFace';
 import { useSettle } from './useSettle';
 import styles from './MessageTurn.module.css';
 
@@ -68,6 +69,7 @@ export function MessageTurn({ task, onStop }: { task: Task; onStop: () => void }
     const isReview = status === 'review';
     return (
       <DecisionCard
+        face={<TaskFace task={task} size={24} />}
         title={isReview ? t`Finished and waits for your review` : t`The task stopped`}
         about={
           !isReview && <p className={styles.reason}>{explain(t, toProblem(task.decision ?? {}))}</p>

@@ -3,8 +3,9 @@ import { Button } from '@lacrax/components/ui/Button';
 import { addToDraft, useDraft } from '@lacrax/hooks/useDraft';
 import { api, type Prompt, type Task } from '@lacrax/lib/api';
 import { emptyPrompt, joinPrompts } from '@lacrax/utils/tasks';
-import { Composer } from './Composer';
-import { DecisionCard } from './DecisionCard';
+import { Composer } from '@lacrax/components/Composer';
+import { DecisionCard } from '@lacrax/components/DecisionCard';
+import { TaskFace } from '@lacrax/components/TaskFace';
 import { useSettle } from './useSettle';
 import styles from './QuestionTurn.module.css';
 
@@ -28,6 +29,7 @@ export function QuestionTurn({ task }: { task: Task }) {
   const send = () => isWritten && reply(prompt);
   return (
     <DecisionCard
+      face={<TaskFace task={task} size={24} />}
       title={question}
       busy={busy}
       settled={settled}

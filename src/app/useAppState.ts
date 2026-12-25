@@ -15,7 +15,7 @@ import {
 import { applyLanguage } from '@lacrax/lib/i18n';
 import { noticeWords } from '@lacrax/utils/notices';
 import { type Problem, toProblem } from '@lacrax/utils/problems';
-import { queue, type ViewName } from '@lacrax/utils/queue';
+import { queue, tasksOf, type ViewName } from '@lacrax/utils/queue';
 import { hasChanges, hasWork } from '@lacrax/utils/tasks';
 import type { AppValue, DialogName, TabName } from './context';
 import { useAis } from './useAis';
@@ -37,12 +37,17 @@ export function useAppState() {
   const [data, setData] = useState<AppState>();
   const [externalSessions, setExternalSessions] = useState<ExternalSession[]>([]);
   const [view, setView] = useState<ViewName>('inbox');
-  const [projectFilter, filterByProject] = useState('');
+  const [place, setPlace] = useState('');
   const [opened, setOpened] = useState<{ id: string; tab: TabName }>({
     id: '',
     tab: 'conversation',
   });
   const latest = useRef<Task[]>([]);
+  const hasReopened = useRef(false);
+  const where = useRef({ view, place });
+  useEffect(() => {
+    where.current = { view, place };
+  }, [view, place]);
   const [dialog, setDialog] = useState<DialogName>('');
   const [offered, offerMerge] = useState('');
   const closeFinished = useCallback(() => offerMerge(''), []);
@@ -58,7 +63,8 @@ export function useAppState() {
       latest.current = state.tasks;
       setData(state);
       // After an update, the task that was open.
-      const before = state.reopen;
+      const before = hasReopened.current ? null : state.reopen;
+      hasReopened.current = true;
       const tab = firstTab(state.tasks.find((x) => x.id === before));
       if (before) setOpened((now) => (now.id ? now : { id: before, tab }));
     } catch (e) {
@@ -75,18 +81,28 @@ export function useAppState() {
   useBackendEvent<Notice>('notice', (n) =>
     api.notify({ task: n.task, project: n.project, ...noticeWords(t, n) }),
   );
-  const openTask = useCallback((id: string, tab?: TabName) => {
-    const task = latest.current.find((x) => x.id === id);
-    setView((now) => {
-      if (!task) return 'inbox';
-      if (now !== 'ais' && queue([task], now).length) return now;
-      return queue([task], 'inbox').length ? 'inbox' : 'history';
-    });
-    filterByProject((project) => (!task || task.project === project ? project : ''));
-    setOpened({ id, tab: tab ?? firstTab(task) });
-    // There, the task says it itself.
-    offerMerge((now) => (now === id ? '' : now));
+  const showView = useCallback((next: ViewName) => {
+    setView(next);
+    setPlace('');
   }, []);
+  const openPlace = useCallback((next: 'agent' | 'project', id: string) => {
+    setView(next);
+    setPlace(id);
+    // First, its page: none of its tasks.
+    setOpened({ id: '', tab: 'conversation' });
+  }, []);
+  const openTask = useCallback(
+    (id: string, tab?: TabName) => {
+      const task = latest.current.find((x) => x.id === id);
+      const now = where.current;
+      const isListed = task && now.view !== 'ais' && queue(tasksOf([task], now), now.view).length;
+      if (!isListed) showView(!task || queue([task], 'inbox').length ? 'inbox' : 'history');
+      setOpened({ id, tab: tab ?? firstTab(task) });
+      // There, the task says it itself.
+      offerMerge((now) => (now === id ? '' : now));
+    },
+    [showView],
+  );
 
   // A click on a Windows notice.
   useBackendEvent<string>('open-task', (id) => openTask(id));
@@ -136,12 +152,17 @@ export function useAppState() {
     }
   }, []);
 
-  const groups = useMemo(() => {
-    const tasks = data?.tasks ?? [];
-    return queue(projectFilter ? tasks.filter((x) => x.project === projectFilter) : tasks, view);
-  }, [data, projectFilter, view]);
+  const groups = useMemo(
+    () => queue(tasksOf(data?.tasks ?? [], { view, place }), view),
+    [data, place, view],
+  );
   const listed = groups.flatMap((group) => group.tasks);
-  const selected = listed.find((x) => x.id === opened.id) ?? listed[0];
+  const isPlace = view === 'agent' || view === 'project';
+  const selected = listed.find((x) => x.id === opened.id) ?? (isPlace ? undefined : listed[0]);
+  // Its page left with it: a proposal that was discarded, or an agent that was deleted.
+  const isGone =
+    view === 'agent' && !!data && !data.agents.some((a) => a.id === place && !a.is_gone);
+  if (isGone) showView('inbox');
   // It stays the same one while the list changes around it.
   if (selected && selected.id !== opened.id)
     setOpened({ id: selected.id, tab: firstTab(selected) });
@@ -181,21 +202,22 @@ export function useAppState() {
       toggleSidebar: () => (isNarrow ? setShownAnyway(!shownAnyway) : toggle('sidebar')),
       toggleSection: toggle,
       view,
-      projectFilter,
+      place,
       groups,
       selected,
       tab: opened.tab,
       reload,
       run,
-      filterByProject,
+      openPlace,
       openTask,
       goOn,
       offerMerge,
       newVersion,
       offerVersion,
-      showView: setView,
+      showView,
       openDialog: setDialog,
       project: (id) => data.projects.find((p) => p.id === id),
+      agent: (id) => data.agents.find((a) => a.id === id),
       updateSettings,
       addProject: async () => {
         const path = await open({ directory: true, title: t`Choose the folder of the repository` });
@@ -212,12 +234,14 @@ export function useAppState() {
     isNarrow,
     shownAnyway,
     view,
-    projectFilter,
+    place,
     groups,
     selected,
     opened.tab,
     reload,
     run,
+    showView,
+    openPlace,
     openTask,
     goOn,
     newVersion,

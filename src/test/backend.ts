@@ -3,9 +3,12 @@ import { mockIPC, mockWindows } from '@tauri-apps/api/mocks';
 import { act } from '@testing-library/react';
 import type {
   Account,
+  Agent,
+  AgentPage,
   AiAccount,
   AppState,
   Message,
+  Piece,
   Prompt,
   PullCheck,
   PullTarget,
@@ -37,6 +40,7 @@ export const settings: Settings = {
   sidebar_width: 236,
   queue_width: 340,
   folded: ['elsewhere'],
+  seen: [],
 };
 
 export const task = (status: Status, change: Partial<Task> = {}): Task => ({
@@ -51,6 +55,7 @@ export const task = (status: Status, change: Partial<Task> = {}): Task => ({
   session: 'a-session',
   session_started: true,
   ai: 'claude',
+  agent: '',
   model: 'opus',
   actual_model: 'claude-opus-5-6',
   effort: '',
@@ -85,6 +90,8 @@ export const permission = (change: Partial<Task> = {}) =>
 export const state = (tasks: Task[] = [], change: Partial<AppState> = {}): AppState => ({
   projects: [{ id: 'shop', name: 'shop', path: 'C:/repos/shop' }],
   tasks,
+  agents: [],
+  saved: [],
   settings,
   allowed: [],
   accounts: [],
@@ -156,6 +163,46 @@ export const aiInfo = (change: Partial<AiInfo> = {}): AiInfo => ({
   ...change,
 });
 
+export const agent = (change: Partial<Agent> = {}): Agent => ({
+  id: 'mara',
+  name: 'Mara',
+  job: 'Texts',
+  about: 'She writes the texts of the shop.',
+  face: 'mara',
+  model: 'opus',
+  effort: '',
+  permissions: 'default',
+  is_draft: false,
+  is_gone: false,
+  is_waiting: false,
+  builder: null,
+  ...change,
+});
+
+export const piece = (change: Partial<Piece> = {}): Piece => ({
+  kind: 'instructions',
+  name: '',
+  file: 'instructions.md',
+  when: '',
+  tools: '',
+  text: 'One idea per text.',
+  docs: [],
+  hook: '',
+  is_on: true,
+  ...change,
+});
+
+export const agentPage = (change: Partial<AgentPage> = {}): AgentPage => ({
+  pieces: [piece()],
+  suggestion: null,
+  problem: null,
+  is_changed: false,
+  to_approve: [],
+  seen: '',
+  talk: [],
+  ...change,
+});
+
 export const pullCheck = (
   change: Partial<PullCheck> = {},
   target: Partial<PullTarget> = {},
@@ -191,6 +238,7 @@ export const emptyPrompt: Prompt = {
   text: '',
   images: [],
   ai: 'claude',
+  agent: '',
   model: 'opus',
   effort: '',
   permissions: 'default',
@@ -215,6 +263,8 @@ export function backend(answers: Record<string, unknown> = {}) {
     pull_state: 'open',
     github_info: { state: 'ready', login: 'ana' },
     project_repos: [],
+    agent_page: agentPage(),
+    project_page: { pieces: [], branch: 'develop' },
     ...answers,
   };
   mockWindows('main');

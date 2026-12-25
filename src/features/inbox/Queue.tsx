@@ -1,9 +1,10 @@
 import { useT } from '@verbaly/react';
 import { type KeyboardEvent, useRef } from 'react';
 import { useApp } from '@lacrax/app/context';
-import { Face } from '@lacrax/components/Face';
+import { TaskFace } from '@lacrax/components/TaskFace';
 import { useNow } from '@lacrax/hooks/useNow';
 import { classes } from '@lacrax/utils/classes';
+import { agentName } from '@lacrax/utils/agents';
 import { formatDuration, formatMoment } from '@lacrax/utils/format';
 import { isClosed, needsYou, taskLine } from '@lacrax/utils/tasks';
 import styles from './Queue.module.css';
@@ -14,10 +15,17 @@ export function Queue({ width }: { width: number }) {
   const t = useT();
   const now = useNow();
   const container = useRef<HTMLElement>(null);
-  const project = app.project(app.projectFilter)?.name;
-  const title = { inbox: t`Inbox`, history: t`History` }[
-    app.view === 'history' ? 'history' : 'inbox'
-  ];
+  const name =
+    app.view === 'agent'
+      ? agentName(t, app.agent(app.place))
+      : (app.project(app.place)?.name ?? '');
+  const title = {
+    inbox: t`Inbox`,
+    ais: t`Inbox`,
+    history: t`History`,
+    agent: t`Tasks of ${name}`,
+    project: t`Tasks in ${name}`,
+  }[app.view];
   const names = {
     waiting: t`Need you`,
     working: t.id('queue.working')`Working`,
@@ -44,7 +52,8 @@ export function Queue({ width }: { width: number }) {
       style={{ width }}
       onKeyDown={moveSelection}
     >
-      <h1 className="truncate">{project ? t`${title} of ${project}` : title}</h1>
+      <h1 className="truncate">{title}</h1>
+      {!app.groups.length && <p className={classes(styles.none, 'muted')}>{t`No tasks yet.`}</p>}
       {app.groups.map((group) => (
         <section key={group.id} aria-label={names[group.id]}>
           <h2>
@@ -60,7 +69,7 @@ export function Queue({ width }: { width: number }) {
               aria-current={app.selected?.id === task.id}
               onClick={() => app.openTask(task.id)}
             >
-              <Face ai={task.ai} works={task.status === 'running'} waits={needsYou(task)} />
+              <TaskFace task={task} works={task.status === 'running'} waits={needsYou(task)} />
               <b>{task.title}</b>
               <small>
                 <span className="truncate">

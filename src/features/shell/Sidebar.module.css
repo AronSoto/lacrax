@@ -29,6 +29,13 @@
   min-height: 28px;
   padding: 0 10px;
 }
+.working {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--muted);
+}
 .none {
   padding: 0 10px;
 }

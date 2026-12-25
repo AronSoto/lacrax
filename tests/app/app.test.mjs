@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, onTestFailed, test } from 'vitest';
 import { clean, onGithub, open, prepare, processesOf, workplace } from './lacrax.mjs';
@@ -60,7 +60,7 @@ describe.for([
     'allowing runs the command in the copy, and the folder of the person stays the same',
     async () => {
       await create('permission npm test');
-      await app.see('Wants to run a command');
+      await app.see('wants to run a command');
       await app.decide('Allow');
       await app.see('Finished and waits for your review');
       expect(ran(await app.task('permission npm test', 'review'))).toBe('npm test');
@@ -72,7 +72,7 @@ describe.for([
 
   walk('denying runs nothing, and the conversation tells it', async () => {
     await create('permission rm all');
-    await app.see('Wants to run a command');
+    await app.see('wants to run a command');
     await app.write('Or tell it what to do instead', 'leave it as it is');
     await app.decide('Deny and send');
     await app.see('Finished and waits for your review');
@@ -105,7 +105,7 @@ describe.for([
   walk('a command as long as it wants leaves its buttons at hand', async () => {
     const long = `permission ${'echo one more && '.repeat(90)}echo done`;
     await create(long);
-    await app.see('Wants to run a command');
+    await app.see('wants to run a command');
     await app.decide('Allow');
     await app.see('Finished and waits for your review');
     const { tasks } = await app.ask('load_state');
@@ -156,7 +156,7 @@ describe.for([
       expect(existsSync(join(folder, 'new.txt'))).toBe(true);
       await app.press('Inbox');
       await app.press('change the title');
-      await app.see('Wants to run a command');
+      await app.see('wants to run a command');
       await app.decide('Allow');
       expect(ran(await app.task('change the title', 'review'))).toBe('npm run again');
       await app.decide('Mark as done');
@@ -229,7 +229,7 @@ describe.for([
 
   walk('closing the window leaves Lacrax and its agents there, and it comes back', async () => {
     await create('permission npm run build');
-    await app.see('Wants to run a command');
+    await app.see('wants to run a command');
     const { id } = (await app.task('permission npm run build', 'permission')).decision;
     const left = await app.move({ x: 140, y: 90, width: 1010, height: 690 });
     await app.hide();
@@ -261,7 +261,7 @@ describe.for([
 
   walk('Codex works next to Claude, and it too goes on if Lacrax dies', async () => {
     await create('permission npm run lint', 'Codex');
-    await app.see('Wants to run a command');
+    await app.see('wants to run a command');
     const { decision, folder } = await app.task('permission npm run lint', 'permission');
     await app.crash();
     // The program that stays with it is a copy: Lacrax itself is closed
@@ -277,12 +277,39 @@ describe.for([
     expect(ran({ folder })).toBeNull();
     await app.write('Instruction for the agent', 'edit notes.txt');
     await app.decide('Ask for the adjustment');
-    await app.see('Wants to write a file');
+    await app.see('wants to write a file');
     await app.see('+ two');
     await app.decide('Allow');
     await app.task('permission npm run lint', 'review');
     expect(readFileSync(join(folder, 'notes.txt'), 'utf8')).toBe('one\ntwo\n');
     await app.decide('Mark as done');
+  });
+
+  walk('an agent is built by talking, and does its tasks once the person says yes', async () => {
+    await app.press('Search tasks or actions');
+    await app.write('Search tasks or actions', 'Create an agent');
+    await app.key('Enter');
+    // The first time it is explained, and what is asked for comes after
+    await app.see('An agent is your AI, working your way');
+    await app.press('Next');
+    await app.see('You build it by talking');
+    await app.press('Skip');
+    await app.write('What you want it for', 'Writes for the shop');
+    await app.press('Build the agent');
+    await app.see('Claude put this agent together. Is it right?');
+    // What would run on its own is there to read, and nothing is on disk until it is approved
+    await app.see('npx cspell .');
+    expect(existsSync(join(place.home, 'agents'))).toBe(false);
+    await app.decide('Create it');
+    await app.see('Follows the guide');
+    expect(readdirSync(join(place.home, 'agents'))).toHaveLength(1);
+    await create('permission npm run post');
+    await app.see('Mara wants to run a command');
+    await app.decide('Allow');
+    const { agent } = await app.task('permission npm run post', 'review');
+    expect(agent).not.toBe('');
+    await app.decide('Mark as done');
+    await app.press('Inbox');
   });
 
   walk('without plan left it waits for it, and stops waiting when asked', async () => {
@@ -308,7 +335,7 @@ describe.for([
     };
     await stayOpen(false);
     await create('permission npm run deploy');
-    await app.see('Wants to run a command');
+    await app.see('wants to run a command');
     app.pressX();
     await app.see('1 agent is still active');
     expect(processesOf(place.folder).join()).toContain('fake-claude');
@@ -321,7 +348,7 @@ describe.for([
     await app.see('You stopped it.');
     await app.write('Instruction for the agent', 'permission npm run again');
     await app.decide('Resume');
-    await app.see('Wants to run a command');
+    await app.see('wants to run a command');
     await app.decide('Allow');
     const task = await app.task('permission npm run deploy', 'review');
     expect(ran(task)).toBe('npm run again');

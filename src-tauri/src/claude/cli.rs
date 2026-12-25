@@ -48,20 +48,42 @@ pub fn launch(claude: &Path, program: &Path, l: &Launch) -> Res<(u32, u64)> {
         l.seconds
     );
     let settings = l.run.join("settings.json");
-    let contents = json!({"hooks": {"PermissionRequest": [{"matcher": "*", "hooks": [
-        // Leaves room for Lacrax to deny before Claude cuts the hook off.
-        {"type": "command", "command": hook, "timeout": l.seconds + 60}
-    ]}]}});
+    let contents = if l.only_answers {
+        json!({"disableAllHooks": true})
+    } else {
+        json!({"hooks": {"PermissionRequest": [{"matcher": "*", "hooks": [
+            // Leaves room for Lacrax to deny before Claude cuts the hook off.
+            {"type": "command", "command": hook, "timeout": l.seconds + 60}
+        ]}]}})
+    };
     let failed = |e: std::io::Error| Reason::TaskNotPrepared.with(e);
     fs::create_dir_all(l.run.join("permissions")).map_err(failed)?;
     fs::write(&settings, contents.to_string()).map_err(failed)?;
 
     let mut c = command(claude);
     c.args(["-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages"])
-        .args(["--permission-mode", l.permissions, "--append-system-prompt", RULES])
-        .arg("--settings")
-        .arg(&settings)
-        .args([if l.is_new { "--session-id" } else { "--resume" }, l.session]);
+        .args(["--permission-mode", l.permissions, "--settings"])
+        .arg(&settings);
+    if l.rules == RULES {
+        c.args(["--append-system-prompt", RULES]);
+    } else {
+        // What a person wrote can be longer than what fits in a command line.
+        let rules = l.run.join("rules.md");
+        fs::write(&rules, l.rules).map_err(failed)?;
+        c.arg("--append-system-prompt-file").arg(rules);
+    }
+    if l.only_answers {
+        // It is told everything it needs each time: there is no conversation to go back to.
+        c.args(["--tools", "", "--strict-mcp-config", "--no-session-persistence"]);
+    } else {
+        c.args([if l.is_new { "--session-id" } else { "--resume" }, l.session]);
+    }
+    if let Some(plugin) = l.plugin {
+        c.arg("--plugin-dir").arg(plugin);
+        // Its skills open their documents. What acts by itself stays out of what it can touch.
+        let skills = Some(plugin.join("skills")).filter(|folder| folder.exists());
+        c.args(skills.iter().flat_map(|folder| ["--add-dir".as_ref(), folder.as_os_str()]));
+    }
     if !l.model.is_empty() {
         c.args(["--model", l.model]);
     }

@@ -191,7 +191,10 @@ impl Engine {
             }
         }
         git::take_out(&repo, copy, &gone.join(Uuid::new_v4().to_string()))
-            .map_err(|e| e.to_string())
+            .map_err(|e| e.to_string())?;
+        // Its agent is written again for each turn: nothing of it is only there.
+        let _ = fs::remove_dir_all(self.crew_folder(id));
+        Ok(())
     }
 
     /// Gives a closed task its copy back, in the same place: Claude looks its session up by folder.

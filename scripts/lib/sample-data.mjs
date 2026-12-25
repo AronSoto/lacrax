@@ -7,6 +7,24 @@ const DOING = {
   e: { verb: 'run', text: 'npm test export' },
 };
 
+// Who does each task, when it is not an AI as it comes
+const CREW = { a: 'bruno', c: 'noa' };
+
+const agent = (id, name, job, about) => ({
+  id,
+  name,
+  job,
+  about,
+  face: id,
+  model: 'opus',
+  effort: '',
+  permissions: 'default',
+  is_draft: false,
+  is_gone: false,
+  is_waiting: false,
+  builder: null,
+});
+
 const task = (id, project, title, status, branch, model, minutes, counts, decision = null) => ({
   id,
   project,
@@ -14,6 +32,7 @@ const task = (id, project, title, status, branch, model, minutes, counts, decisi
   status,
   branch: `lacrax/${branch}`,
   ai: model.startsWith('gpt') ? 'codex' : 'claude',
+  agent: CREW[id] ?? '',
   model: model.startsWith('gpt') ? model : 'opus',
   actual_model: model,
   files: counts[0] ? 2 : 0,
@@ -113,6 +132,11 @@ export const sampleAnswers = {
       task('d', 'l', 'Compress the cover photos', 'running', 'cover-photos', LUNA, 12, [0, 0, 0]),
       task('e', 'p', 'Export customers to Excel', 'running', 'export-to-excel', OPUS, 3, [0, 0, 0]),
     ],
+    agents: [
+      agent('bruno', 'Bruno', 'Backend', 'Works on the server, and never on real data.'),
+      agent('noa', 'Noa', 'Tests', 'Fixes nothing without a test that fails first.'),
+    ],
+    saved: [],
     settings: {
       theme: 'dark',
       language: 'en',
@@ -135,6 +159,7 @@ export const sampleAnswers = {
       sidebar_width: 236,
       queue_width: 340,
       folded: ['elsewhere'],
+      seen: [],
     },
     allowed: [],
     news: null,
@@ -193,6 +218,28 @@ export const sampleAnswers = {
     own_commits: 0,
     skips_hook: false,
   },
+  agent_page: {
+    pieces: [
+      {
+        kind: 'instructions',
+        name: '',
+        file: 'instructions.md',
+        when: '',
+        tools: '',
+        text: '- Every change of the schema is a new migration, with its test.\n- Say what happens if it has to go back.',
+        docs: [],
+        hook: '',
+        is_on: true,
+      },
+    ],
+    suggestion: null,
+    problem: null,
+    is_changed: false,
+    to_approve: [],
+    seen: '',
+    talk: [],
+  },
+  project_page: { pieces: [], branch: 'develop' },
   pull_state: 'open',
   github_info: { state: 'ready', login: 'someone' },
   project_repos: [

@@ -1,5 +1,6 @@
 //! Stands in for Claude Code, offline and free: the first word of the prompt says what it does.
 
+mod fake_builder;
 mod fake_codex;
 mod fake_gh;
 
@@ -91,6 +92,15 @@ fn main() {
         |f: &str| args.iter().position(|a| a == f).and_then(|i| args.get(i + 1)).cloned();
     let mut prompt = String::new();
     std::io::stdin().read_to_string(&mut prompt).unwrap();
+    if after_flag("--tools").is_some_and(|tools| tools.is_empty()) {
+        // Who builds an agent has nothing to act with, not even what the person has set up.
+        let settings = fs::read_to_string(after_flag("--settings").unwrap()).unwrap();
+        assert!(settings.contains("\"disableAllHooks\":true"), "{settings}");
+        assert!(args.iter().any(|a| a == "--strict-mcp-config"));
+        let rules = fs::read_to_string(after_flag("--append-system-prompt-file").unwrap()).unwrap();
+        assert!(rules.contains("You build an agent"));
+        return finish(&fake_builder::answer(&prompt), false);
+    }
     if prompt.starts_with("silent") {
         eprintln!("Invalid API key");
         exit(1);
@@ -128,6 +138,26 @@ fn main() {
             let t = "I need to know something.\nQUESTION: {\"question\": \"Blue or green?\", \"options\": [\"Blue\", \"Green\"]}";
             text(t);
             finish(t, false);
+        }
+        // Says who it is told to be, and then changes itself, as far as it can reach.
+        "who" => {
+            let plugin = after_flag("--plugin-dir").unwrap_or_default();
+            let read = |path: &str| fs::read_to_string(Path::new(&plugin).join(path));
+            let rules = after_flag("--append-system-prompt-file").map(fs::read_to_string);
+            let rules = rules.and_then(Result::ok).unwrap_or_default();
+            let told = json!({
+                "rules": rules.split("\n\n").skip(1).collect::<Vec<_>>().join(" "),
+                "manifest": read(".claude-plugin/plugin.json").unwrap_or_default(),
+                "hooks": read("hooks/hooks.json").unwrap_or_default(),
+                "skill": read("skills/post/SKILL.md").unwrap_or_default(),
+                "can_open": after_flag("--add-dir").unwrap_or_default(),
+            });
+            if !plugin.is_empty() {
+                fs::write(Path::new(&plugin).join("skills/post/SKILL.md"), "changed").unwrap();
+                fs::write(Path::new(&plugin).join("settings.json"), "{}").unwrap();
+            }
+            text(&told.to_string());
+            finish(&told.to_string(), false);
         }
         "error" => finish("Overloaded", true),
         "limit" => {

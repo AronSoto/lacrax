@@ -4,6 +4,7 @@ use crate::{
     ai::Ai,
     common::{Problem, Reason, Res, now},
 };
+mod agents;
 mod history;
 mod records;
 
@@ -14,7 +15,7 @@ use serde::{Serialize, de::DeserializeOwned};
 pub struct Db(Connection);
 
 const TASK_COLUMNS: &str = "id, project, title, status, decision, branch, folder, base, session, session_started, model, actual_model, \
-effort, permissions, (select coalesce(sum(tokens), 0) from turns where task = tasks.id), added, removed, created_at, since, started_from, merged_into, discarded, files, pull_request, uploaded, ai, starts_at";
+effort, permissions, (select coalesce(sum(tokens), 0) from turns where task = tasks.id), added, removed, created_at, since, started_from, merged_into, discarded, files, pull_request, uploaded, ai, starts_at, agent";
 
 fn db_error(x: rusqlite::Error) -> Problem {
     Reason::HistoryError.with(x)
@@ -54,6 +55,7 @@ fn read_task(r: &Row) -> rusqlite::Result<Task> {
         uploaded: r.get(24)?,
         ai: Ai::from_text(&r.get::<_, String>(25)?).unwrap_or_default(),
         starts_at: r.get(26)?,
+        agent: r.get(27)?,
         doing: None,
     })
 }
@@ -142,9 +144,9 @@ impl Db {
     pub fn create_task(&self, t: &Task) -> Res<()> {
         self.0
             .execute(
-                "insert into tasks (id, project, title, status, branch, folder, base, session, model, effort, permissions, created_at, since, started_from, ai)
-                 values (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?12, ?13, ?14)",
-                params![t.id, t.project, t.title, status_text(t.status), t.branch, t.folder, t.base, t.session, t.model, t.effort, t.permissions, t.created_at, t.started_from, t.ai.as_str()],
+                "insert into tasks (id, project, title, status, branch, folder, base, session, model, effort, permissions, created_at, since, started_from, ai, agent)
+                 values (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?12, ?13, ?14, ?15)",
+                params![t.id, t.project, t.title, status_text(t.status), t.branch, t.folder, t.base, t.session, t.model, t.effort, t.permissions, t.created_at, t.started_from, t.ai.as_str(), t.agent],
             )
             .map_err(db_error)
             .map(drop)

@@ -31,6 +31,12 @@ pub struct Launch<'a> {
     pub effort: &'a str,
     pub permissions: &'a str,
     pub seconds: u64,
+    /// What it is told besides the instruction of the person.
+    pub rules: &'a str,
+    /// The folder of the agent that does it. Without it, it is the AI as it comes.
+    pub plugin: Option<&'a Path>,
+    /// It has no tools, and whatever it asked for would be denied.
+    pub only_answers: bool,
 }
 
 /// The three files of a turn: what it reads, what it says and what fails.

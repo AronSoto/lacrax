@@ -1,0 +1,43 @@
+.invite {
+  position: relative;
+  display: grid;
+  margin-top: 4px;
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--panel);
+  box-shadow: var(--shadow-s);
+}
+.invite b {
+  font-size: var(--text-l);
+  font-weight: 600;
+}
+.invite p {
+  margin: 2px 0 10px;
+}
+.close {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+}
+.example {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-bottom: 10px;
+}
+.example img {
+  width: 46px;
+  height: 46px;
+  margin-right: 4px;
+  border-radius: 26%;
+  background: var(--face);
+}
+.example i {
+  display: grid;
+  place-items: center;
+  width: 27px;
+  height: 27px;
+  border-radius: 7px;
+  background: var(--soft);
+  box-shadow: 0 0 0 1px var(--border);
+}

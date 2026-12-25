@@ -12,7 +12,9 @@ use crate::{
     claude,
     common::{Problem, Reason, Res, no_window},
     db::{ModelRecord, Project, Settings, Task},
-    engine::{AppState, Engine, Loss, ProjectRepo, Prompt, PullCheck, PullOffer},
+    engine::{
+        AgentPage, AppState, Engine, Loss, ProjectPage, ProjectRepo, Prompt, PullCheck, PullOffer,
+    },
     git,
     github::{Github, PullState, PullTarget},
 };
@@ -75,6 +77,80 @@ pub fn model_records(engine: Backend) -> Res<Vec<ModelRecord>> {
 #[tauri::command(async)]
 pub fn add_project(engine: Backend, path: String) -> Res<Project> {
     engine.add_project(Path::new(&path))
+}
+
+#[tauri::command(async)]
+pub fn project_page(engine: Backend, project: String) -> Res<ProjectPage> {
+    engine.project_page(&project)
+}
+
+#[tauri::command(async)]
+pub fn build_agent(engine: Backend, prompt: Prompt) -> Res<String> {
+    engine.build_agent(prompt)
+}
+
+#[tauri::command(async)]
+pub fn bring_agent(engine: Backend, path: String) -> Res<String> {
+    engine.bring_agent(Path::new(&path))
+}
+
+#[tauri::command(async)]
+pub fn agent_page(engine: Backend, agent: String) -> Res<AgentPage> {
+    engine.agent_page(&agent)
+}
+
+#[tauri::command(async)]
+pub fn tell_agent(engine: Backend, agent: String, prompt: Prompt) -> Res<()> {
+    engine.tell_agent(&agent, prompt)
+}
+
+#[tauri::command(async)]
+pub fn stop_agent(engine: Backend, agent: String) -> Res<()> {
+    engine.stop_agent(&agent)
+}
+
+/// `seen` is what acts by itself in what the person had in front: nothing else is approved.
+#[tauri::command(async)]
+pub fn approve_agent(engine: Backend, agent: String, proposal: String, seen: String) -> Res<()> {
+    engine.approve_agent(&agent, &proposal, &seen)
+}
+
+#[tauri::command(async)]
+pub fn discard_proposal(engine: Backend, agent: String) -> Res<()> {
+    engine.discard_proposal(&agent)
+}
+
+#[tauri::command(async)]
+pub fn delete_agent(engine: Backend, agent: String) -> Res<()> {
+    engine.delete_agent(&agent)
+}
+
+#[tauri::command(async)]
+pub fn set_agent_options(
+    engine: Backend,
+    agent: String,
+    model: String,
+    effort: String,
+    permissions: String,
+) -> Res<()> {
+    engine.set_agent_options(&agent, &model, &effort, &permissions)
+}
+
+#[tauri::command(async)]
+pub fn turn_hook(engine: Backend, agent: String, hook: String, on: bool) -> Res<()> {
+    engine.turn_hook(&agent, &hook, on)
+}
+
+#[tauri::command(async)]
+pub fn save_task(engine: Backend, project: String, prompt: Prompt) -> Res<()> {
+    engine.save_task(&project, &prompt)
+}
+
+#[tauri::command(async)]
+pub fn forget_saved(app: AppHandle, engine: Backend, saved: String) -> Res<()> {
+    engine.db().forget_saved(&saved)?;
+    let _ = app.emit("tasks", ());
+    Ok(())
 }
 
 #[tauri::command(async)]
@@ -224,6 +300,24 @@ pub fn open_editor(engine: Backend, task: String) -> Res<()> {
 pub fn open_project(engine: Backend, project: String) -> Res<()> {
     let folder = engine.db().project(&project)?.path;
     open_in_editor(&engine, &folder)
+}
+
+/// One file of an agent, for the person to change it by hand.
+#[tauri::command(async)]
+pub fn open_agent_file(engine: Backend, agent: String, file: String) -> Res<()> {
+    let file = engine.agent_file(&agent, &file)?;
+    open_in_editor(&engine, &file.to_string_lossy())
+}
+
+/// Only of those that the page of the project shows.
+#[tauri::command(async)]
+pub fn open_project_file(engine: Backend, project: String, file: String) -> Res<()> {
+    let is_shown = engine.project_page(&project)?.pieces.iter().any(|p| p.file == file);
+    if !is_shown {
+        return Err(Reason::FileUnreadable.with(file));
+    }
+    let folder = engine.db().project(&project)?.path;
+    open_in_editor(&engine, &Path::new(&folder).join(file).to_string_lossy())
 }
 
 fn open_in_editor(engine: &Engine, folder: &str) -> Res<()> {

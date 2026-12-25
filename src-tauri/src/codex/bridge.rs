@@ -3,7 +3,7 @@
 use super::{permissions::CHANGE, reads, server::Input, server::Server};
 use crate::{
     ai::{
-        Launch, RULES,
+        Launch,
         permissions::{Answer, ask, denial, write_whole},
     },
     common::{Problem, Reason, Res, lock},
@@ -53,6 +53,8 @@ pub(super) struct Job {
     effort: String,
     permissions: String,
     seconds: u64,
+    rules: String,
+    only_answers: bool,
 }
 
 impl Job {
@@ -65,6 +67,8 @@ impl Job {
             effort: l.effort.into(),
             permissions: l.permissions.into(),
             seconds: l.seconds,
+            rules: l.rules.into(),
+            only_answers: l.only_answers,
         }
     }
 
@@ -141,6 +145,7 @@ fn own_servers(server: &mut Server, job: &Job) -> Res<Map<String, Value>> {
 }
 
 fn open_thread(server: &mut Server, job: &Job, servers: &Map<String, Value>) -> Res<Value> {
+    let asking = if job.only_answers { "" } else { ASKING };
     let plan = if job.permissions == "plan" { ONLY_PLAN } else { "" };
     let mut how = json!({
         "cwd": job.folder,
@@ -148,7 +153,7 @@ fn open_thread(server: &mut Server, job: &Job, servers: &Map<String, Value>) -> 
         "approvalsReviewer": "user",
         // Another one trusts the person's repository for good, and leaves edits without an end.
         "sandbox": "read-only",
-        "developerInstructions": format!("{RULES}{ASKING}{plan}"),
+        "developerInstructions": format!("{}{asking}{plan}", job.rules),
         // What the plugins and the apps bring does not always ask, and has no way to be told to.
         "config": {"features": {"plugins": false, "apps": false}, "mcp_servers": servers},
     });
@@ -255,6 +260,9 @@ impl Turn {
         let mut asked = json!({"method": m["method"], "params": p});
         let reply = |result: Value| self.input.say(&json!({"id": id, "result": result}));
         match m["method"].as_str().unwrap_or_default() {
+            "item/commandExecution/requestApproval" | CHANGE if self.job.only_answers => {
+                return reply(json!({"decision": "decline"}));
+            }
             "item/commandExecution/requestApproval" => {
                 if self.only_reads(p) {
                     return reply(json!({"decision": "accept"}));
@@ -277,7 +285,8 @@ impl Turn {
             }
             "mcpServer/elicitation/request" => {
                 // A form or a page that a server wants filled in: nobody is in front of it.
-                if p["_meta"]["codex_approval_kind"] != "mcp_tool_call" {
+                let is_tool = p["_meta"]["codex_approval_kind"] == "mcp_tool_call";
+                if !is_tool || self.job.only_answers {
                     return reply(json!({"action": "decline", "content": null, "_meta": null}));
                 }
             }

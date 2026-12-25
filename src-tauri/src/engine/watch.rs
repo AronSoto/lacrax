@@ -2,7 +2,7 @@
 
 use super::{Engine, Event, Notice, Review, SpentLimit, kept};
 use crate::{
-    ai::{self, Ai, Launch, Limit, permissions},
+    ai::{self, Ai, Launch, Limit, RULES, permissions},
     common::{Reason, Res, now},
     db::{Status, Task, Turn},
     git::{self, Work},
@@ -24,6 +24,7 @@ impl Engine {
             }
             Ok(())
         });
+        self.guard("watching the agents", || self.check_builders());
         self.dispatch_now();
     }
 
@@ -106,7 +107,7 @@ impl Engine {
         }
     }
 
-    fn learn_limits(&self, ai: Ai, fresh: Vec<Limit>) -> Res<()> {
+    pub(super) fn learn_limits(&self, ai: Ai, fresh: Vec<Limit>) -> Res<()> {
         let db = self.db();
         let known: Vec<Limit> = db.data(kept(ai, "limits")).unwrap_or_default();
         let limits = ai::merge_limits(known.clone(), fresh);
@@ -241,6 +242,11 @@ impl Engine {
     fn start(&self, t: &Task) -> Res<()> {
         let turn = self.last_turn(&t.id)?;
         self.db().set_status(&t.id, Status::Running, &Value::Null)?;
+        let crew = self.crew_of(t)?;
+        let (rules, plugin) = match &crew {
+            Some((rules, folder)) => (rules.as_str(), Some(folder.as_path())),
+            None => (RULES, None),
+        };
         let seconds = self.db().settings().permission_hours.clamp(1, 168) * 3600;
         let (pid, started_at) = t.ai.launch(
             &self.program(t.ai)?,
@@ -254,6 +260,9 @@ impl Engine {
                 effort: &t.effort,
                 permissions: &t.permissions,
                 seconds,
+                rules,
+                plugin,
+                only_answers: false,
             },
         )?;
         let saved = self.db().set_process(&turn.id, pid, started_at);

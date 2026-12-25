@@ -1,0 +1,30 @@
+.form {
+  display: grid;
+  gap: 12px;
+  padding: 16px 20px 20px;
+}
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.header h2 {
+  font-size: 15px;
+  font-weight: 600;
+}
+.text {
+  min-height: 92px;
+}
+.examples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}

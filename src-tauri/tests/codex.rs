@@ -62,6 +62,55 @@ fn a_task_from_beginning_to_end_and_then_on() {
     assert_eq!(said(&m, &t), "Got: and more, with 0 images");
 }
 
+/// What a person does with a task from the first word to the last, whichever AI has it.
+#[test]
+fn a_whole_task_is_the_same_with_each_ai() {
+    let m = bench(4);
+    let shop = m.dir.join("shop");
+    let into = git_says(&shop, &["branch", "--show-current"]);
+    for ai in Ai::ALL {
+        let name = ai.as_str();
+        let prompt =
+            Prompt { ai, text: format!("permission first of {name}"), ..Default::default() };
+        let t = m.engine.create(&m.project, prompt).unwrap();
+        let send = |text: &str| {
+            m.engine.send(&t.id, Prompt { text: text.into(), ..Default::default() }).unwrap();
+        };
+        // It is denied with words, then asked for something else, and that one is allowed.
+        let asks = m.wait_for(&t.id, Status::Permission);
+        m.engine.answer(&t.id, &Bench::id(&asks), false, Some("the other one"), false).unwrap();
+        m.wait_for(&t.id, Status::Review);
+        assert!(!has_run(&asks), "{name}");
+        send("permission npm test");
+        let asks = m.wait_for(&t.id, Status::Permission);
+        m.engine.answer(&t.id, &Bench::id(&asks), true, None, false).unwrap();
+        m.wait_for(&t.id, Status::Review);
+        m.engine.close(&t.id, true).unwrap();
+        m.engine.release_copies();
+        assert!(!Path::new(&t.folder).exists(), "{name} left its copy");
+        // Picked up again days later, and then it goes to the folder of the person.
+        send("and one more thing");
+        let done = m.wait_for(&t.id, Status::Review);
+        assert!(has_run(&done) && done.files > 0, "{name}");
+        m.engine.close(&t.id, true).unwrap();
+        m.engine.merge(&t.id, &into).unwrap();
+        assert_eq!(m.engine.db().task(&t.id).unwrap().merged_into, into);
+        assert!(shop.join("executed.txt").exists() && shop.join("new.txt").exists(), "{name}");
+        let told = m.engine.conversation(&t.id).unwrap();
+        let actions: Vec<_> = told.iter().filter(|x| x.kind == MessageKind::Action).collect();
+        let [denied, ran] = &actions[..] else { panic!("{name}: {told:?}") };
+        let asked = if ai == Ai::Codex { shown("npm test") } else { "npm test".into() };
+        assert_eq!(
+            (denied.denied, denied.result.as_str(), ran.text.as_str(), ran.error),
+            (Some(Denier::Person), "the other one", asked.as_str(), false),
+            "{name}"
+        );
+        assert!(told.iter().all(|x| !x.live && !x.unfinished), "{name}");
+        // The next one starts from a clean folder.
+        git_in(&shop, &["reset", "-q", "--hard"]);
+    }
+}
+
 #[test]
 fn an_image_goes_with_the_message() {
     let m = bench(4);
@@ -134,6 +183,14 @@ fn only_plain_readings_of_the_copy_do_not_ask() {
         Status::Review,
     );
     assert!(has_run(&t));
+    // It is told as what it is, also once the task is done and its copy is gone.
+    let t = m.wait_for(&create(&m, "permission Get-Content README.md").id, Status::Review);
+    let first = || m.engine.conversation(&t.id).unwrap().remove(1);
+    assert_eq!((first().verb, first().text.as_str()), (Some(Verb::Read), "README.md"));
+    m.engine.close(&t.id, true).unwrap();
+    m.engine.release_copies();
+    assert!(!Path::new(&t.folder).exists());
+    assert_eq!((first().verb, first().text.as_str()), (Some(Verb::Read), "README.md"));
     for text in [
         "permission Get-Content ../../lacrax.db",
         "elsewhere Get-Content win.ini",

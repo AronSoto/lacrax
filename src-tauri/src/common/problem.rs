@@ -1,10 +1,10 @@
 //! What went wrong, by its name: the window says it in the person's language.
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::fmt::Display;
 
 /// Each one has its text in `src/utils/problems.ts`: without it, the window does not compile.
-#[derive(Serialize, Clone, Copy, Debug, PartialEq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "snake_case")]
 pub enum Reason {
@@ -74,6 +74,19 @@ pub enum Reason {
     CodexError,
     /// It would not ask for every permission: nothing was started.
     CodexUnguarded,
+    AgentMissing,
+    AgentBusy,
+    /// It is only a proposal: nobody has created it yet.
+    AgentDraft,
+    /// What it wrote is not something to build an agent with.
+    AgentUnclear,
+    /// A file that is not one of those of an agent, or not how it should be.
+    AgentInvalid,
+    /// It would act without asking.
+    AgentUnsafe,
+    /// What acts by itself is not what the person approved.
+    AgentChanged,
+    AgentNeedsClaude,
     ProcessClosed,
     StoppedByPerson,
     EditorMissing,
@@ -87,7 +100,7 @@ pub enum Reason {
     UpdateFailed,
 }
 
-#[derive(Serialize, Clone, Debug, PartialEq)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Problem {
     pub reason: Reason,

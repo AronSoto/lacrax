@@ -5,9 +5,12 @@ import { Button } from '@lacrax/components/ui/Button';
 import { EmptyState } from '@lacrax/components/ui/EmptyState';
 import { IconButton } from '@lacrax/components/ui/IconButton';
 import { ResizeHandle } from '@lacrax/components/ui/ResizeHandle';
+import { AgentView } from '@lacrax/features/agents/AgentView';
+import { NewAgentDialog } from '@lacrax/features/agents/NewAgentDialog';
 import { AiView } from '@lacrax/features/ais/AiView';
 import { NothingHere } from '@lacrax/features/inbox/NothingHere';
 import { Queue } from '@lacrax/features/inbox/Queue';
+import { ProjectView } from '@lacrax/features/projects/ProjectView';
 import { DiagnosisDialog } from '@lacrax/features/settings/DiagnosisDialog';
 import { SettingsDialog } from '@lacrax/features/settings/SettingsDialog';
 import { CommandPalette } from '@lacrax/features/shell/CommandPalette';
@@ -60,6 +63,8 @@ export function App() {
     );
   }
   const { groups, selected, settings } = value;
+  const agent = value.view === 'agent' ? value.agent(value.place) : undefined;
+  const project = value.view === 'project' ? value.project(value.place) : undefined;
   return (
     <AppContext.Provider value={value}>
       <div className={styles.app}>
@@ -89,7 +94,7 @@ export function App() {
             <NewsCard />
             {value.view === 'ais' ? (
               <AiView />
-            ) : groups.length > 0 && selected ? (
+            ) : agent || project || (groups.length > 0 && selected) ? (
               <div className={styles.body}>
                 <Queue width={settings.queue_width} />
                 <ResizeHandle
@@ -99,7 +104,13 @@ export function App() {
                   max={520}
                   onChange={(n) => value.updateSettings({ queue_width: n })}
                 />
-                <TaskView key={selected.id} task={selected} />
+                {selected ? (
+                  <TaskView key={selected.id} task={selected} />
+                ) : agent ? (
+                  <AgentView key={agent.id} agent={agent} />
+                ) : (
+                  project && <ProjectView key={project.id} project={project} />
+                )}
               </div>
             ) : (
               <NothingHere />
@@ -112,6 +123,7 @@ export function App() {
         </div>
       </div>
       {dialog === 'new-task' && <NewTaskDialog onClose={() => setDialog('')} />}
+      {dialog === 'new-agent' && <NewAgentDialog onClose={() => setDialog('')} />}
       {(dialog === 'settings' || dialog === 'connections') && (
         <SettingsDialog
           first={dialog === 'settings' ? 'general' : 'connections'}

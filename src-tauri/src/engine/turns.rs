@@ -27,6 +27,8 @@ impl Engine {
         }
         let proj = self.db().project(project)?;
         let repo = Path::new(&proj.path);
+        // First of all: one that cannot do it leaves nothing half made.
+        let plugin = self.plugin_for(&p)?;
         let turn = self.prepare_turn(p.ai, text, &p.images)?;
         let copies = self.home.join("worktrees").join(&proj.id[..8]);
         let creating = lock(&self.creating);
@@ -57,6 +59,7 @@ impl Engine {
             session: Uuid::new_v4().to_string(),
             session_started: false,
             ai: p.ai,
+            agent: p.agent.clone(),
             model: p.model.clone(),
             actual_model: String::new(),
             effort: p.effort.clone(),
@@ -79,6 +82,7 @@ impl Engine {
             // Together: the watcher never sees a task without its instruction.
             let db = self.db();
             db.create_task(&task)?;
+            db.set_plugin(&id, &plugin)?;
             db.create_turn(&id, &turn)?;
         }
         drop(creating);
@@ -209,7 +213,7 @@ impl Engine {
     }
 }
 
-fn valid_mode(p: &str) -> Res<&str> {
+pub(super) fn valid_mode(p: &str) -> Res<&str> {
     match p {
         "" => Ok("default"),
         "default" | "acceptEdits" | "plan" => Ok(p),
@@ -218,7 +222,7 @@ fn valid_mode(p: &str) -> Res<&str> {
 }
 
 /// A short, safe name for the branch: "Añadir envío" becomes "anadir-envio".
-fn slug(title: &str) -> String {
+pub(super) fn slug(title: &str) -> String {
     let mut s = String::new();
     for c in title.to_lowercase().chars() {
         let c = match c {

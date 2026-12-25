@@ -1,0 +1,20 @@
+.scroll {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+}
+.scroll:focus-visible {
+  outline-offset: -2px;
+}
+.thread {
+  max-width: 752px;
+  margin: 0 auto;
+  padding: 20px 16px;
+  font-size: var(--text-l);
+  line-height: 1.6;
+}
+.said {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: 12px;
+}

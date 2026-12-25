@@ -117,20 +117,27 @@ fn deny(r: &mut EventReader, p: &Value) {
     }
 }
 
-/// What an item does: nothing when it only thinks, and several things when it edits several files.
+/// What an item does: nothing when it only thinks, and several things when it is of several files.
 fn actions(folder: &str, item: &Value) -> Vec<(Verb, String)> {
     let one = |verb: Verb, text: String| vec![(verb, text)];
     match item["type"].as_str().unwrap_or_default() {
         "commandExecution" => {
             let line = text(&item["command"]);
-            one(Verb::Run, reads::script(&line).unwrap_or(line))
+            let from = item["cwd"].as_str().unwrap_or(folder);
+            match reads::looked_at(&line, from, folder) {
+                looks if !looks.is_empty() => looks,
+                _ => one(Verb::Run, reads::script(&line).unwrap_or(line)),
+            }
         }
         "fileChange" => {
             let changes = item["changes"].as_array().into_iter().flatten();
             let read = |c: &Value| {
-                let is_new = c["kind"]["type"] == "add";
-                let path = relative_path(folder, c["path"].as_str().unwrap_or_default());
-                (if is_new { Verb::Write } else { Verb::Edit }, path)
+                let verb = match c["kind"]["type"].as_str() {
+                    Some("add") => Verb::Write,
+                    Some("delete") => Verb::Delete,
+                    _ => Verb::Edit,
+                };
+                (verb, relative_path(folder, c["path"].as_str().unwrap_or_default()))
             };
             changes.map(read).collect()
         }
@@ -185,7 +192,8 @@ mod tests {
             "id": "1", "command": line, "status": status, "aggregatedOutput": output}})
         };
         let edit = json!({"threadId": "t", "item": {"type": "fileChange", "id": "2", "status": "completed", "changes": [
-            {"path": r"C:\copy\a.ts", "kind": {"type": "update"}}, {"path": r"C:\copy\b.ts", "kind": {"type": "add"}}]}});
+            {"path": r"C:\copy\a.ts", "kind": {"type": "update"}}, {"path": r"C:\copy\b.ts", "kind": {"type": "add"}},
+            {"path": r"C:\copy\old.ts", "kind": {"type": "delete"}}]}});
         let said = |text: &str| json!({"threadId": "t", "item": {"type": "agentMessage", "id": "3", "text": text}});
         let r = read(&[
             ("turn/started", json!({"threadId": "t"})),
@@ -212,6 +220,7 @@ mod tests {
                 (Some(Verb::Run), ran, "1 failed", true),
                 (Some(Verb::Edit), "a.ts", "", false),
                 (Some(Verb::Write), "b.ts", "", false),
+                (Some(Verb::Delete), "old.ts", "", false),
                 (None, "All set", "", false),
             ]
         );
@@ -219,6 +228,38 @@ mod tests {
         assert_eq!((r.session.as_str(), r.model.as_str()), ("t", "gpt-6-luna"));
         let end = Finish { error: false, text: "All set".into(), limit: None, reason: None };
         assert_eq!(r.finish, Some(end));
+    }
+
+    #[test]
+    #[cfg(windows)]
+    fn what_it_only_reads_is_not_told_as_a_command() {
+        let ran = |id: &str, script: &str, status: &str| {
+            let line = format!(
+                r"'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe' -Command '{script}'"
+            );
+            let item = json!({"type": "commandExecution", "id": id, "command": line,
+                "cwd": r"C:\copy\src", "status": status, "aggregatedOutput": "x"});
+            ("item/completed", json!({"threadId": "t", "item": item}))
+        };
+        let r = read(&[
+            ran("1", "Get-Content a.ts; Get-Content ../b.ts", "completed"),
+            ran("2", "rg -n total", "completed"),
+            ran("3", "Get-Content gone.ts", "failed"),
+            ran("4", "Get-Content ../../secret.txt", "completed"),
+        ]);
+        let told: Vec<_> =
+            r.messages.iter().map(|m| (m.verb.unwrap(), m.text.as_str(), m.error)).collect();
+        assert_eq!(
+            told,
+            [
+                (Verb::Read, "src/a.ts", false),
+                (Verb::Read, "b.ts", false),
+                (Verb::Search, "rg -n total", false),
+                (Verb::Read, "src/gone.ts", true),
+                (Verb::Run, "Get-Content ../../secret.txt", false),
+            ]
+        );
+        assert!(r.messages.iter().all(|m| m.result == "x" && !m.live));
     }
 
     #[test]

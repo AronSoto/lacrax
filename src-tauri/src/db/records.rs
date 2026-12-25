@@ -1,7 +1,11 @@
 //! What the history keeps, as the rest of Lacrax and the window see it.
 
-use crate::ai::{Ai, Doing};
+use crate::{
+    ai::{Ai, Doing},
+    common::Problem,
+};
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 
 #[derive(Serialize, Clone, Debug)]
 #[cfg_attr(test, derive(ts_rs::TS))]
@@ -56,6 +60,8 @@ pub struct Task {
     pub session_started: bool,
     /// Who does it, from its first instruction to the last.
     pub ai: Ai,
+    /// The agent of the person that does it, if it is not the AI as it comes.
+    pub agent: String,
     pub model: String,
     pub actual_model: String,
     pub effort: String,
@@ -83,6 +89,77 @@ pub struct Task {
     pub uploaded: String,
     /// The last thing its agent did, while it works. It is not in the history.
     pub doing: Option<Doing>,
+}
+
+/// Somebody that the person put together: a plugin of Claude Code, with a name and a face.
+#[derive(Serialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct Agent {
+    pub id: String,
+    pub name: String,
+    /// In a word or two, what it is for.
+    pub job: String,
+    pub about: String,
+    /// What its face is drawn from.
+    pub face: String,
+    pub model: String,
+    pub effort: String,
+    pub permissions: String,
+    /// Nobody has created it yet: it takes no tasks.
+    pub is_draft: bool,
+    /// It was deleted. Its name and its face stay in the tasks it did.
+    pub is_gone: bool,
+    /// It has something for the person to look at.
+    pub is_waiting: bool,
+    /// The AI that is putting it together, or changing it, right now.
+    pub builder: Option<Ai>,
+    /// What acts by itself in it, as the person approved it.
+    #[serde(skip)]
+    pub approved: String,
+    #[serde(skip)]
+    pub hooks_off: Vec<String>,
+    #[serde(skip)]
+    pub proposal: Option<Proposal>,
+    #[serde(skip)]
+    pub problem: Option<Problem>,
+}
+
+/// What an AI would change in an agent. Nothing of it is there until the person applies it.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+#[serde(default)]
+pub struct Proposal {
+    pub id: String,
+    pub name: String,
+    pub job: String,
+    pub about: String,
+    /// Each file whole, or nothing if it goes away.
+    pub files: BTreeMap<String, Option<String>>,
+}
+
+/// Something that the person asked of an agent, and what the AI that builds it answered.
+#[derive(Clone, Debug)]
+pub struct AgentTurn {
+    pub id: String,
+    pub agent: String,
+    pub ai: Ai,
+    pub instruction: String,
+    pub answer: String,
+    pub pid: u32,
+    pub started_at: u64,
+    pub closed: bool,
+}
+
+/// An instruction that the person keeps to ask for it again.
+#[derive(Serialize, Clone, Debug, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct SavedTask {
+    pub id: String,
+    pub name: String,
+    pub instruction: String,
+    pub project: String,
+    pub ai: Ai,
+    /// Empty: that AI, as it comes.
+    pub agent: String,
 }
 
 #[derive(Clone, Debug)]
@@ -122,8 +199,10 @@ pub struct Settings {
     pub stay_open: bool,
     pub sidebar_width: u32,
     pub queue_width: u32,
-    /// "sidebar", "projects", "elsewhere". Not an enum: an unknown one would reset every setting.
+    /// The parts of the window that are folded. Not an enum: a new one would reset every setting.
     pub folded: Vec<String>,
+    /// What was explained already, or put away for good. Not an enum either.
+    pub seen: Vec<String>,
 }
 
 impl Default for Settings {
@@ -150,6 +229,7 @@ impl Default for Settings {
             sidebar_width: 236,
             queue_width: 340,
             folded: vec!["elsewhere".into()],
+            seen: Vec::new(),
         }
     }
 }
