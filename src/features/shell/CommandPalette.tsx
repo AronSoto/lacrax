@@ -65,7 +65,6 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
   return (
     <Dialog name={t`Search`} width={560} onClose={onClose}>
       <input
-        autoFocus
         className={styles.search}
         role="combobox"
         aria-expanded

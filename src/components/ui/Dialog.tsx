@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useRef } from 'react';
+import { type ReactNode, useLayoutEffect, useRef } from 'react';
 import styles from './Dialog.module.css';
 
 // Native dialog: traps focus, closes with Escape and gives focus back.
@@ -14,7 +14,8 @@ export function Dialog({
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
+  // Before it leaves the page: closed later, the focus has nowhere to go back from.
+  useLayoutEffect(() => {
     const d = ref.current!;
     if (!d.open) d.showModal();
     // Otherwise the browser picks the first button, which is the one that closes it.

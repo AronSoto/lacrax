@@ -54,6 +54,21 @@ test('with no projects, the first step is adding one', async () => {
   expect(screen.getByText('Add your first project')).toBeTruthy();
 });
 
+test.each([
+  ['New task', 'New task', ''],
+  ['Settings', 'Settings', ''],
+  ['Search', 'New task', '{Control>}k{/Control}'],
+])('closing %s gives the keyboard its place back', async (name, button, keys) => {
+  const { person } = await open({ load_state: state([task('running')]) });
+  const opener = screen.getByRole('button', { name: button });
+  opener.focus();
+  await person.keyboard(keys || '{Enter}');
+  const dialog = await screen.findByRole('dialog', { name });
+  fireEvent(dialog, new Event('cancel', { cancelable: true }));
+  await waitFor(() => expect(screen.queryByRole('dialog', { name })).toBeNull());
+  expect(document.activeElement === opener).toBe(true);
+});
+
 test('without any AI, it says so before anything else', async () => {
   await open({ program_info: programs({ claude: missing('claude_missing') }) });
   expect(await screen.findByText('An AI is missing')).toBeTruthy();
