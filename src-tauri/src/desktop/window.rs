@@ -5,8 +5,8 @@ use crate::engine::Engine;
 use serde::{Deserialize, Serialize};
 use std::{sync::Arc, thread};
 use tauri::{
-    AppHandle, Manager, PhysicalPosition, PhysicalSize, Theme, WebviewWindow, WebviewWindowBuilder,
-    WindowEvent, window::Color,
+    AppHandle, Manager, PhysicalPosition, PhysicalRect, PhysicalSize, Theme, WebviewWindow,
+    WebviewWindowBuilder, WindowEvent, window::Color,
 };
 
 /// `--background` in tokens.css. Without it the window is white until the page is painted.
@@ -23,18 +23,38 @@ pub struct Place {
     maximized: bool,
 }
 
+/// What is left of a screen without its taskbar.
+pub type Screen = PhysicalRect<i32, u32>;
+
 impl Place {
-    /// Enough of its title bar is on a screen to take it from there: one may have been unplugged.
-    fn is_reachable(&self, screens: &[(PhysicalPosition<i32>, PhysicalSize<u32>)]) -> bool {
-        const HOLD: i32 = 80;
-        screens.iter().any(|(at, size)| {
-            let (right, bottom) = (at.x + size.width as i32, at.y + size.height as i32);
-            self.x + self.width as i32 >= at.x + HOLD
-                && self.x + HOLD <= right
-                && self.y >= at.y - HOLD / 4
-                && self.y + HOLD / 2 <= bottom
-        })
+    /// Where it goes back to. Nothing if nobody could take it from there: its screen may be gone.
+    fn on(self, screens: &[Screen]) -> Option<Self> {
+        let Screen { position: at, size } = screens.iter().find(|s| self.is_reachable(s))?;
+        let is_smaller = self.width <= size.width && self.height <= size.height;
+        let end = (self.x + self.width as i32, self.y + self.height as i32);
+        if is_smaller || screens.iter().any(|s| has(s, end)) {
+            return Some(self);
+        }
+        let (width, height) = (self.width.min(size.width), self.height.min(size.height));
+        let x = self.x.clamp(at.x, at.x + (size.width - width) as i32);
+        let y = self.y.clamp(at.y, at.y + (size.height - height) as i32);
+        Some(Self { x, y, width, height, ..self })
     }
+
+    /// Enough of its title bar is on that screen to take it from there.
+    fn is_reachable(&self, Screen { position: at, size }: &Screen) -> bool {
+        const HOLD: i32 = 80;
+        let (right, bottom) = (at.x + size.width as i32, at.y + size.height as i32);
+        self.x + self.width as i32 >= at.x + HOLD
+            && self.x + HOLD <= right
+            && self.y >= at.y - HOLD / 4
+            && self.y + HOLD / 2 <= bottom
+    }
+}
+
+fn has(Screen { position: at, size }: &Screen, (x, y): (i32, i32)) -> bool {
+    (at.x..=at.x + size.width as i32).contains(&x)
+        && (at.y..=at.y + size.height as i32).contains(&y)
 }
 
 fn main_window(app: &AppHandle) -> Option<WebviewWindow> {
@@ -64,7 +84,7 @@ pub fn hide(app: &AppHandle) {
 }
 
 /// Only the web view tells the page that nobody looks: hiding its window leaves it drawing.
-fn rest(v: &WebviewWindow) {
+pub fn rest(v: &WebviewWindow) {
     let _ = v.as_ref().hide();
 }
 
@@ -90,9 +110,8 @@ pub fn remember_place(app: &AppHandle) {
 }
 
 fn put_back(v: &WebviewWindow, place: Place) -> tauri::Result<()> {
-    let screens: Vec<_> =
-        v.available_monitors()?.iter().map(|m| (*m.position(), *m.size())).collect();
-    if place.is_reachable(&screens) {
+    let screens: Vec<_> = v.available_monitors()?.iter().map(|m| *m.work_area()).collect();
+    if let Some(place) = place.on(&screens) {
         v.set_position(PhysicalPosition::new(place.x, place.y))?;
         v.set_size(PhysicalSize::new(place.width, place.height))?;
     }
@@ -162,18 +181,55 @@ mod tests {
 
     #[test]
     fn a_window_is_never_put_back_where_nobody_can_take_it() {
-        let screen = |x, y| (PhysicalPosition::new(x, y), PhysicalSize::new(1920, 1080));
-        let at = |x, y| Place { x, y, width: 1360, height: 860, maximized: false };
-        let one = [screen(0, 0)];
+        let one = [screen(0, 0, 1920, 1080)];
         // A maximized or snapped window sits a few pixels outside.
         for place in [at(0, 0), at(-8, -8), at(-1200, 300), at(1800, 1000)] {
-            assert!(place.is_reachable(&one), "{place:?}");
+            assert_eq!(place.on(&one), Some(place));
         }
         // On a second screen that is no longer there, and with the title bar above the top.
         for place in [at(2400, 100), at(-1340, 100), at(100, -400), at(100, 1070)] {
-            assert!(!place.is_reachable(&one), "{place:?}");
+            assert_eq!(place.on(&one), None, "{place:?}");
         }
-        assert!(at(2400, 100).is_reachable(&[screen(0, 0), screen(1920, 0)]));
-        assert!(!at(100, 100).is_reachable(&[]));
+        let two = [one[0], screen(1920, 0, 1920, 1080)];
+        assert_eq!(at(2400, 100).on(&two), Some(at(2400, 100)));
+        assert_eq!(at(100, 100).on(&[]), None);
+        // As wide as both, because the person made it so.
+        let wide = Place { width: 3000, ..at(100, 100) };
+        assert_eq!(wide.on(&two), Some(wide));
+    }
+
+    #[test]
+    fn one_that_no_longer_fits_comes_back_whole() {
+        // A laptop without the big screen it was used with, and with its taskbar on the left.
+        let small = [screen(48, 0, 1318, 768)];
+        let fitted = |x, y, width, height| Place { x, y, width, height, maximized: false };
+        assert_eq!(at(280, 110).on(&small), Some(fitted(48, 0, 1318, 768)));
+        let tall = fitted(700, 300, 900, 1000);
+        assert_eq!(tall.on(&small), Some(fitted(466, 0, 900, 768)));
+        // Maximized, what is kept is the size that it goes back to.
+        let maximized = Place { maximized: true, ..at(280, 110) };
+        assert!(maximized.on(&small).is_some_and(|p| p.maximized && p.height == 768));
+    }
+
+    #[test]
+    fn the_first_time_it_fits_in_any_screen() {
+        let config: serde_json::Value =
+            serde_json::from_str(include_str!("../../tauri.conf.json")).unwrap();
+        let window = &config["app"]["windows"][0];
+        assert_eq!(window["preventOverflow"], true);
+        // The least that is left of 1920 x 1080 at 200 %, with its taskbar.
+        let least = |side: &str| window[side].as_u64().unwrap();
+        assert!(least("minWidth") <= 960 && least("minHeight") <= 492);
+    }
+
+    fn screen(x: i32, y: i32, width: u32, height: u32) -> Screen {
+        PhysicalRect {
+            position: PhysicalPosition::new(x, y),
+            size: PhysicalSize::new(width, height),
+        }
+    }
+
+    fn at(x: i32, y: i32) -> Place {
+        Place { x, y, width: 1360, height: 860, maximized: false }
     }
 }
