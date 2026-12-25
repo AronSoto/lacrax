@@ -1,0 +1,32 @@
+name: Accessibility report
+description: Something in Lacrax is hard or impossible to use
+labels: ['accessibility']
+body:
+  - type: markdown
+    attributes:
+      value: Thank you for telling us. You never need to send screenshots or recordings, and you never need to tell us about a disability.
+  - type: textarea
+    id: task
+    attributes:
+      label: What you were trying to do
+      placeholder: Deny a command and tell the agent what to do instead.
+    validations:
+      required: true
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened
+      placeholder: The screen reader said the buttons, but not the command they were about.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Lacrax version
+      description: In Settings, General, next to "Keep Lacrax up to date".
+      placeholder: '0.1.0'
+  - type: input
+    id: setup
+    attributes:
+      label: Assistive technology or Windows settings you use, if you want to say
+      placeholder: NVDA, Windows scaled to 200 %

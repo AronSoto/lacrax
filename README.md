@@ -73,10 +73,10 @@ pnpm tauri dev
 pnpm check
 ```
 
-What to install and how to propose a change is in [CONTRIBUTING.md](CONTRIBUTING.md). The layout and the rules of the code are in [AGENTS.md](AGENTS.md).
+What to install and how to propose a change is in [CONTRIBUTING.md](CONTRIBUTING.md). The layout and the rules of the code are in [AGENTS.md](AGENTS.md). [ACCESSIBILITY.md](ACCESSIBILITY.md) says what works today with the keyboard alone, and what is missing.
 
 ## License
 
-The code is [GPL-3.0](LICENSE): use it, change it and share it, and if you distribute a modified version, publish its code under the same license. The name Lacrax and its logo are not part of it: a modified version needs its own.
+The code is [GPL-3.0](LICENSE): use it, change it and share it, and if you distribute a modified version, publish its code under the same license. The name Lacrax and its logo are not part of it: a modified version needs its own. [What you can do with them](TRADEMARK.md).
 
 Lacrax is an independent project. Claude and Claude Code are trademarks of Anthropic, which neither takes part in it nor endorses it.

@@ -1,0 +1,15 @@
+name: Question
+description: Something about Lacrax that is not clear
+labels: ['question']
+body:
+  - type: textarea
+    id: question
+    attributes:
+      label: What you want to know
+      description: What you are trying to do helps more than the name of a button.
+    validations:
+      required: true
+  - type: textarea
+    id: tried
+    attributes:
+      label: What you have tried or read
