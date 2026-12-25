@@ -255,6 +255,12 @@ export async function open({ home, complaints }, size) {
       await sleep(300);
       return app.place();
     },
+    // Whole, from its header to its dock, and with its end in sight if it is a conversation
+    fits: () =>
+      page.run(`
+        const talk = document.querySelector('main div[tabindex="-1"]');
+        const isAtEnd = !talk || talk.scrollHeight - talk.scrollTop - talk.clientHeight < 60;
+        return isAtEnd && document.querySelector('main').getBoundingClientRect().bottom <= innerHeight;`),
     shows: (text) => page.run(`return document.body.innerText.includes(${JSON.stringify(text)})`),
     ask: (command, args = {}) =>
       page.run(

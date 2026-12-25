@@ -32,6 +32,7 @@ export function ResizeHandle({
       aria-valuenow={value}
       aria-valuemin={min}
       aria-valuemax={max}
+      data-dragging={dragging || undefined}
       className={classes(styles.handle, dragging && styles.dragging)}
       onKeyDown={(e) => {
         const d = { ArrowLeft: -16, ArrowRight: 16 }[e.key];

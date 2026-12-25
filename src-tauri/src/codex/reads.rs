@@ -402,11 +402,11 @@ pub fn is_inside(copy: &Path, from: &Path, path: &str) -> bool {
     real.zip(copy.canonicalize().ok()).is_some_and(|(real, copy)| real.starts_with(copy))
 }
 
-/// What a task can read without asking: its copy and, with an agent, the skills it was given.
+/// What a task can read without asking: its copy, and the folders it was given.
 pub struct Reach<'a> {
     pub copy: &'a Path,
-    /// By its real name when the turn began.
-    pub skills: Option<PathBuf>,
+    /// The skills of its agent, and what the person attached. By their real names at the start.
+    pub given: &'a [PathBuf],
     /// Where the command would run.
     pub from: &'a Path,
 }
@@ -414,13 +414,13 @@ pub struct Reach<'a> {
 impl Reach<'_> {
     fn has(&self, takes: Takes, path: &str) -> bool {
         // Never for git: given a file that is not of the copy, it looks at other repositories.
-        let skills = self.skills.as_deref().filter(|_| takes == Place);
+        let given = self.given.iter().filter(|_| takes == Place);
         // Changed for a link, what it leads to is not what the person gave it.
-        let skills = skills.filter(|s| s.canonicalize().is_ok_and(|real| real == *s));
+        let given = given.filter(|s| s.canonicalize().is_ok_and(|real| real == **s));
         // PowerShell takes "[" as a pattern, which could be hiding a link.
         !path.contains('[')
             && std::iter::once(self.copy)
-                .chain(skills)
+                .chain(given.map(PathBuf::as_path))
                 .any(|folder| is_inside(folder, self.from, path))
     }
 }
@@ -552,11 +552,11 @@ mod tests {
     }
 
     fn reads(script: &str, from: &Path, copy: &Path) -> bool {
-        is_plain_read(script, &Reach { copy, skills: None, from }, true)
+        is_plain_read(script, &Reach { copy, given: &[], from }, true)
     }
 
     fn alone(line: &str, copy: &Path) -> bool {
-        only_reads(line, &Reach { copy, skills: None, from: copy }, true)
+        only_reads(line, &Reach { copy, given: &[], from: copy }, true)
     }
 
     #[test]
@@ -734,8 +734,8 @@ mod tests {
         fs::write(skills.join("post/SKILL.md"), "").unwrap();
         let of = |path: &str| crew.join(path).display().to_string();
         let reads_from = |from: &Path, skills: Option<PathBuf>, script: &str| {
-            let skills = skills.and_then(|s| s.canonicalize().ok());
-            is_plain_read(script, &Reach { copy: &copy, skills, from }, true)
+            let given: Vec<_> = skills.iter().filter_map(|s| s.canonicalize().ok()).collect();
+            is_plain_read(script, &Reach { copy: &copy, given: &given, from }, true)
         };
         let reads = |script: &str| reads_from(&copy, Some(skills.clone()), script);
         let (post, all) = (of("skills/post/SKILL.md"), of("skills"));
@@ -773,7 +773,8 @@ mod tests {
         let (place, copy) = copy();
         let skills = place.join("crew/skills");
         fs::create_dir_all(&skills).unwrap();
-        let reach = Reach { copy: &copy, skills: skills.canonicalize().ok(), from: &copy };
+        let given = [skills.canonicalize().unwrap()];
+        let reach = Reach { copy: &copy, given: &given, from: &copy };
         let secret = format!("Get-Content '{}'", skills.join("secret.txt").display());
         assert!(is_plain_read(&secret, &reach, true), "a file that is not there yet");
         fs::remove_dir(&skills).unwrap();

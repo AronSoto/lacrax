@@ -6,7 +6,7 @@
 <h3 align="center">The agent does the work. You place the last piece.</h3>
 
 <p align="center">
-  A desktop app that gathers in one inbox what your Claude Code and Codex agents need from you:<br />
+  A desktop app that gathers in one place what your Claude Code and Codex agents need from you:<br />
   permissions, questions and reviews. Meanwhile, get on with your own work.
 </p>
 
@@ -23,9 +23,9 @@
 
 ## How it works
 
-1. **You ask.** Write what you need or paste a screenshot, and pick an AI and a model. With no project it is a chat. With one, it is a task.
+1. **You ask.** Write what you need, attach files or a folder, and pick an AI and a model. With no project it is a chat. With one, it is a task.
 2. **A task works on its own copy.** Each agent gets its own worktree and branch, so several at once never collide. When you close the task, its work stays in the branch and the copy is deleted.
-3. **It waits for you.** When it needs something, it shows up in your inbox. The others keep going.
+3. **It waits for you.** When it needs something, its task is marked wherever you are in Lacrax. The others keep going.
 4. **You decide.** Approve, answer or correct, and the next one that waits opens on its own.
 5. **You keep it or not.** Merge its changes into your branch, ready for you to read and commit, create a PR on GitHub, or discard them.
 

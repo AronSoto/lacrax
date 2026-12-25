@@ -1,14 +1,23 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { expect, test, vi } from 'vitest';
 import { AppContext, type AppValue } from '@lacrax/app/context';
 import type { Prompt } from '@lacrax/lib/api';
-import { aiInfo, emptyPrompt } from '@lacrax/test/backend';
+import { aiInfo, backend, emptyPrompt } from '@lacrax/test/backend';
 import { toProblem } from '@lacrax/utils/problems';
 import { Composer } from './Composer';
 
-function open(only?: 'text' | 'images') {
+const looked = {
+  images: [{ mime: 'image/png', data: 'AAAA' }],
+  attached: [
+    { name: 'invoice.pdf', path: 'C:/own/invoice.pdf', is_folder: false },
+    { name: 'brand', path: 'C:/own/brand', is_folder: true },
+  ],
+};
+
+function open(only?: 'text' | 'files') {
+  const rust = backend({ look_at: looked });
   const send = vi.fn();
   const problems: string[] = [];
   let written: Prompt = emptyPrompt;
@@ -41,7 +50,7 @@ function open(only?: 'text' | 'images') {
   render(<Holder />);
   const field = screen.getByRole<HTMLTextAreaElement>('textbox');
   const paste = (...files: File[]) => fireEvent.paste(field, { clipboardData: { files } });
-  return { send, problems, field, paste, prompt: () => written, person: userEvent.setup() };
+  return { rust, send, problems, field, paste, prompt: () => written, person: userEvent.setup() };
 }
 const png = (size = 3) => new File([new Uint8Array(size)], 'a.png', { type: 'image/png' });
 
@@ -72,7 +81,7 @@ test('where only text goes, an image is not taken', async () => {
   paste(png());
   await new Promise((done) => setTimeout(done, 50));
   expect(prompt().images).toEqual([]);
-  expect(screen.queryByRole('button', { name: 'Attach an image' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Attach' })).toBeNull();
 });
 
 test('a pasted image is attached, and can be taken out', async () => {
@@ -82,6 +91,48 @@ test('a pasted image is attached, and can be taken out', async () => {
   expect(prompt().images).toEqual([{ mime: 'image/png', data: 'AAAA' }]);
   await person.click(screen.getByRole('button', { name: 'Remove image 1' }));
   expect(prompt().images).toEqual([]);
+});
+
+test('files and folders are chosen in Windows, told apart, and can be taken out', async () => {
+  const { rust, prompt, person, field } = open();
+  const paths = ['C:/own/a.png', 'C:/own/invoice.pdf', 'C:/own/brand'];
+  rust.answer('plugin:dialog|open', paths);
+  // What is written while they are read is not lost
+  rust.answer('look_at', async () => {
+    fireEvent.change(field, { target: { value: 'Meanwhile' } });
+    return looked;
+  });
+  await person.click(screen.getByRole('menuitem', { name: /^Images and files/ }));
+  const list = within(await screen.findByRole('list', { name: 'Attached' }));
+  expect(rust.asked('look_at')).toEqual([{ paths }]);
+  expect(list.getAllByRole('listitem').map((x) => x.textContent)).toEqual([
+    'invoice.pdf',
+    'brandread only',
+  ]);
+  expect(prompt()).toMatchObject({ text: 'Meanwhile', ...looked });
+  await person.click(list.getByRole('button', { name: 'Remove invoice.pdf' }));
+  expect(prompt().attached.map((x) => x.name)).toEqual(['brand']);
+  rust.answer('plugin:dialog|open', null);
+  await person.click(screen.getByRole('menuitem', { name: /^A folder/ }));
+  expect(rust.asked('plugin:dialog|open').at(-1)).toMatchObject({ options: { directory: true } });
+  expect(rust.asked('look_at')).toHaveLength(1);
+});
+
+test('what is dropped on the window is attached, only where it can be', async () => {
+  const { rust, prompt, field } = open();
+  await rust.tell('tauri://drag-enter', { paths: ['C:/own/brand'] });
+  expect(field.placeholder).toBe('Drop it to attach it');
+  await rust.tell('tauri://drag-drop', { paths: ['C:/own/brand'] });
+  await waitFor(() => expect(prompt().attached).toHaveLength(2));
+  expect(field.placeholder).toBe('Write');
+});
+
+test('where only text goes, what is dropped is not taken', async () => {
+  const { rust, field } = open('text');
+  await rust.tell('tauri://drag-enter', { paths: ['C:/own/brand'] });
+  await rust.tell('tauri://drag-drop', { paths: ['C:/own/brand'] });
+  expect(field.placeholder).toBe('Write');
+  expect(rust.asked('look_at')).toEqual([]);
 });
 
 test('what Claude cannot read is refused before sending it', async () => {

@@ -1,20 +1,12 @@
 import { createContext, useContext } from 'react';
-import type {
-  Agent,
-  AppState,
-  ExternalSession,
-  Github,
-  Project,
-  Settings,
-  Task,
-} from '@lacrax/lib/api';
+import type { Agent, AppState, Github, Project, Settings, Task } from '@lacrax/lib/api';
 import type { AiInfo } from '@lacrax/utils/ais';
 import type { Problem } from '@lacrax/utils/problems';
 import type { Group, ViewName } from '@lacrax/utils/queue';
 
 export type TabName = 'conversation' | 'changes' | 'files';
-// The parts of the sidebar that fold on their own.
-export type SectionName = 'chats' | 'agents' | 'projects' | 'elsewhere';
+// The parts of the sidebar that fold on their own, and each project in it.
+export type SectionName = 'agents' | 'projects' | 'chats' | `project ${string}`;
 
 // The program of GitHub on this PC, asked only when something needs it.
 export interface GithubCheck {
@@ -27,7 +19,6 @@ export interface GithubCheck {
 export interface AppValue extends AppState {
   ais: AiInfo[];
   github: GithubCheck;
-  externalSessions: ExternalSession[];
   theme: 'dark' | 'light';
   // The sidebar is only its icons: the person chose it, or the window is narrow.
   folded: boolean;
@@ -44,8 +35,10 @@ export interface AppValue extends AppState {
   // Where a chat or a task begins, with its box ready to write.
   goHome: () => void;
   openPlace: (view: 'agent' | 'project', id: string) => void;
-  // From anywhere: it changes the list if the task is not in it.
-  openTask: (id: string, tab?: TabName) => void;
+  // From anywhere: the task, or the chat, with the whole sheet.
+  openTask: (id: string) => void;
+  // In the page that is open, next to its list. With a tab, that part of it.
+  showTask: (id: string, tab?: TabName) => void;
   // This one is settled: opens the next one that waits, unless the person already left it.
   goOn: (from: string) => void;
   // The task that has just been done, whose work can go to the folder of the person. Empty: none.

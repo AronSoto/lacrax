@@ -2,9 +2,8 @@
 
 use crate::{
     ai::{self, Account, Ai, Limit, permissions},
-    claude,
     common::{Log, Problem, Reason, Res, lock},
-    db::{Agent, Db, Project, SavedTask, Settings, Status, Task, Turn},
+    db::{Agent, Attached, Db, Project, SavedTask, Settings, Status, Task, Turn},
     git,
 };
 use serde::{Deserialize, Serialize};
@@ -21,6 +20,7 @@ use std::{
 use uuid::Uuid;
 
 mod agents;
+mod attached;
 mod chats;
 mod conversation;
 mod copies;
@@ -30,6 +30,7 @@ mod turns;
 mod watch;
 
 pub use agents::{AgentPage, FileEdit, ProjectPage, Suggestion, Talk};
+pub use attached::{Looked, look_at};
 use conversation::Readers;
 pub use copies::Loss;
 pub use pulls::{ProjectRepo, PullCheck, PullOffer};
@@ -77,7 +78,7 @@ pub struct Review {
     pub summary: String,
 }
 
-#[derive(Deserialize, Clone, Debug)]
+#[derive(Serialize, Deserialize, Clone, Debug)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 pub struct ImageAttachment {
     pub mime: String,
@@ -90,6 +91,8 @@ pub struct ImageAttachment {
 pub struct Prompt {
     pub text: String,
     pub images: Vec<ImageAttachment>,
+    /// Files and folders of the person. Only their paths count.
+    pub attached: Vec<Attached>,
     /// Only for a new task: one that goes on keeps its own.
     pub ai: Ai,
     /// The same: who does it, if it is not the AI as it comes.
@@ -380,15 +383,6 @@ impl Engine {
     fn lock_step(&self) -> MutexGuard<'_, ()> {
         lock(&self.step)
     }
-
-    /// Claude sessions opened outside Lacrax.
-    pub fn external_sessions(&self) -> Res<Vec<claude::ExternalSession>> {
-        let own: Vec<String> = self.db().tasks()?.into_iter().map(|t| t.session).collect();
-        Ok(claude::external_sessions(&self.program(Ai::Claude)?)?
-            .into_iter()
-            .filter(|s| is_elsewhere(s, &own, &self.home))
-            .collect())
-    }
 }
 
 /// Whether an AI lets anything through, as its tasks found out.
@@ -412,11 +406,6 @@ fn kept(ai: Ai, what: &'static str) -> &'static str {
     }
 }
 
-/// Neither a task of Lacrax nor the Claude it asks for the account, which runs in its folder.
-fn is_elsewhere(s: &claude::ExternalSession, own: &[String], home: &Path) -> bool {
-    !own.contains(&s.session) && ai::relative_path(&home.to_string_lossy(), &s.folder) != "."
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -430,21 +419,6 @@ mod tests {
         let reopened = || open().load_state().unwrap().reopen;
         assert_eq!(reopened().as_deref(), Some("a-task"));
         assert_eq!(reopened(), None);
-    }
-
-    #[test]
-    fn what_lacrax_opens_is_not_a_session_from_elsewhere() {
-        let is_elsewhere = |session: &str, folder: &str| {
-            let s = claude::ExternalSession {
-                folder: folder.into(),
-                status: "busy".into(),
-                session: session.into(),
-            };
-            super::is_elsewhere(&s, &["mine".into()], Path::new("C:\\Users\\a\\.lacrax"))
-        };
-        assert!(is_elsewhere("other", "C:/repos/shop"));
-        assert!(!is_elsewhere("mine", "C:/repos/shop"));
-        assert!(!is_elsewhere("other", "c:/users/a/.lacrax/"));
     }
 
     #[test]

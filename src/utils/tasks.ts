@@ -70,6 +70,7 @@ export const emptyPrompt = (
 ): Prompt => ({
   text: '',
   images: [],
+  attached: [],
   ai: o.ai,
   agent: '',
   model: o.model,
@@ -81,6 +82,7 @@ export const joinPrompts = (before: Prompt, after: Prompt): Prompt => ({
   ...before,
   text: [before.text, after.text].filter((text) => text.trim()).join('\n\n'),
   images: [...before.images, ...after.images],
+  attached: [...before.attached, ...after.attached],
 });
 
 // "claude-haiku-4-5-20251001" becomes "Haiku 4.5", and "gpt-6-luna", "GPT-6-Luna".
@@ -162,11 +164,7 @@ export function taskLine(t: T, x: Task, project: string): string {
       return x.doing ? doingLine(t, x.doing) : t`Thinking…`;
     case 'queued': {
       const [name, moment] = [aiNames[x.ai], formatMoment(x.starts_at)];
-      return waitsForLimit(x)
-        ? t`Waits for ${name} until ${moment}`
-        : isChat(x)
-          ? t`Waits its turn`
-          : t`Waits its turn in ${project}`;
+      return waitsForLimit(x) ? t`Waits for ${name} until ${moment}` : t`Starting…`;
     }
     case 'done':
     case 'cancelled': {

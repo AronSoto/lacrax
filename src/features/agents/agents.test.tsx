@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { App } from '@lacrax/app/App';
@@ -146,7 +146,7 @@ test('a proposal that is discarded leaves its page', async () => {
   rust.answer('load_state', state([task('running')]));
   await person.click(await (await card()).findByRole('button', { name: 'Discard' }));
   await rust.tell('tasks');
-  expect(await screen.findByRole('heading', { name: 'Inbox' })).toBeTruthy();
+  expect(await screen.findByRole('main', { name: 'Start' })).toBeTruthy();
 });
 
 test('what somebody changed by hand is approved again before it takes tasks', async () => {
@@ -291,7 +291,7 @@ test('one with nothing to leave out, or with its hook off, says nothing', async 
 test('who asks is said by its name, also when it was deleted', async () => {
   const tasks = [permission({ agent: 'mara' })];
   const { person } = await open({ tasks, agents: [agent({ is_gone: true })] });
-  await goTo(person, /^Inbox/);
+  await goTo(person, /^A task in permission/);
   expect(screen.getByText('Mara wants to run a command')).toBeTruthy();
   expect(screen.getByText('Mara with Opus 5.6, in shop, branch permission')).toBeTruthy();
   expect(side().queryByRole('button', { name: /^Mara/ })).toBeNull();
@@ -305,7 +305,7 @@ test('a task is kept to repeat it, and brings back its words, its project and it
     { projects, saved: [{ ...saved, ai: 'claude', agent: 'mara' }] },
     { create_task: task('queued'), conversation: [first, message({ text: 'Done' })] },
   );
-  await goTo(person, /^Inbox/);
+  await goTo(person, /^A task in running/);
   await person.click(screen.getByRole('button', { name: 'Save it to repeat it' }));
   await waitFor(() => expect(rust.asked('save_task')).toHaveLength(1));
   expect(rust.asked('save_task')[0]).toMatchObject({
@@ -369,9 +369,68 @@ test('a project tells what it brings, next to its tasks', async () => {
     { project: 'shop', file: '.claude/rules/styles.md' },
   ]);
   // A task of it opens without leaving the project
-  await person.click(screen.getByRole('button', { name: /A task in running/ }));
+  const list = within(screen.getByRole('navigation', { name: 'Tasks' }));
+  await person.click(list.getByRole('button', { name: /A task in running/ }));
   expect(screen.getByRole('main').querySelector('h1')!.textContent).toBe('A task in running');
   expect(screen.getByRole('heading', { name: 'Tasks in shop' })).toBeTruthy();
+});
+
+test('its name, its job and its face are of the person, also before it is created', async () => {
+  const draft = agent({ is_draft: true, is_waiting: true });
+  const { rust, person } = await open({ agents: [draft] }, { agent_page: proposal });
+  await goTo(person, /^Mara/);
+  await person.click((await page('Mara')).getByRole('button', { name: 'Personalize' }));
+  const look = dialog('Personalize Mara');
+  await person.clear(look.getByRole('textbox', { name: 'Name' }));
+  expect(look.getByRole<HTMLButtonElement>('button', { name: 'Save' }).disabled).toBe(true);
+  await person.type(look.getByRole('textbox', { name: 'Name' }), 'Vera');
+  const faces = within(look.getByRole('group', { name: 'Faces' }));
+  expect(faces.getByRole('button', { name: 'Face 1', pressed: true })).toBeTruthy();
+  await person.click(faces.getByRole('button', { name: 'Face 3' }));
+  // What is stepped goes on from the face that was chosen
+  const glasses = look.getByRole('group', { name: 'Glasses' });
+  await waitFor(() => expect(glasses.querySelector('output')!.textContent).not.toBe(''));
+  for (let i = 0; i < 6 && !/^2 of 5$/.test(glasses.querySelector('output')!.textContent); i++) {
+    const before = glasses.querySelector('output')!.textContent;
+    await person.click(look.getByRole('button', { name: 'Glasses: the next one' }));
+    await waitFor(() => expect(glasses.querySelector('output')!.textContent).not.toBe(before));
+  }
+  await person.click(look.getByRole('button', { name: 'Save' }));
+  const [saved] = rust.asked('set_agent_look');
+  expect(saved).toMatchObject({ agent: 'mara', name: 'Vera', job: 'Texts' });
+  expect(saved!.face).toMatch(/^mara-2 hair=\d+ glasses=2 beard=0$/);
+  expect(screen.queryByRole('dialog', { name: 'Personalize Mara' })).toBeNull();
+});
+
+test('choosing only its face leaves what its AI proposes meanwhile as it is', async () => {
+  const coming = agent({ is_draft: true, name: '', job: '', builder: 'claude' });
+  const { rust, person } = await open({ agents: [coming] });
+  await goTo(person, /^New agent/);
+  await person.click((await page('New agent')).getByRole('button', { name: 'Personalize' }));
+  rust.answer('load_state', state([], { agents: [agent({ is_draft: true })] }));
+  await rust.tell('tasks');
+  const look = dialog('Personalize Mara');
+  expect(look.getByRole<HTMLInputElement>('textbox', { name: 'Name' }).value).toBe('Mara');
+  await person.click(look.getByRole('button', { name: 'Face 3' }));
+  await person.click(look.getByRole('button', { name: 'Save' }));
+  expect(rust.asked('set_agent_look')).toMatchObject([{ name: 'Mara', job: 'Texts' }]);
+});
+
+test('while it is read, nobody says that an agent or a project has nothing', async () => {
+  let answer: (value: unknown) => void = () => {};
+  const late = () => new Promise((done) => (answer = done));
+  const { person } = await open({}, { agent_page: late, project_page: late });
+  await goTo(person, /^Mara/);
+  const its = await page('Mara');
+  expect(its.getByRole('status').textContent).toBe('Loading…');
+  expect(its.queryByText('There is nothing of it yet.')).toBeNull();
+  await act(async () => answer(agentPage({ pieces: [] })));
+  expect(await its.findByText('There is nothing of it yet.')).toBeTruthy();
+  await goTo(person, /^shop/);
+  const shop = await page('shop');
+  expect(shop.getByText('Loading…')).toBeTruthy();
+  await act(async () => answer({ pieces: [], branch: 'develop' }));
+  expect(await shop.findByText('It tells nothing to the agents yet')).toBeTruthy();
 });
 
 test('deleting an agent says what stays, and at first keeps it', async () => {
@@ -379,7 +438,7 @@ test('deleting an agent says what stays, and at first keeps it', async () => {
   await goTo(person, /^Mara/);
   await person.click((await page('Mara')).getByRole('button', { name: 'Delete the agent…' }));
   const ask = dialog('Delete Mara');
-  expect(ask.getByText(/The tasks it did stay in the history/)).toBeTruthy();
+  expect(ask.getByText(/The tasks it did stay in their projects/)).toBeTruthy();
   await person.click(ask.getByRole('button', { name: 'Keep it' }));
   expect(rust.asked('delete_agent')).toEqual([]);
   await person.click((await page('Mara')).getByRole('button', { name: 'Delete the agent…' }));
@@ -442,7 +501,7 @@ test('what was written for an agent that is gone goes to the AI, with its own pe
   await goTo(person, /^New chat/);
   await chooseMara(person);
   await person.type(start().getByRole('textbox'), 'The news');
-  await goTo(person, /^Inbox/);
+  await goTo(person, /^shop/);
   const agents = [{ ...mayEdit, is_gone: true }];
   rust.answer('load_state', state([task('running')], { ...only, agents }));
   await rust.tell('tasks');

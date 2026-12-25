@@ -1,0 +1,50 @@
+@layer ui {
+  .popover {
+    inset: auto;
+    width: 300px;
+    /* With its margins: what does not fit on either side stays on the smaller one. */
+    max-height: min(70vh, 100% - 12px);
+    margin: 6px 0;
+    padding: 6px;
+    border: 0;
+    border-radius: var(--radius-l);
+    background: var(--panel);
+    color: inherit;
+    box-shadow: var(--shadow-l);
+    overflow-y: auto;
+    position-area: bottom span-right;
+    /* To where there is more room: over the box of a task, and under the name of an agent. */
+    position-try:
+      most-height flip-block,
+      flip-inline,
+      flip-block flip-inline;
+    /* It leaves as it came, from the side of its button. */
+    opacity: 0;
+    transform: translateY(-4px) scale(var(--small));
+    transition:
+      opacity var(--fast),
+      transform var(--base) var(--ease),
+      overlay var(--base) allow-discrete,
+      display var(--base) allow-discrete;
+  }
+  .popover[data-side='end'] {
+    position-area: bottom span-left;
+  }
+  .popover[data-side='above'] {
+    position-area: top span-right;
+    transform: translateY(4px) scale(var(--small));
+  }
+  .popover:popover-open {
+    opacity: 1;
+    transform: none;
+  }
+  @starting-style {
+    .popover:popover-open {
+      opacity: 0;
+      transform: translateY(-4px) scale(var(--small));
+    }
+    .popover[data-side='above']:popover-open {
+      transform: translateY(4px) scale(var(--small));
+    }
+  }
+}

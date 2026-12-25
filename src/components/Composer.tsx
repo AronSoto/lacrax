@@ -1,11 +1,14 @@
 import { useT } from '@verbaly/react';
-import { Paperclip, X } from 'lucide-react';
-import { type ClipboardEvent, type ReactNode, useRef } from 'react';
+import { X } from 'lucide-react';
+import { type ClipboardEvent, type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 import { useApp } from '@lacrax/app/context';
 import { IconButton } from '@lacrax/components/ui/IconButton';
-import type { ImageAttachment, Prompt } from '@lacrax/lib/api';
+import { useBackendEvent } from '@lacrax/hooks/useBackendEvent';
+import { api, type ImageAttachment, type Prompt } from '@lacrax/lib/api';
 import { classes } from '@lacrax/utils/classes';
 import type { Problem } from '@lacrax/utils/problems';
+import { AttachedList } from './AttachedList';
+import { AttachMenu } from './AttachMenu';
 import { ModelMenu } from './ModelMenu';
 import styles from './Composer.module.css';
 
@@ -45,8 +48,8 @@ export function Composer({
   label: string;
   placeholder: string;
   note?: string;
-  // What it takes, if not everything: text, or also images but with no options.
-  only?: 'text' | 'images';
+  // What it takes, if not everything: text, or also what is attached but with no options.
+  only?: 'text' | 'files';
   tall?: boolean;
   // Agents can be chosen too, and where it works.
   crew?: boolean;
@@ -56,31 +59,47 @@ export function Composer({
 }) {
   const app = useApp();
   const t = useT();
-  const fileInput = useRef<HTMLInputElement>(null);
-  const attach = (files: Iterable<File>) => {
-    if (only === 'text') return;
-    void app.run(async () => {
-      const f = [...files];
-      if (f.some((x) => !IMAGE_TYPES.includes(x.type))) throw problem('image_type');
-      if (f.some((x) => x.size > MAX_BYTES)) throw problem('image_too_big');
-      onChange({ ...prompt, images: [...prompt.images, ...(await Promise.all(f.map(readImage)))] });
+  const [isOver, setOver] = useState(false);
+  // Reading what is attached takes a moment, and meanwhile the person goes on writing.
+  const latest = useRef(prompt);
+  useLayoutEffect(() => {
+    latest.current = prompt;
+  });
+  const add = ({ images = [], attached = [] }: Partial<Prompt>) => {
+    const now = latest.current;
+    onChange({
+      ...now,
+      images: [...now.images, ...images],
+      attached: [...now.attached, ...attached],
     });
   };
+  const attach = (paths: string[]) => void app.run(async () => add(await api.lookAt(paths)));
+  // What is pasted has no path: only an image can come like this.
+  const paste = (files: File[]) => {
+    if (only === 'text') return;
+    void app.run(async () => {
+      if (files.some((x) => !IMAGE_TYPES.includes(x.type))) throw problem('image_type');
+      if (files.some((x) => x.size > MAX_BYTES)) throw problem('image_too_big');
+      add({ images: await Promise.all(files.map(readImage)) });
+    });
+  };
+  // What is dropped comes from Lacrax and not from the page. Under a dialog, it is not for here.
+  const takes = () => only !== 'text' && !document.querySelector('dialog[open]');
+  useBackendEvent('tauri://drag-enter', () => setOver(takes()));
+  useBackendEvent('tauri://drag-leave', () => setOver(false));
+  useBackendEvent<{ paths: string[] }>('tauri://drag-drop', ({ paths }) => {
+    setOver(false);
+    if (takes() && paths.length) attach(paths);
+  });
   const onPaste = (e: ClipboardEvent) => {
     const f = [...e.clipboardData.files];
     if (f.length) {
       e.preventDefault();
-      attach(f);
+      paste(f);
     }
   };
   return (
-    <div
-      onDragOver={(e) => e.preventDefault()}
-      onDrop={(e) => {
-        e.preventDefault();
-        attach(e.dataTransfer.files);
-      }}
-    >
+    <div className={classes(isOver && styles.over)}>
       {prompt.images.length > 0 && (
         <div className={styles.images}>
           {prompt.images.map((image, i) => {
@@ -101,10 +120,17 @@ export function Composer({
           })}
         </div>
       )}
+      <AttachedList
+        attached={prompt.attached}
+        className={styles.attached}
+        onRemove={(at) =>
+          onChange({ ...prompt, attached: prompt.attached.filter((_, i) => i !== at) })
+        }
+      />
       <textarea
         className={classes(styles.text, tall && styles.tall)}
         aria-label={label}
-        placeholder={placeholder}
+        placeholder={isOver ? t`Drop it to attach it` : placeholder}
         value={prompt.text}
         onPaste={onPaste}
         onChange={(e) => onChange({ ...prompt, text: e.target.value })}
@@ -118,24 +144,7 @@ export function Composer({
       <div className={styles.toolbar}>
         {before}
         {before && <span className="grow" />}
-        {only !== 'text' && (
-          <>
-            <input
-              ref={fileInput}
-              type="file"
-              hidden
-              multiple
-              accept={IMAGE_TYPES.join()}
-              onChange={(e) => {
-                attach(e.target.files ?? []);
-                e.target.value = '';
-              }}
-            />
-            <IconButton name={t`Attach an image`} onClick={() => fileInput.current?.click()}>
-              <Paperclip size={16} />
-            </IconButton>
-          </>
-        )}
+        {only !== 'text' && <AttachMenu onChoose={attach} />}
         {place}
         {!only && (
           <ModelMenu prompt={prompt} note={note} crew={crew} keepsAi={!!note} onChange={onChange} />

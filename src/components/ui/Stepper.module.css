@@ -1,0 +1,13 @@
+@layer ui {
+  .stepper {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .value {
+    min-width: 84px;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+  }
+}

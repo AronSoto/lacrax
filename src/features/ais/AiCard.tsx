@@ -1,9 +1,11 @@
 import { useT } from '@verbaly/react';
-import { LoaderCircle, RefreshCw } from 'lucide-react';
+import { LoaderCircle } from 'lucide-react';
 import { useApp } from '@lacrax/app/context';
 import { AiOrb } from '@lacrax/components/AiOrb';
 import { Button } from '@lacrax/components/ui/Button';
+import { CheckIcon } from '@lacrax/components/ui/CheckIcon';
 import { IconButton } from '@lacrax/components/ui/IconButton';
+import { Bone, Skeleton } from '@lacrax/components/ui/Skeleton';
 import { useNow } from '@lacrax/hooks/useNow';
 import { api } from '@lacrax/lib/api';
 import { type AiInfo, aiNames, aiState, planName, programNames } from '@lacrax/utils/ais';
@@ -46,6 +48,12 @@ export function AiCard({ ai }: { ai: AiInfo }) {
         )}
       </header>
       <div className={styles.body}>
+        {!account && !problem && (
+          <Skeleton name={t`Checking…`} className={styles.coming}>
+            <Bone width="38%" />
+            <Bone width="100%" height={5} />
+          </Skeleton>
+        )}
         {!missing &&
           !signedOut &&
           ai.limits.map((x) => <LimitMeter key={x.kind + x.scope} limit={x} />)}
@@ -106,7 +114,7 @@ function Foot({ ai }: { ai: AiInfo }) {
       </span>
       {ai.isOld && (
         <Button disabled={ai.updating} onClick={() => void ai.update()}>
-          {ai.updating && <LoaderCircle size={14} className="spin" aria-hidden />}
+          {ai.updating && <LoaderCircle size={14} className="spin brief" aria-hidden />}
           {ai.updating ? t`Updating…` : t`Update`}
         </Button>
       )}
@@ -116,7 +124,7 @@ function Foot({ ai }: { ai: AiInfo }) {
         disabled={ai.checking}
         onClick={() => void ai.refresh()}
       >
-        <RefreshCw size={14} className={ai.checking ? 'spin' : undefined} />
+        <CheckIcon isOn={ai.checking} isBad={!!ai.error} />
       </IconButton>
     </footer>
   );

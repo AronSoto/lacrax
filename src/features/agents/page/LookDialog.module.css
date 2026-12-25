@@ -1,0 +1,62 @@
+.look h3 {
+  font-size: var(--text-s);
+  font-weight: 500;
+  color: var(--muted);
+}
+.who {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.fields {
+  flex: 1;
+  display: grid;
+  gap: 10px;
+}
+.title {
+  display: flex;
+  align-items: center;
+  margin-top: 6px;
+}
+.faces {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(60px, 1fr));
+  gap: 6px;
+}
+.one {
+  display: grid;
+  place-items: center;
+  padding: 4px;
+  border: 0;
+  border-radius: 18px;
+  background: transparent;
+  transition: background var(--fast);
+}
+.one:hover {
+  background: var(--hover);
+}
+.one[aria-pressed='true'] {
+  box-shadow: 0 0 0 2px var(--text);
+}
+.parts {
+  display: grid;
+  gap: 2px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .now {
+    animation: put-on var(--base) var(--ease);
+  }
+  .faces {
+    animation: come var(--base);
+  }
+}
+@keyframes put-on {
+  from {
+    transform: scale(0.94);
+  }
+}
+@keyframes come {
+  from {
+    opacity: 0;
+  }
+}

@@ -48,6 +48,8 @@ pub struct TrayWords {
     pub tip: String,
     /// "dark" or "light": that of Lacrax, which may not be the one of Windows.
     pub theme: String,
+    /// The one they are written in, for a screen reader to choose its voice.
+    pub language: String,
     /// How many tasks wait for the person. Empty with none, and then the icon has no piece.
     pub waiting: String,
     pub open: String,

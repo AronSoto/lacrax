@@ -1,0 +1,24 @@
+.list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.list li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 280px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: var(--radius);
+  background: var(--panel-hover);
+  box-shadow: var(--shadow-s);
+}
+.list small {
+  font-size: var(--text-s);
+}
+.remove {
+  width: 24px;
+  height: 24px;
+  margin-right: -7px;
+}

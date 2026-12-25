@@ -153,6 +153,13 @@ fn with(files: &Files, proposal: Option<&Proposal>) -> Files {
     files
 }
 
+const LONGEST: usize = 40;
+
+/// In one line, and short enough for the sidebar.
+fn clean(s: &str, most: usize) -> String {
+    ai::truncate_text(s.lines().next().unwrap_or_default().trim(), most)
+}
+
 fn or<'a>(new: &'a str, old: &'a str) -> &'a str {
     if new.trim().is_empty() { old } else { new.trim() }
 }
@@ -163,7 +170,8 @@ fn edits(a: &Agent, files: &Files, p: &Proposal) -> Vec<FileEdit> {
         [name, job, about].into_iter().filter(|x| !x.is_empty()).collect::<Vec<_>>().join("\n")
     };
     let before = about(&a.name, &a.job, &a.about);
-    let after = about(or(&p.name, &a.name), or(&p.job, &a.job), or(&p.about, &a.about));
+    let [name, job, words] = a.after(p);
+    let after = about(name, job, words);
     if !a.is_draft && before != after {
         all.push(FileEdit { file: String::new(), lines: diff_lines(&before, &after) });
     }
@@ -254,6 +262,7 @@ impl Engine {
             seconds: 60,
             rules: BUILDING,
             plugin: None,
+            reads: &[],
             only_answers: true,
         };
         let (pid, started_at) = p.ai.launch(&program, &self.program, &launch)?;
@@ -357,12 +366,9 @@ impl Engine {
         let files = self.files_of(a)?;
         let mut all = a.proposal.clone().unwrap_or_default();
         all.id = id.into();
-        let clean = |s: &str, most: usize| {
-            ai::truncate_text(s.lines().next().unwrap_or_default().trim(), most)
-        };
         for (old, new, most) in [
-            (&mut all.name, &draft.name, 40),
-            (&mut all.job, &draft.job, 40),
+            (&mut all.name, &draft.name, LONGEST),
+            (&mut all.job, &draft.job, LONGEST),
             (&mut all.about, &draft.about, 300),
         ] {
             *old = clean(or(new, old), most);
@@ -370,7 +376,7 @@ impl Engine {
         all.files.extend(draft.files);
         all.files.retain(|path, text| files.get(path) != text.as_ref());
         plugin::check(&with(&files, Some(&all)))?;
-        if a.is_draft && all.name.is_empty() {
+        if a.is_draft && a.after(&all)[0].is_empty() {
             return Err(Reason::AgentUnclear.into());
         }
         let is_nothing = !a.is_draft && edits(a, &files, &all).is_empty();
@@ -449,9 +455,8 @@ impl Engine {
             return Err(Reason::AgentChanged.into());
         }
         if let Some(p) = &pending {
-            agent.name = or(&p.name, &agent.name).into();
-            agent.job = or(&p.job, &agent.job).into();
-            agent.about = or(&p.about, &agent.about).into();
+            let [name, job, about] = agent.after(p).map(str::to_owned);
+            (agent.name, agent.job, agent.about) = (name, job, about);
             let folder = self.agent_folder(id);
             plugin::save(&folder, &files, &turns::slug(&agent.name), &agent.about)?;
         }
@@ -488,6 +493,24 @@ impl Engine {
             // Something that has it open does not bring it back: nobody can choose it.
             let _ = fs::remove_dir_all(self.agent_folder(id));
         }
+        (self.notify)(Event::Tasks);
+        Ok(())
+    }
+
+    /// How the person sees it: what it is called, what it is for and its face.
+    pub fn set_agent_look(&self, id: &str, name: &str, job: &str, face: &str) -> Res<()> {
+        let _step = self.lock_step();
+        let mut agent = self.live_agent(id)?;
+        let before = (agent.name.clone(), agent.job.clone());
+        (agent.name, agent.job) = (clean(or(name, &before.0), LONGEST), clean(job, LONGEST));
+        agent.face = ai::truncate_text(or(face, &agent.face), 200);
+        agent.is_named |= before != (agent.name.clone(), agent.job.clone());
+        if !agent.is_draft && before.0 != agent.name {
+            // Its skills are called after it.
+            let files = self.files_of(&agent)?;
+            plugin::save(&self.agent_folder(id), &files, &turns::slug(&agent.name), &agent.about)?;
+        }
+        self.db().set_agent_look(&agent)?;
         (self.notify)(Event::Tasks);
         Ok(())
     }
@@ -655,9 +678,14 @@ fn request(a: &Agent, files: &Files, told: &[AgentTurn], text: &str) -> String {
         all.push_str("The agent does not exist yet: propose it whole.\n");
     } else {
         let p = a.proposal.clone().unwrap_or_default();
-        let (name, job, about) = (or(&p.name, &a.name), or(&p.job, &a.job), or(&p.about, &a.about));
+        let [name, job, about] = a.after(&p);
         let now = write_draft(name, job, about, files);
         all.push_str(&format!("The agent as it is now:\n{now}"));
+    }
+    if a.is_named {
+        for (what, own) in [("name", &a.name), ("job", &a.job)].iter().filter(|x| !x.1.is_empty()) {
+            all.push_str(&format!("\nThe person chose its {what}, {own}: keep it.\n"));
+        }
     }
     if !told.is_empty() {
         all.push_str("\nWhat was said before:\n");

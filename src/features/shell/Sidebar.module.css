@@ -4,7 +4,13 @@
   flex-direction: column;
   gap: 14px;
   padding: 4px 10px 10px;
-  overflow-y: auto;
+  overflow: hidden auto;
+  white-space: nowrap;
+  transition: width var(--slow) var(--ease);
+}
+/* Dragged, it goes with the mouse. */
+.sidebar:has(+ [data-dragging]) {
+  transition: none;
 }
 .sidebar > * {
   flex: none;
@@ -30,13 +36,6 @@
   font-weight: 500;
   color: var(--muted);
 }
-.session {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 28px;
-  padding: 0 10px;
-}
 .working {
   flex: none;
   width: 7px;
@@ -47,30 +46,16 @@
 .none {
   padding: 0 10px;
 }
-.initial {
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  border-radius: 7px;
-  background: var(--selected);
-  font-size: 11px;
-  font-weight: 600;
-}
+/* Folded, each icon stays where it was: only what it says goes away. */
 .sidebar[data-folded] {
-  width: 60px;
+  width: 56px;
   scrollbar-width: none;
 }
 .sidebar[data-folded] button {
-  position: relative;
-  justify-content: center;
+  gap: 0;
   width: 100%;
-  min-height: 36px;
-  padding: 0;
+  padding-inline: 6px;
 }
-.sidebar[data-folded] .waiting {
-  position: absolute;
-  top: 1px;
-  right: 4px;
-  font-size: 11px;
+.sidebar[data-folded] button > svg {
+  margin-inline: 4px;
 }

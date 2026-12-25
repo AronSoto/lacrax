@@ -1,0 +1,14 @@
+.line {
+  align-items: flex-start;
+  padding: 8px 10px;
+}
+.line > svg {
+  margin-top: 1px;
+}
+.line b,
+.line small {
+  display: block;
+}
+.line b {
+  font-weight: 500;
+}

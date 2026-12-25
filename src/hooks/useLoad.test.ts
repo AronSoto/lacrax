@@ -10,9 +10,9 @@ function pending() {
   return { waiting, load };
 }
 
-function open(first: string) {
+function open(first: string, as?: string) {
   const { waiting, load } = pending();
-  const hook = renderHook(({ key }) => useLoad(key, () => load(key)), {
+  const hook = renderHook(({ key }) => useLoad(key, () => load(key), as), {
     initialProps: { key: first },
   });
   return { waiting, ...hook };
@@ -36,6 +36,20 @@ test('the late answer of another task is never shown', async () => {
   expect(waiting[1]!.key).toBe('b');
   await act(async () => waiting[1]!.answer('files of b'));
   expect(result.current.data).toBe('files of b');
+});
+
+test('what was seen before is there at once, and only where that is asked for', async () => {
+  const first = open('a', 'files');
+  await act(async () => first.waiting[0]!.answer('files of a'));
+  first.unmount();
+  const again = open('a', 'files');
+  expect(again.result.current.data).toBe('files of a');
+  // It is asked for all the same
+  await act(async () => again.waiting[0]!.answer('newer files of a'));
+  expect(again.result.current.data).toBe('newer files of a');
+  // The same key is another thing under another name, and with none nothing is kept
+  expect(open('a', 'words').result.current.data).toBeUndefined();
+  expect(open('a').result.current.data).toBeUndefined();
 });
 
 test('many refreshes at once become a single one more', async () => {

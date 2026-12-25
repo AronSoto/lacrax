@@ -7,7 +7,7 @@ use crate::common::{own_session, see_off};
 use std::{
     fs::{File, OpenOptions},
     io,
-    path::Path,
+    path::{Path, PathBuf},
     process::{Command, Stdio},
 };
 #[cfg(not(target_os = "linux"))]
@@ -44,6 +44,8 @@ pub struct Launch<'a> {
     pub rules: &'a str,
     /// The folder of the agent that does it. Without it, it is the AI as it comes.
     pub plugin: Option<&'a Path>,
+    /// What the person gave it: it reads there without asking, and only that.
+    pub reads: &'a [PathBuf],
     /// It has no tools, and whatever it asked for would be denied.
     pub only_answers: bool,
 }

@@ -1,4 +1,4 @@
-import { memo, type ReactElement } from 'react';
+import { type ReactElement, useMemo } from 'react';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { useApp } from '@lacrax/app/context';
@@ -8,16 +8,11 @@ import { CodeBlock } from './CodeBlock';
 import styles from './AgentText.module.css';
 
 // An agent's formatted text. Links open in the browser, never inside Lacrax.
-export const AgentText = memo(function AgentText({
-  className,
-  children,
-}: {
-  className?: string;
-  children: string;
-}) {
+export function AgentText({ className, children }: { className?: string; children: string }) {
   const { run } = useApp();
-  return (
-    <div className={classes(styles.text, 'selectable', className)}>
+  // Read once: anything that changes in the window would read it all again.
+  const written = useMemo(
+    () => (
       <Markdown
         remarkPlugins={[remarkGfm]}
         disallowedElements={['img']}
@@ -49,6 +44,8 @@ export const AgentText = memo(function AgentText({
       >
         {children}
       </Markdown>
-    </div>
+    ),
+    [run, children],
   );
-});
+  return <div className={classes(styles.text, 'selectable', className)}>{written}</div>;
+}

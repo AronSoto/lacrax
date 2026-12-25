@@ -5,9 +5,9 @@ import type {
   AllowedCommand,
   AppState,
   DiffLine,
-  ExternalSession,
   FileChange,
   Github,
+  Looked,
   Loss,
   MergeCheck,
   Message,
@@ -51,11 +51,14 @@ export const api = {
   deleteAgent: (agent: string) => invoke<void>('delete_agent', { agent }),
   setAgentOptions: (agent: string, ai: Ai, model: string, effort: string, permissions: string) =>
     invoke<void>('set_agent_options', { agent, ai, model, effort, permissions }),
+  setAgentLook: (agent: string, name: string, job: string, face: string) =>
+    invoke<void>('set_agent_look', { agent, name, job, face }),
   turnHook: (agent: string, hook: string, on: boolean) =>
     invoke<void>('turn_hook', { agent, hook, on }),
   openAgentFile: (agent: string, file: string) => invoke<void>('open_agent_file', { agent, file }),
   saveTask: (project: string, prompt: Prompt) => invoke<void>('save_task', { project, prompt }),
   forgetSaved: (saved: string) => invoke<void>('forget_saved', { saved }),
+  lookAt: (paths: string[]) => invoke<Looked>('look_at', { paths }),
   create: (project: string, prompt: Prompt) => invoke<Task>('create_task', { project, prompt }),
   rename: (task: string, title: string) => invoke<void>('rename_task', { task, title }),
   deleteTask: (task: string) => invoke<void>('delete_task', { task }),
@@ -91,7 +94,6 @@ export const api = {
   openLink: (url: string) => invoke<void>('open_link', { url }),
   saveSettings: (settings: Settings) => invoke<void>('save_settings', { settings }),
   revokeCommand: (p: AllowedCommand) => invoke<void>('revoke_command', { ...p }),
-  externalSessions: () => invoke<ExternalSession[]>('external_sessions'),
   checkUpdate: () => invoke<string | null>('check_update'),
   notify: (words: { task: string; project: string; title: string; body: string }) =>
     invoke<void>('notify', words),

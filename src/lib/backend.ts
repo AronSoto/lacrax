@@ -103,7 +103,6 @@ export type Settings = {
   model: string;
   effort: string;
   permissions: string;
-  max_running: number;
   permission_hours: number;
   editor: string;
   claude: string;
@@ -118,8 +117,6 @@ export type Settings = {
   stay_open: boolean;
   sidebar_width: number;
   queue_width: number;
-  // The tasks closed before this moment are only in the history.
-  cleared: number;
   // The parts of the window that are folded. Not an enum: a new one would reset every setting.
   folded: Array<string>;
   // What was explained already, or put away for good. Not an enum either.
@@ -150,9 +147,20 @@ export type SpentLimit = { limit: Limit };
 
 export type ImageAttachment = { mime: string; data: string };
 
+export type Attached = {
+  name: string;
+  // Where it was. What is read of a file is the copy that went with its message.
+  path: string;
+  is_folder: boolean;
+};
+
+export type Looked = { images: Array<ImageAttachment>; attached: Array<Attached> };
+
 export type Prompt = {
   text: string;
   images: Array<ImageAttachment>;
+  // Files and folders of the person. Only their paths count.
+  attached: Array<Attached>;
   // Only for a new task: one that goes on keeps its own.
   ai: Ai;
   // The same: who does it, if it is not the AI as it comes.
@@ -266,6 +274,8 @@ export type Message = {
   result: string;
   // How many images the person attached.
   images: number;
+  // The files and the folders that went with them.
+  attached: Array<Attached>;
   // Who did not allow it. What the person asked for is in `result`.
   denied: Denier | null;
   error: boolean;
@@ -273,8 +283,6 @@ export type Message = {
   // Its turn ended before it did.
   unfinished: boolean;
 };
-
-export type ExternalSession = { folder: string; status: string };
 
 export type FileChange = { path: string; added: number; removed: number };
 
@@ -369,6 +377,7 @@ export type Reason =
   | 'prompt_not_saved'
   | 'image_type'
   | 'image_damaged'
+  | 'attached_too_big'
   | 'permission_mode'
   | 'request_gone'
   | 'file_not_saved'
@@ -518,6 +527,8 @@ export type TrayWords = {
   tip: string;
   // "dark" or "light": that of Lacrax, which may not be the one of Windows.
   theme: string;
+  // The one they are written in, for a screen reader to choose its voice.
+  language: string;
   // How many tasks wait for the person. Empty with none, and then the icon has no piece.
   waiting: string;
   open: string;

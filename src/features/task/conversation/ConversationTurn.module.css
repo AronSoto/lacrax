@@ -1,0 +1,68 @@
+.agent {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: 12px;
+  /* Only what is in sight is laid out: with thousands of lines, what moves next to them stuttered. */
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 240px;
+}
+.agent > span {
+  margin-top: 6px;
+}
+.agent + .agent {
+  margin-top: 18px;
+}
+.thinking {
+  min-height: 36px;
+  font-size: var(--text-m);
+}
+.foot {
+  display: flex;
+  gap: 2px;
+  margin: 6px 0 0 -8px;
+}
+.work {
+  margin-bottom: 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: clip;
+}
+.work:last-child {
+  margin-bottom: 0;
+}
+.work > summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 38px;
+  padding: 6px 12px;
+  font-size: var(--text-m);
+  line-height: 1.45;
+  color: var(--muted);
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+.work > summary:hover {
+  background: var(--hover);
+}
+.work > summary:focus-visible {
+  outline-offset: -2px;
+}
+.chevron {
+  transition: transform var(--base) var(--ease);
+}
+.work[open] > summary > .chevron {
+  transform: rotate(90deg);
+}
+.mark {
+  flex: none;
+  font-size: var(--text-s);
+}
+.steps {
+  padding: 8px 6px 10px;
+  border-top: 1px solid var(--border);
+}
+.said {
+  margin: 8px;
+  font-size: var(--text-m);
+}

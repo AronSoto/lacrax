@@ -46,13 +46,12 @@
   bottom: 14px;
   z-index: 6;
   max-width: 420px;
+  pointer-events: none;
+}
+.toast p {
   padding: 8px 14px;
   border-radius: var(--radius);
   background: var(--button);
   color: var(--on-button);
   font-weight: 500;
-  pointer-events: none;
-}
-.toast:empty {
-  padding: 0;
 }

@@ -8,7 +8,7 @@ use crate::{
 use rusqlite::{OptionalExtension, Params, Row, params};
 use serde_json::json;
 
-const AGENT_COLUMNS: &str = "id, name, job, about, face, model, effort, permissions, is_draft, is_gone, approved, hooks_off, proposal, problem, ai, \
+const AGENT_COLUMNS: &str = "id, name, job, about, face, model, effort, permissions, is_draft, is_gone, approved, hooks_off, proposal, problem, ai, is_named, \
 (select ai from agent_turns where agent = agents.id and closed = 0 limit 1)";
 
 fn read_agent(r: &Row) -> rusqlite::Result<Agent> {
@@ -16,12 +16,13 @@ fn read_agent(r: &Row) -> rusqlite::Result<Agent> {
     let proposal: Option<Proposal> = serde_json::from_str(&json(12)?).unwrap_or_default();
     let problem: Option<Problem> = serde_json::from_str(&json(13)?).unwrap_or_default();
     let is_draft: bool = r.get(8)?;
-    let builder = r.get::<_, Option<String>>(15)?.map(|ai| Ai::from_text(&ai).unwrap_or_default());
-    Ok(Agent {
+    let builder = r.get::<_, Option<String>>(16)?.map(|ai| Ai::from_text(&ai).unwrap_or_default());
+    let mut agent = Agent {
         id: r.get(0)?,
         name: r.get(1)?,
         job: r.get(2)?,
         about: r.get(3)?,
+        is_named: r.get(15)?,
         face: r.get(4)?,
         ai: Ai::from_text(&json(14)?).unwrap_or_default(),
         model: r.get(5)?,
@@ -35,7 +36,13 @@ fn read_agent(r: &Row) -> rusqlite::Result<Agent> {
         hooks_off: serde_json::from_str(&json(11)?).unwrap_or_default(),
         proposal,
         problem,
-    })
+    };
+    // Before it is created, it is already called as its AI proposes.
+    if let Some(p) = agent.proposal.clone().filter(|_| is_draft) {
+        let [name, job, about] = agent.after(&p).map(str::to_owned);
+        (agent.name, agent.job, agent.about) = (name, job, about);
+    }
+    Ok(agent)
 }
 
 fn read_agent_turn(r: &Row) -> rusqlite::Result<AgentTurn> {
@@ -120,6 +127,14 @@ impl Db {
         self.change(
             "update agents set ai = ?2, model = ?3, effort = ?4, permissions = ?5 where id = ?1",
             [id, ai.as_str(), model, effort, how],
+        )
+    }
+
+    /// What the person calls it, what it is for and its face.
+    pub fn set_agent_look(&self, a: &Agent) -> Res<()> {
+        self.change(
+            "update agents set name = ?2, job = ?3, face = ?4, is_named = ?5 where id = ?1",
+            params![a.id, a.name, a.job, a.face, a.is_named],
         )
     }
 

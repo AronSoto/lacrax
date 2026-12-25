@@ -30,6 +30,7 @@ const texts = (t: T, detail: string): Record<Reason, string> => ({
   image_type: t`Only PNG, JPG, GIF or WebP images can be attached.`,
   image_damaged: t`One of the images is damaged.`,
   image_too_big: t`Each image can weigh up to 10 MB.`,
+  attached_too_big: t`${detail} is too big: each file can weigh up to 100 MB.`,
   permission_mode: t`That permission mode is not available in Lacrax.`,
   request_gone: t`That request is no longer waiting.`,
   file_not_saved: t`A file could not be saved: ${detail}`,

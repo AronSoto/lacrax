@@ -1,6 +1,7 @@
 //! What is said in a conversation, whichever AI says it.
 
 use super::permissions::Denier;
+use crate::db::Attached;
 use serde::{Deserialize, Serialize};
 
 #[derive(Serialize, Clone, Copy, Default, Debug, PartialEq)]
@@ -40,6 +41,8 @@ pub struct Message {
     pub result: String,
     /// How many images the person attached.
     pub images: u32,
+    /// The files and the folders that went with them.
+    pub attached: Vec<Attached>,
     /// Who did not allow it. What the person asked for is in `result`.
     pub denied: Option<Denier>,
     pub error: bool,

@@ -1,0 +1,24 @@
+@layer ui {
+  .fold {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 1fr;
+    transition: grid-template-rows var(--base) var(--ease);
+  }
+  .fold[hidden] {
+    grid-template-rows: 0fr;
+  }
+  /* The margin lets the focus of a row, and the piece of a face, be seen whole. */
+  .fold > div {
+    min-height: 0;
+    overflow: clip;
+    overflow-clip-margin: 4px;
+    transition:
+      opacity var(--base),
+      visibility var(--base) allow-discrete;
+  }
+  .fold[hidden] > div {
+    opacity: 0;
+    visibility: hidden;
+  }
+}

@@ -8,7 +8,7 @@
   .meter > div {
     height: 100%;
     background: var(--muted);
-    transition: width 300ms;
+    transition: width 300ms var(--ease);
   }
   .high > div {
     background: var(--amber);

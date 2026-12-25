@@ -1,34 +1,6 @@
-/* There may be two at once, the one of a task and the one of a new task: each has its own anchor. */
-.model {
-  anchor-scope: --model;
-}
-.button {
-  anchor-name: --model;
-}
 .effort {
   font-weight: 400;
   color: var(--muted);
-}
-.panel {
-  inset: auto;
-  width: 300px;
-  /* With its margins: what does not fit on either side stays on the smaller one. */
-  max-height: calc(100% - 12px);
-  margin: 6px 0;
-  padding: 6px;
-  border: 0;
-  border-radius: var(--radius-l);
-  background: var(--panel);
-  color: inherit;
-  box-shadow: var(--shadow-l);
-  overflow-y: auto;
-  position-anchor: --model;
-  position-area: top span-right;
-  /* To where there is more room: over the box of a task, and under the name of an agent. */
-  position-try:
-    most-height flip-block,
-    flip-inline,
-    flip-block flip-inline;
 }
 .ais {
   display: grid;
@@ -87,7 +59,7 @@
 .setting > :only-child {
   flex: 1;
 }
-.panel > p {
+.note {
   padding: 10px 10px 4px;
   font-size: var(--text-s);
   color: var(--muted);

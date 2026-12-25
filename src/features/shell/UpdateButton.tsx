@@ -4,6 +4,7 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useApp } from '@lacrax/app/context';
 import { Button } from '@lacrax/components/ui/Button';
+import { Popover } from '@lacrax/components/ui/Popover';
 import { api } from '@lacrax/lib/api';
 import { releasePage } from '@lacrax/utils/links';
 import { explain, type Problem, toProblem } from '@lacrax/utils/problems';
@@ -23,7 +24,7 @@ export function UpdateButton() {
   const enabled = app.settings.check_updates;
   const [version, setVersion] = useState('');
   const [stage, setStage] = useState<Stage>('none');
-  const panel = useRef<HTMLElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
 
   const bring = async () => {
     try {
@@ -73,48 +74,46 @@ export function UpdateButton() {
   if (stage === 'restarting') return <UpdatingCover version={version} />;
   const problem = typeof stage === 'object' ? stage : null;
   return (
-    <>
-      <Button className={styles.button} popoverTarget="update" aria-haspopup="dialog">
-        {problem ? <TriangleAlert size={14} aria-hidden /> : <RotateCw size={14} aria-hidden />}
-        {t`Update`}
-      </Button>
-      <section
-        ref={panel}
-        id="update"
-        popover="auto"
-        role="dialog"
-        className={styles.panel}
-        aria-label={t`New version`}
-      >
-        <h2>{stage === 'ready' ? t`Lacrax ${version} is ready` : `Lacrax ${version}`}</h2>
-        {problem ? (
-          <p className="red selectable" role="alert">
-            {explain(t, problem)}
-          </p>
-        ) : (
-          <p className="muted" role="status">
-            {stage === 'ready'
-              ? t`It takes a few seconds and your agents keep working. If not now, it goes in when you close the window.`
-              : t`Getting ${version} ready`}
-          </p>
-        )}
-        <div className={styles.actions}>
-          <Button
-            variant="primary"
-            disabled={stage === 'retrying'}
-            onClick={() => (stage === 'ready' ? void restart() : retry())}
-          >
-            {stage === 'ready' ? t`Restart now` : t`Try again`}
-          </Button>
-          <Button
-            variant="quiet"
-            onClick={() => void app.run(() => api.openLink(releasePage(version)))}
-          >
-            {t`What changes`}
-          </Button>
-        </div>
-      </section>
-    </>
+    <Popover
+      ref={panel}
+      name={t`New version`}
+      side="end"
+      className={styles.panel}
+      button={(opens) => (
+        <Button className={styles.button} {...opens}>
+          {problem ? <TriangleAlert size={14} aria-hidden /> : <RotateCw size={14} aria-hidden />}
+          {t`Update`}
+        </Button>
+      )}
+    >
+      <h2>{stage === 'ready' ? t`Lacrax ${version} is ready` : `Lacrax ${version}`}</h2>
+      {problem ? (
+        <p className="red selectable" role="alert">
+          {explain(t, problem)}
+        </p>
+      ) : (
+        <p className="muted" role="status">
+          {stage === 'ready'
+            ? t`It takes a few seconds and your agents keep working. If not now, it goes in when you close the window.`
+            : t`Getting ${version} ready`}
+        </p>
+      )}
+      <div className={styles.actions}>
+        <Button
+          variant="primary"
+          disabled={stage === 'retrying'}
+          onClick={() => (stage === 'ready' ? void restart() : retry())}
+        >
+          {stage === 'ready' ? t`Restart now` : t`Try again`}
+        </Button>
+        <Button
+          variant="quiet"
+          onClick={() => void app.run(() => api.openLink(releasePage(version)))}
+        >
+          {t`What changes`}
+        </Button>
+      </div>
+    </Popover>
   );
 }
 

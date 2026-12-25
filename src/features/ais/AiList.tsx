@@ -3,6 +3,7 @@ import { useApp } from '@lacrax/app/context';
 import { AiOrb } from '@lacrax/components/AiOrb';
 import { Meter } from '@lacrax/components/ui/Meter';
 import { Option } from '@lacrax/components/ui/Option';
+import { Bone } from '@lacrax/components/ui/Skeleton';
 import { useNow } from '@lacrax/hooks/useNow';
 import { type AiInfo, aiNames, aiState, standingOf } from '@lacrax/utils/ais';
 import styles from './AiList.module.css';
@@ -29,14 +30,16 @@ function Row({ ai }: { ai: AiInfo }) {
   const now = useNow(60000);
   const { used, words, tone } = standingOf(t, ai, now);
   const name = aiNames[ai.id];
+  // The first time ever, before its account answers.
+  const isComing = !ai.account && ai.checking;
   return (
     <span className={styles.row} data-tip={app.folded ? `${name}: ${words}` : undefined}>
       <AiOrb ai={ai.id} state={aiState(ai, app.tasks, now)} />
       <span className="grow label">{name}</span>
-      <span className={`unfolded-only ${tone}`}>{words}</span>
-      {used !== undefined && (
-        <span className="unfolded-only">
-          <Meter name={t`How much of ${name} is used`} used={used} />
+      {isComing ? <Bone width={62} /> : <span className={tone}>{words}</span>}
+      {(isComing || used !== undefined) && (
+        <span>
+          <Meter name={t`How much of ${name} is used`} used={used ?? 0} />
         </span>
       )}
     </span>

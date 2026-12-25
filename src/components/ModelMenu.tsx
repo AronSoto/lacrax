@@ -1,12 +1,13 @@
 import { useT } from '@verbaly/react';
 import { Check, ChevronDown, Plus } from 'lucide-react';
-import { useId, useRef, useState } from 'react';
+import { useState } from 'react';
 import { useApp } from '@lacrax/app/context';
 import { AiOrb } from '@lacrax/components/AiOrb';
 import { EffortChoice } from '@lacrax/components/EffortChoice';
 import { Face } from '@lacrax/components/Face';
 import { Button } from '@lacrax/components/ui/Button';
 import { Option } from '@lacrax/components/ui/Option';
+import { Popover } from '@lacrax/components/ui/Popover';
 import { Select } from '@lacrax/components/ui/Select';
 import { useLeftOut } from '@lacrax/hooks/useLeftOut';
 import { useUsage } from '@lacrax/hooks/useUsage';
@@ -45,8 +46,6 @@ export function ModelMenu({
   const app = useApp();
   const { ais, settings } = app;
   const t = useT();
-  const id = useId();
-  const panel = useRef<HTMLDivElement>(null);
   const own = ais.find((ai) => ai.id === prompt.ai) ?? ais[0]!;
   const offered = keepsAi ? [own] : ais.filter((ai) => ai === own || canWork(ai));
   const leavesOut = useLeftOut(keepsAi ? '' : prompt.agent);
@@ -61,128 +60,119 @@ export function ModelMenu({
   const about = t`Model, effort and permissions`;
   const doer = agent ? agent.name : name;
   return (
-    <div className={styles.model}>
-      <Button
-        variant="quiet"
-        className={styles.button}
-        popoverTarget={id}
-        aria-haspopup="dialog"
-        aria-label={
-          agent
-            ? t`Agent: ${doer}, with ${name}`
-            : effort
-              ? t`Model: ${name}, ${effort}`
-              : t`Model: ${name}`
-        }
-        tip={about}
-      >
-        {agent ? <Face ai={agent.ai} seed={agent.face} size={18} /> : <AiOrb ai={own.id} />}
-        {doer}
-        {(agent || effort) && <span className={styles.effort}>{agent ? name : effort}</span>}
-        <ChevronDown size={14} aria-hidden />
-      </Button>
-      <div
-        ref={panel}
-        id={id}
-        popover="auto"
-        role="dialog"
-        aria-label={about}
-        className={styles.panel}
-        onToggle={(e) => {
-          if (e.newState === 'open')
-            panel.current?.querySelector<HTMLElement>('[aria-checked=true]')?.focus();
-        }}
-      >
-        {(offered.length > 1 || crew) && (
-          <div className={styles.ais} role="group" aria-label={crew ? t`Who does it` : t`Which AI`}>
-            {offered.map((ai) => (
-              <button
-                key={ai.id}
-                aria-pressed={!showsCrew && ai === own}
-                onClick={() => {
-                  setInCrew(false);
-                  // What an agent can do on its own is only for the agent.
-                  const alone = agent && { agent: '', permissions: settings.permissions };
-                  if (ai !== own || agent)
-                    onChange({ ...prompt, ...choiceFor(t, ai, settings), ...alone });
-                }}
-              >
-                <AiOrb ai={ai.id} size={14} />
-                {aiNames[ai.id]}
-              </button>
-            ))}
-            {crew && isAnyReady && (
-              <button aria-pressed={showsCrew} onClick={() => setInCrew(true)}>
-                {t`Agents`}
-              </button>
-            )}
-          </div>
-        )}
-        {showsCrew ? (
-          <Crew prompt={prompt} onChange={onChange} />
-        ) : (
-          offered.length > 1 && <Standing ai={own} />
-        )}
-        {crew
-          ? agent && leavesOut(own.id) && <p>{leavesOut(own.id)!.whole}</p>
-          : offered.map((ai) => {
-              const [name, without] = [aiNames[ai.id], leavesOut(ai.id)?.short];
-              // Of all of them, to know it before choosing.
-              return without && <p key={ai.id}>{`${name}: ${without}`}</p>;
-            })}
-        {(!showsCrew || agent) && (
-          <>
-            <div
-              role="menu"
-              aria-label={t`Model`}
-              onKeyDown={(e) => moveFocus(e, '[role=menuitemradio]')}
+    <Popover
+      name={about}
+      side="above"
+      start="[aria-checked=true]"
+      button={(opens) => (
+        <Button
+          variant="quiet"
+          aria-label={
+            agent
+              ? t`Agent: ${doer}, with ${name}`
+              : effort
+                ? t`Model: ${name}, ${effort}`
+                : t`Model: ${name}`
+          }
+          tip={about}
+          {...opens}
+        >
+          {agent ? <Face ai={agent.ai} seed={agent.face} size={18} /> : <AiOrb ai={own.id} />}
+          {doer}
+          {(agent || effort) && <span className={styles.effort}>{agent ? name : effort}</span>}
+          <ChevronDown size={14} aria-hidden />
+        </Button>
+      )}
+    >
+      {(offered.length > 1 || crew) && (
+        <div className={styles.ais} role="group" aria-label={crew ? t`Who does it` : t`Which AI`}>
+          {offered.map((ai) => (
+            <button
+              key={ai.id}
+              aria-pressed={!showsCrew && ai === own}
+              onClick={() => {
+                setInCrew(false);
+                // What an agent can do on its own is only for the agent.
+                const alone = agent && { agent: '', permissions: settings.permissions };
+                if (ai !== own || agent)
+                  onChange({ ...prompt, ...choiceFor(t, ai, settings), ...alone });
+              }}
             >
-              {modelsOf(t, own).map((m) => {
-                const isChosen = m.id === prompt.model;
-                return (
-                  <Option
-                    key={m.id}
-                    role="menuitemradio"
-                    aria-checked={isChosen}
-                    className={styles.choice}
-                    onClick={() => {
-                      const kept = effortFor(t, own, m.id, prompt.effort);
-                      onChange({ ...prompt, ai: own.id, model: m.id, effort: kept });
-                    }}
-                  >
-                    <span className="grow">
-                      <b>{m.name}</b>
-                      <small className="muted">{m.note}</small>
-                    </span>
-                    {isChosen && <Check size={16} aria-hidden />}
-                  </Option>
-                );
-              })}
-            </div>
-            {effort && (
-              <div className={styles.setting}>
-                <EffortChoice
-                  ai={own}
-                  model={prompt.model}
-                  effort={prompt.effort}
-                  onChange={(next) => onChange({ ...prompt, effort: next })}
-                />
-              </div>
-            )}
+              <AiOrb ai={ai.id} size={14} />
+              {aiNames[ai.id]}
+            </button>
+          ))}
+          {crew && isAnyReady && (
+            <button aria-pressed={showsCrew} onClick={() => setInCrew(true)}>
+              {t`Agents`}
+            </button>
+          )}
+        </div>
+      )}
+      {showsCrew ? (
+        <Crew prompt={prompt} onChange={onChange} />
+      ) : (
+        offered.length > 1 && <Standing ai={own} />
+      )}
+      {crew
+        ? agent && leavesOut(own.id) && <p className={styles.note}>{leavesOut(own.id)!.whole}</p>
+        : offered.map((ai) => {
+            const [name, without] = [aiNames[ai.id], leavesOut(ai.id)?.short];
+            // Of all of them, to know it before choosing.
+            return without && <p key={ai.id} className={styles.note}>{`${name}: ${without}`}</p>;
+          })}
+      {(!showsCrew || agent) && (
+        <>
+          <div
+            role="menu"
+            aria-label={t`Model`}
+            onKeyDown={(e) => moveFocus(e, '[role=menuitemradio]')}
+          >
+            {modelsOf(t, own).map((m) => {
+              const isChosen = m.id === prompt.model;
+              return (
+                <Option
+                  key={m.id}
+                  role="menuitemradio"
+                  aria-checked={isChosen}
+                  className={styles.choice}
+                  onClick={() => {
+                    const kept = effortFor(t, own, m.id, prompt.effort);
+                    onChange({ ...prompt, ai: own.id, model: m.id, effort: kept });
+                  }}
+                >
+                  <span className="grow">
+                    <b>{m.name}</b>
+                    <small className="muted">{m.note}</small>
+                  </span>
+                  {isChosen && <Check size={16} aria-hidden />}
+                </Option>
+              );
+            })}
+          </div>
+          {effort && (
             <div className={styles.setting}>
-              <span className="grow">{t`Permissions`}</span>
-              <Select
-                aria-label={t`Permissions`}
-                options={permissionModes(t)}
-                value={prompt.permissions}
-                onChange={(e) => onChange({ ...prompt, permissions: e.target.value })}
+              <EffortChoice
+                ai={own}
+                model={prompt.model}
+                effort={prompt.effort}
+                onChange={(next) => onChange({ ...prompt, effort: next })}
               />
             </div>
-          </>
-        )}
-        {note && <p>{note}</p>}
-      </div>
-    </div>
+          )}
+          <div className={styles.setting}>
+            <span className="grow">{t`Permissions`}</span>
+            <Select
+              aria-label={t`Permissions`}
+              options={permissionModes(t)}
+              value={prompt.permissions}
+              onChange={(e) => onChange({ ...prompt, permissions: e.target.value })}
+            />
+          </div>
+        </>
+      )}
+      {note && <p className={styles.note}>{note}</p>}
+    </Popover>
   );
 }
 

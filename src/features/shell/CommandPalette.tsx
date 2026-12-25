@@ -34,8 +34,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
         kind: t`Action`,
         f: () => app.updateSettings({ theme: app.theme === 'light' ? 'dark' : 'light' }),
       },
-      { name: t`Go to the inbox`, kind: t`View`, f: () => app.showView('inbox') },
-      { name: t`Go to the history`, kind: t`View`, f: () => app.showView('history') },
+      { name: t`Go to your chats`, kind: t`View`, f: () => app.showView('chats') },
       { name: t`Go to your AIs`, kind: t`View`, f: () => app.showView('ais') },
       ...app.projects.map((p) => ({
         name: p.name,
@@ -77,7 +76,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
     }
   };
   return (
-    <Dialog name={t`Search`} width={560} onClose={onClose}>
+    <Dialog bare name={t`Search`} width={560} onClose={onClose}>
       <input
         className={styles.search}
         role="combobox"

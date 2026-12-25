@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, test, vi } from 'vitest';
 import type { Task } from '@lacrax/lib/api';
@@ -7,6 +7,7 @@ import {
   claude,
   codex,
   failure,
+  goToTasks,
   missing,
   program,
   programs,
@@ -33,7 +34,7 @@ async function open(tasks: Task[], answers: Record<string, unknown> = {}, change
   const rust = backend({ load_state: state(tasks, { accounts, ...change }), ...both, ...answers });
   render(<App />);
   await screen.findByRole('heading', { name: 'Projects' });
-  fireEvent.click(screen.getByRole('button', { name: /^Inbox/ }));
+  goToTasks();
   return { rust, person: userEvent.setup() };
 }
 const sidebar = () =>

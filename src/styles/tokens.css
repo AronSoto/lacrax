@@ -48,7 +48,14 @@
   --control: 32px;
   --radius: 8px;
   --radius-l: 12px;
+  /* A color, something small, and something that others move with. */
   --fast: 120ms;
+  --base: 180ms;
+  --slow: 220ms;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  /* From how far something arrives, and how small it begins. */
+  --far: 6px;
+  --small: 0.985;
 }
 
 :root[data-theme='light'] {

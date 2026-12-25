@@ -10,6 +10,7 @@ vi.mock('../../lib/orbs', () => ({ showOrb: vi.fn(() => () => {}) }));
 const words = (change: Partial<TrayWords> = {}): TrayWords => ({
   tip: 'Lacrax: nothing pending',
   theme: 'dark',
+  language: 'en',
   waiting: '',
   open: 'Open Lacrax',
   new_task: 'New task',
@@ -49,6 +50,11 @@ test('its lines are the approved ones, in order, and each one asks for its own',
     'update',
     'quit',
   ]);
+});
+
+test('the page says the language of its words, for whoever hears them', async () => {
+  await open({ language: 'es' });
+  expect(document.documentElement.lang).toBe('es');
 });
 
 test('without a new version nor anybody waiting, those are not there', async () => {

@@ -4,8 +4,7 @@ use crate::{
     ai::{self, Launch, RULES},
     common::{self, Reason, Res, no_window, open_console},
 };
-use serde::Serialize;
-use serde_json::{Value, json};
+use serde_json::json;
 use std::{
     fs,
     path::{Path, PathBuf},
@@ -39,6 +38,27 @@ pub fn command(claude: &Path) -> Command {
     c
 }
 
+/// A whole folder, as the rules of Claude Code write it: "Read(//c/Users/ana/brand/**)".
+fn rule(tool: &str, folder: &Path) -> String {
+    let path = folder.to_string_lossy().replace('\\', "/");
+    let path = path.strip_prefix("//?/").unwrap_or(&path).trim_matches('/');
+    let path = match path.split_once(':') {
+        Some((disk, rest)) if disk.len() == 1 => format!("{}{rest}", disk.to_lowercase()),
+        _ => path.to_owned(),
+    };
+    // Otherwise it would be a pattern, that also takes in the folder next to it.
+    let path = ['[', '*', '?'].iter().fold(path, |p, c| p.replace(*c, &format!("\\{c}")));
+    format!("{tool}(//{path}/**)")
+}
+
+/// By the name that the person gave and by the real one, if there is a link in between.
+fn rules(tool: &str, folders: &[PathBuf]) -> Vec<String> {
+    let both = |p: &PathBuf| [Some(rule(tool, p)), p.canonicalize().ok().map(|p| rule(tool, &p))];
+    let mut all: Vec<_> = folders.iter().flat_map(both).flatten().collect();
+    all.dedup();
+    all
+}
+
 pub fn launch(claude: &Path, program: &Path, l: &Launch) -> Res<(u32, u64)> {
     let forward_slashes = |p: &Path| p.to_string_lossy().replace('\\', "/");
     let hook = format!(
@@ -51,10 +71,15 @@ pub fn launch(claude: &Path, program: &Path, l: &Launch) -> Res<(u32, u64)> {
     let contents = if l.only_answers {
         json!({"disableAllHooks": true})
     } else {
-        json!({"hooks": {"PermissionRequest": [{"matcher": "*", "hooks": [
-            // Leaves room for Lacrax to deny before Claude cuts the hook off.
-            {"type": "command", "command": hook, "timeout": l.seconds + 60}
-        ]}]}})
+        let of = |tool: &str| rules(tool, l.reads);
+        json!({
+            "hooks": {"PermissionRequest": [{"matcher": "*", "hooks": [
+                // Leaves room for Lacrax to deny before Claude cuts the hook off.
+                {"type": "command", "command": hook, "timeout": l.seconds + 60}
+            ]}]},
+            // What the person gave is only to be read, whatever their own settings allow.
+            "permissions": {"allow": of("Read"), "ask": of("Edit")},
+        })
     };
     let failed = |e: std::io::Error| Reason::TaskNotPrepared.with(e);
     fs::create_dir_all(l.run.join("permissions")).map_err(failed)?;
@@ -90,40 +115,8 @@ pub fn launch(claude: &Path, program: &Path, l: &Launch) -> Res<(u32, u64)> {
     if !l.effort.is_empty() {
         c.args(["--effort", l.effort]);
     }
-    let attachments = l.run.join("attachments");
-    if attachments.exists() {
-        c.arg("--add-dir").arg(attachments);
-    }
     ai::write_to_files(c.current_dir(l.folder), l.run).map_err(failed)?;
     ai::open(&mut c).map_err(|e| Reason::ClaudeNotOpened.with(e))
-}
-
-#[derive(Serialize, Clone, Debug)]
-#[cfg_attr(test, derive(ts_rs::TS))]
-pub struct ExternalSession {
-    pub folder: String,
-    pub status: String,
-    #[serde(skip)]
-    pub session: String,
-}
-
-/// Sessions opened outside Lacrax. Read only.
-pub fn external_sessions(claude: &Path) -> Res<Vec<ExternalSession>> {
-    let s = command(claude)
-        .args(["agents", "--json"])
-        .stdin(Stdio::null())
-        .output()
-        .map_err(|e| Reason::ClaudeNotOpened.with(e))?;
-    let v: Vec<Value> =
-        serde_json::from_slice(&s.stdout).map_err(|e| Reason::ClaudeSilent.with(e))?;
-    let t = |v: &Value, k: &str| v[k].as_str().unwrap_or_default().to_owned();
-    Ok(v.iter()
-        .map(|v| ExternalSession {
-            folder: t(v, "cwd"),
-            status: t(v, "status"),
-            session: t(v, "sessionId"),
-        })
-        .collect())
 }
 
 /// The sign-in is of Claude Code, in a window of its own: Lacrax neither sees it nor takes part.
@@ -156,4 +149,22 @@ pub fn version(claude: &Path) -> Res<String> {
         .map_err(|e| Reason::ClaudeNotOpened.with(e))?;
     let t = String::from_utf8_lossy(&s.stdout);
     t.split_whitespace().next().map(str::to_owned).ok_or(Reason::ClaudeSilent.into())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_folder_that_was_given_is_named_whole_in_its_rule() {
+        for (folder, expected) in [
+            (r"C:\Users\ana\brand (2026)", "Read(//c/Users/ana/brand (2026)/**)"),
+            (r"\\?\D:\", "Read(//d/**)"),
+            ("/home/ana/brand/", "Read(//home/ana/brand/**)"),
+            (r"C:\site\[id]", r"Read(//c/site/\[id]/**)"),
+            ("/home/ana/a*", r"Read(//home/ana/a\*/**)"),
+        ] {
+            assert_eq!(rule("Read", Path::new(folder)), expected);
+        }
+    }
 }

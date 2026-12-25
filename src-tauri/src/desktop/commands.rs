@@ -9,17 +9,22 @@ use super::{
 use crate::{
     StartupProblem,
     ai::{Ai, Message},
-    claude,
     common::{Problem, Reason, Res, no_window},
     db::{ModelRecord, Project, Settings, Task},
     engine::{
-        AgentPage, AppState, Engine, Loss, ProjectPage, ProjectRepo, Prompt, PullCheck, PullOffer,
+        self, AgentPage, AppState, Engine, Looked, Loss, ProjectPage, ProjectRepo, Prompt,
+        PullCheck, PullOffer,
     },
     git,
     github::{Github, PullState, PullTarget},
 };
 use serde::Serialize;
-use std::{path::Path, process::Command, sync::Arc, thread};
+use std::{
+    path::{Path, PathBuf},
+    process::Command,
+    sync::Arc,
+    thread,
+};
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_opener::OpenerExt;
 
@@ -135,6 +140,23 @@ pub fn discard_proposal(engine: Backend, agent: String) -> Res<()> {
 #[tauri::command(async)]
 pub fn delete_agent(engine: Backend, agent: String) -> Res<()> {
     engine.delete_agent(&agent)
+}
+
+#[tauri::command(async)]
+pub fn set_agent_look(
+    engine: Backend,
+    agent: String,
+    name: String,
+    job: String,
+    face: String,
+) -> Res<()> {
+    engine.set_agent_look(&agent, &name, &job, &face)
+}
+
+/// What the person chose in their folders, or dropped on the window.
+#[tauri::command(async)]
+pub fn look_at(paths: Vec<PathBuf>) -> Res<Looked> {
+    engine::look_at(&paths)
 }
 
 #[tauri::command(async)]
@@ -388,11 +410,6 @@ pub fn save_settings(engine: Backend, settings: Settings) -> Res<()> {
 #[tauri::command(async)]
 pub fn revoke_command(engine: Backend, project: String, command: String) -> Res<()> {
     engine.db().revoke(&project, &command)
-}
-
-#[tauri::command(async)]
-pub fn external_sessions(engine: Backend) -> Res<Vec<claude::ExternalSession>> {
-    engine.external_sessions()
 }
 
 #[tauri::command]

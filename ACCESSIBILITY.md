@@ -7,19 +7,20 @@ Lacrax asks people to read, decide and answer, so it has to work for whoever use
 Checked in the interface of Lacrax with sample data, in both themes and both languages.
 
 - **The keyboard is enough** to go through the queue, read a task, decide and write. Tab goes through every control, and the one you are on has a visible outline.
-  - The arrow keys walk the queue, the tabs of a task or an agent, the menu of models and the effort in it, the menu next to the clock and the edges that resize a panel.
+  - The arrow keys walk the tasks of an agent or a project, the tabs, the menus and the effort in one of them, the menu next to the clock and the edges that resize a panel.
   - Ctrl+K searches, Ctrl+N starts a new chat, Ctrl+B folds the sidebar and Ctrl+, opens the settings. Escape closes a dialog or a menu, and the focus goes back to what opened it.
 - **No single key allows or denies.** Letting an agent act takes reaching its button and pressing it. After a decision, Lacrax ignores the next press for a moment, so that a double one never decides what comes after.
+- **Ctrl and + makes everything larger**, Ctrl and - smaller, and Ctrl and 0 takes it back to its size.
 - **Text has a contrast of at least 4.5:1**, in the light and the dark theme.
 - **A color never says something on its own.** The state of a task is always written next to it.
 - **Every control has a name** for assistive technology, and the page says which language it is in, so that a screen reader can choose its voice.
 - **Each part of a conversation starts with a heading** that says whose it is: yours, or of the agent or the AI that does the task.
-- **With animations turned off in Windows**, nothing slides and the spheres of the AIs stay still. The drawings that explain what an agent is stay on the moment that matters, and with animations each one moves once and says in words what it shows. The cover fades when Lacrax opens, and the circle that says something is loading keeps turning, slower.
+- **With animations turned off in Windows**, nothing slides, what is loading does not pulse, and the spheres of the AIs stay still. The drawings that explain what an agent is stay on the moment that matters, and with animations each one moves once and says in words what it shows. The cover fades when Lacrax opens, and the circle that says something is loading keeps turning, slower.
 
 ## Known limitations
 
 - **It has not been tested with a screen reader.** Some parts may be announced poorly or not at all, such as what an agent writes while it works.
-- **It has no zoom of its own**, and it has not been tested with Windows scaled to 200 %, with larger text or with a contrast theme.
+- **It has not been tested** with its zoom or Windows at 200 %, with larger text or with a contrast theme.
 - **No formal evaluation.** Nobody has evaluated Lacrax against WCAG with a stated scope and method, so we make no claim of conformance.
 
 ## Reporting a barrier

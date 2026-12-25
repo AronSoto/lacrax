@@ -75,7 +75,7 @@ fn who(m: &Bench, t: &Task) -> Value {
 
 #[test]
 fn an_agent_is_built_by_talking_and_exists_when_the_person_says_yes() {
-    let m = bench(4);
+    let m = bench();
     for ai in Ai::ALL {
         let id = m.engine.build_agent(prompt(ai, "Writes for the shop")).unwrap();
         let page = built(&m, &id);
@@ -103,7 +103,7 @@ fn an_agent_is_built_by_talking_and_exists_when_the_person_says_yes() {
 
 #[test]
 fn a_change_is_only_what_was_seen_and_only_after_a_yes() {
-    let m = bench(4);
+    let m = bench();
     let id = mara(&m);
     let how = || fs::read_to_string(folder(&m, &id).join("instructions.md")).unwrap();
     // The other AI goes on with what this one began.
@@ -136,7 +136,7 @@ fn a_change_is_only_what_was_seen_and_only_after_a_yes() {
 
 #[test]
 fn what_cannot_be_read_or_would_act_alone_changes_nothing() {
-    let m = bench(4);
+    let m = bench();
     let id = mara(&m);
     for (asked, reason) in [
         ("broken", Some(Reason::AgentUnclear)),
@@ -154,8 +154,51 @@ fn what_cannot_be_read_or_would_act_alone_changes_nothing() {
 }
 
 #[test]
+fn the_name_that_the_person_gives_is_not_changed_by_any_ai() {
+    let m = bench();
+    let id = m.engine.build_agent(prompt(Ai::Claude, "Writes for the shop")).unwrap();
+    built(&m, &id);
+    let look = |a: Agent| (a.name, a.job, a.face);
+    let own = |s: &str| s.to_owned();
+    // Before it is created, it is called already as its AI proposes.
+    assert_eq!(look(agent(&m, &id)), (own("Mara"), own("Texts"), id.clone()));
+    m.engine.set_agent_look(&id, "", "Texts", "a face").unwrap();
+    m.engine.tell_agent(&id, prompt(Ai::Claude, "named Lola")).unwrap();
+    built(&m, &id);
+    assert_eq!(agent(&m, &id).name, "Lola", "only its face was chosen");
+    m.engine.set_agent_look(&id, "Vera\nand more", " Shop ", "a face").unwrap();
+    m.engine.tell_agent(&id, prompt(Ai::Claude, "named Lola")).unwrap();
+    built(&m, &id);
+    say_yes(&m, &id);
+    let chosen = (own("Vera"), own("Shop"), own("a face"));
+    assert_eq!(look(agent(&m, &id)), chosen);
+    // Once it is there, neither is it something to say yes to.
+    m.engine.tell_agent(&id, prompt(Ai::Claude, "named Lola")).unwrap();
+    assert!(built(&m, &id).suggestion.is_none());
+    assert_eq!(look(agent(&m, &id)), chosen);
+    m.engine.set_agent_look(&id, "Nora", "Shop", "").unwrap();
+    assert_eq!(look(agent(&m, &id)), (own("Nora"), own("Shop"), own("a face")));
+    let told = who(&m, &ask(&m, &id, "who are you"));
+    assert!(told["rules"].as_str().unwrap().contains("nora:post"), "{told}");
+    assert!(folder(&m, &id).join("instructions.md").exists());
+}
+
+#[test]
+fn what_the_person_leaves_blank_is_still_up_to_its_ai() {
+    let m = bench();
+    let id = m.engine.build_agent(prompt(Ai::Claude, "Writes for the shop")).unwrap();
+    // Said while it is being built, when there is no name yet.
+    m.engine.set_agent_look(&id, "", "Shop", "").unwrap();
+    assert!(built(&m, &id).problem.is_none());
+    let a = agent(&m, &id);
+    assert_eq!((a.name.as_str(), a.job.as_str()), ("Mara", "Shop"));
+    say_yes(&m, &id);
+    assert_eq!(agent(&m, &id).name, "Mara");
+}
+
+#[test]
 fn an_agent_is_told_its_skills_as_claude_code_calls_them() {
-    let m = bench(4);
+    let m = bench();
     // Those that start like this are not taken: it is saved with another name.
     let id = m.engine.build_agent(prompt(Ai::Claude, "named Claudette")).unwrap();
     built(&m, &id);
@@ -167,7 +210,7 @@ fn an_agent_is_told_its_skills_as_claude_code_calls_them() {
 
 #[test]
 fn a_task_keeps_its_agent_as_it_was_when_it_was_asked() {
-    let m = bench(4);
+    let m = bench();
     let id = mara(&m);
     let t = ask(&m, &id, "who are you");
     let told = who(&m, &t);
@@ -204,7 +247,7 @@ fn a_task_keeps_its_agent_as_it_was_when_it_was_asked() {
 
 #[test]
 fn what_acts_alone_is_approved_again_when_somebody_changes_it() {
-    let m = bench(4);
+    let m = bench();
     let id = mara(&m);
     let hooks = folder(&m, &id).join("hooks/hooks.json");
     let before = fs::read_to_string(&hooks).unwrap();
@@ -241,7 +284,7 @@ fn what_acts_alone_is_approved_again_when_somebody_changes_it() {
 
 #[test]
 fn building_outlives_the_window_and_stops_when_asked() {
-    let m = bench(4);
+    let m = bench();
     let id = m.engine.build_agent(prompt(Ai::Claude, "Writes for the shop")).unwrap();
     // Lacrax closes and opens again: what it proposed meanwhile is there.
     let second = open_engine(&m.dir, &m.events);
@@ -269,7 +312,7 @@ fn building_outlives_the_window_and_stops_when_asked() {
 
 #[test]
 fn a_plugin_of_the_person_is_looked_at_before_it_is_an_agent() {
-    let m = bench(4);
+    let m = bench();
     let theirs = m.dir.join("plugin");
     let write = |path: &str, text: &str| {
         fs::create_dir_all(theirs.join(path).parent().unwrap()).unwrap();
@@ -298,7 +341,7 @@ fn a_plugin_of_the_person_is_looked_at_before_it_is_an_agent() {
 
 #[test]
 fn an_agent_works_with_the_ai_it_was_told_and_never_without_permissions() {
-    let m = bench(4);
+    let m = bench();
     let id = mara(&m);
     let set = |ai: Ai, model: &str, how: &str| m.engine.set_agent_options(&id, ai, model, "", how);
     let off = set(Ai::Claude, "opus", "bypassPermissions").unwrap_err();
@@ -315,7 +358,7 @@ fn an_agent_works_with_the_ai_it_was_told_and_never_without_permissions() {
 
 #[test]
 fn with_codex_an_agent_brings_its_instructions_its_skills_and_its_servers() {
-    let m = bench(4);
+    let m = bench();
     let id = mara(&m);
     let servers = r#"{"mcpServers": {"shop": {"command": "node", "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/shop.mjs"]},
         "web": {"type": "http", "url": "https://example.com", "headers": {"X-Who": "me"}}}}"#;
@@ -360,7 +403,7 @@ fn with_codex_an_agent_brings_its_instructions_its_skills_and_its_servers() {
 
 #[test]
 fn a_task_of_codex_without_an_agent_has_nothing_of_one() {
-    let m = bench(4);
+    let m = bench();
     let t = m.engine.create(&m.project, prompt(Ai::Codex, "who are you")).unwrap();
     let told = who(&m, &t);
     assert!(told["roots"].is_null() && told["rules"] == "", "{told}");
@@ -371,7 +414,7 @@ fn a_task_of_codex_without_an_agent_has_nothing_of_one() {
 #[test]
 #[cfg(windows)]
 fn with_codex_only_the_skills_of_its_own_agent_are_read_without_asking() {
-    let m = bench(8);
+    let m = bench();
     let id = mara(&m);
     let agents = m.dir.join("home/crew");
     let begin = |text: &str| {
@@ -415,7 +458,7 @@ fn with_codex_only_the_skills_of_its_own_agent_are_read_without_asking() {
 #[test]
 #[cfg(windows)]
 fn what_a_link_inside_of_its_skills_leads_to_is_asked_for() {
-    let m = bench(4);
+    let m = bench();
     let id = mara(&m);
     let t = ask_with(&m, Ai::Codex, &id, "who");
     m.wait_for(&t.id, Status::Review);
@@ -430,7 +473,7 @@ fn what_a_link_inside_of_its_skills_leads_to_is_asked_for() {
 
 #[test]
 fn a_task_that_is_kept_is_there_to_be_asked_again() {
-    let m = bench(4);
+    let m = bench();
     let id = mara(&m);
     let p = Prompt { agent: id.clone(), ..prompt(Ai::Claude, "Write the news\nin two versions") };
     for _ in 0..2 {

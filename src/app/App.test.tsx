@@ -7,6 +7,7 @@ import {
   claude,
   codex,
   failure,
+  goToTasks,
   missing,
   permission,
   program,
@@ -25,12 +26,12 @@ beforeEach(() => {
   vi.spyOn(Date, 'now').mockImplementation(() => (now += 1000));
 });
 
-// Lacrax begins at the start: most of what is tested here is in the inbox
-async function open(answers: Record<string, unknown> = {}, isInInbox = true) {
+// Lacrax begins at the start: most of what is tested here is in the first task of a project
+async function open(answers: Record<string, unknown> = {}, isInProject = true) {
   const rust = backend(answers);
   render(<App />);
   await screen.findByRole('heading', { name: /Projects|Proyectos/ });
-  if (isInInbox) fireEvent.click(screen.getByRole('button', { name: /^(Inbox|Bandeja)/ }));
+  if (isInProject) goToTasks();
   return { rust, person: userEvent.setup() };
 }
 const list = () => within(screen.getByRole('navigation', { name: 'Tasks' }));
@@ -86,18 +87,114 @@ test('from anywhere, one key or the logo goes back to write', async () => {
   const { person } = await open({ load_state: state([task('running')]) });
   await person.keyboard('{Control>}n{/Control}');
   expect(document.activeElement).toBe(start().getByRole('textbox'));
-  await person.click(screen.getByRole('button', { name: /^Inbox/ }));
+  await person.click(screen.getByRole('button', { name: /^shop/ }));
   await person.click(screen.getByRole('button', { name: 'Lacrax, to the start' }));
   expect(document.activeElement).toBe(start().getByRole('textbox'));
 });
 
-test('under the box of the start is what waits for the person, and it opens in the inbox', async () => {
+test('under the box of the start is what waits for the person, and it opens whole', async () => {
   const { person } = await open({ load_state: state([permission(), task('running')]) }, false);
   const waiting = within(start().getByRole('region', { name: 'Need you' }));
   expect(waiting.getAllByRole('button', { name: /A task in/ })).toHaveLength(1);
   await person.click(waiting.getByRole('button', { name: /A task in permission/ }));
   expect(opened()).toBe('A task in permission');
-  expect(list().getByText('A task in running')).toBeTruthy();
+  expect(screen.queryByRole('navigation', { name: 'Tasks' })).toBeNull();
+});
+
+const sidebar = () => within(screen.getByRole('complementary'));
+const projects = ['shop', 'blog'].map((id) => ({ id, name: id, path: `C:/${id}` }));
+
+test('the sidebar is agents, projects with their tasks, and chats', async () => {
+  const chat = task('idle', { id: 'chat', project: '', title: 'About dates' });
+  const tasks = [permission(), task('done'), chat];
+  const { person, saved } = await openKeeping({ tasks, projects });
+  const parts = sidebar().getAllByRole('heading', { level: 2 });
+  expect(parts.map((x) => x.textContent)).toEqual(['Agents', 'Projects', 'Chats', 'Your AIs']);
+  // One that waits is told in words too, on its row and on the one of its project
+  expect(sidebar().getByRole('button', { name: /^shop, Needs you/ })).toBeTruthy();
+  await person.click(sidebar().getByRole('button', { name: 'A task in permission Permission' }));
+  expect(opened()).toBe('A task in permission');
+  expect(screen.queryByRole('navigation', { name: 'Tasks' })).toBeNull();
+  // The arrow only folds it, and it stays so
+  await person.click(sidebar().getByRole('button', { name: 'Fold shop' }));
+  expect(opened()).toBe('A task in permission');
+  expect(sidebar().queryByRole('button', { name: /^A task in/ })).toBeNull();
+  expect(saved()).toEqual(['project shop']);
+  // Its name leads to its page and unfolds it, and once there it folds it too
+  await person.click(sidebar().getByRole('button', { name: /^shop/ }));
+  expect(screen.getByRole('main', { name: 'shop' })).toBeTruthy();
+  expect(sidebar().getAllByRole('button', { name: /^A task in/ })).toHaveLength(2);
+  await person.click(sidebar().getByRole('button', { name: /^shop/ }));
+  expect(sidebar().queryByRole('button', { name: /^A task in/ })).toBeNull();
+  // With nothing under it, there is nothing to fold
+  expect(sidebar().queryByRole('button', { name: /old blog$/ })).toBeNull();
+});
+
+test('of many closed tasks only the last ones are in the sidebar, and all of them in its page', async () => {
+  const tasks = Array.from({ length: 8 }, (_, i) =>
+    task('done', { id: `${i}`, title: `Old ${i}`, since: i, created_at: i }),
+  );
+  const { person } = await open({ load_state: state(tasks) }, false);
+  const names = sidebar().getAllByRole('button', { name: /^Old/ });
+  expect(names.map((x) => x.textContent)).toEqual([7, 6, 5, 4, 3].map((i) => `Old ${i}Done`));
+  await person.click(sidebar().getByRole('button', { name: 'See all 8' }));
+  expect(list().getAllByRole('button', { name: /Old/ })).toHaveLength(8);
+});
+
+test('after deciding, the next one that waits opens, also of another project', async () => {
+  const other = permission({ id: 'b', title: 'Of the blog', project: 'blog', since: 5 });
+  const chat = permission({ id: 'c', title: 'A chat', project: '', since: 9 });
+  const { person } = await open(
+    { load_state: state([permission({ since: 1 }), other, chat], { projects }) },
+    false,
+  );
+  await person.click(sidebar().getByRole('button', { name: /^A task in permission/ }));
+  await person.click(decision().getByRole('button', { name: 'Allow' }));
+  await waitFor(() => expect(opened()).toBe('Of the blog'));
+  // From a conversation nobody is taken away
+  await person.click(sidebar().getByRole('button', { name: /^A chat/ }));
+  await person.click(decision().getByRole('button', { name: 'Allow' }));
+  await new Promise((done) => setTimeout(done, 400));
+  expect(opened()).toBe('A chat');
+});
+
+test('every chat is in its own page, and the last ones in the sidebar', async () => {
+  const chats = Array.from({ length: 7 }, (_, i) =>
+    task('idle', { id: `${i}`, project: '', title: `Chat ${i}`, since: i }),
+  );
+  const { person } = await open({ load_state: state(chats) }, false);
+  expect(sidebar().getAllByRole('button', { name: /^Chat \d/ })).toHaveLength(5);
+  await person.click(sidebar().getByRole('button', { name: 'See all of them' }));
+  const page = within(screen.getByRole('main', { name: 'Chats' }));
+  expect(page.getAllByRole('button')).toHaveLength(7);
+  await person.click(page.getByRole('button', { name: /Chat 0/ }));
+  expect(opened()).toBe('Chat 0');
+});
+
+test('a folded part of the sidebar says that something in it waits', async () => {
+  const chat = permission({ id: 'c', title: 'A chat', project: '' });
+  const { person } = await openKeeping({ tasks: [permission(), chat], projects });
+  for (const name of ['Projects', 'Chats']) {
+    // Open, it is said by the row that waits
+    expect(sidebar().queryByRole('button', { name: new RegExp(`^${name}.*Needs you`) })).toBeNull();
+    await person.click(sidebar().getByRole('button', { name: new RegExp(`^${name}`) }));
+    expect(sidebar().getByRole('button', { name: new RegExp(`^${name}.*Needs you`) })).toBeTruthy();
+  }
+  await person.click(sidebar().getByRole('button', { name: 'Agents' }));
+  expect(sidebar().getByRole('button', { name: 'Agents' })).toBeTruthy();
+});
+
+test('a chat that waits stays in the sidebar, however old it is', async () => {
+  const old = permission({ id: 'old', title: 'Chat that waits', project: '', since: 0 });
+  const chats = Array.from({ length: 6 }, (_, i) =>
+    task('idle', { id: `${i}`, project: '', title: `Chat ${i}`, since: i + 1 }),
+  );
+  await open({ load_state: state([old, ...chats]) }, false);
+  const names = sidebar().getAllByRole('button', { name: /^Chat (\d|that)/ });
+  expect(names.map((x) => x.textContent)).toEqual([
+    ...[5, 4, 3, 2].map((i) => `Chat ${i}`),
+    'Chat that waits',
+  ]);
 });
 
 test('a project is added from the box, and the work goes to it', async () => {
@@ -290,11 +387,11 @@ test('what fails is said, and the window goes on', async () => {
 });
 
 test('a change in the backend reaches the screen', async () => {
-  const { rust } = await open({ load_state: state([task('done', { since: 1 })]) });
-  expect(screen.getByRole('heading', { name: 'Nothing pending' })).toBeTruthy();
+  const { rust } = await open({ load_state: state([]) });
+  expect(list().getByText('No tasks yet.')).toBeTruthy();
   rust.answer('load_state', state([permission()]));
   await rust.tell('tasks');
-  await waitFor(() => expect(opened()).toBe('A task in permission'));
+  expect(await list().findByText('A task in permission')).toBeTruthy();
 });
 
 test('many changes in a row ask once more, and the last answer is the one that stays', async () => {
@@ -306,7 +403,7 @@ test('many changes in a row ask once more, and the last answer is the one that s
   await act(async () => waiting[0]!(state([task('running')])));
   await waitFor(() => expect(waiting).toHaveLength(2));
   await act(async () => waiting[1]!(state([task('review')])));
-  await waitFor(() => expect(opened()).toBe('A task in review'));
+  expect(await list().findByText('A task in review')).toBeTruthy();
   expect(waiting).toHaveLength(2);
 });
 
@@ -396,14 +493,13 @@ test('a click repeated while the answer is slow does not approve the next reques
   expect(rust.asked('answer_permission')).toHaveLength(2);
 });
 
-test('Inbox shows every project again', async () => {
-  const projects = ['shop', 'blog'].map((id) => ({ id, name: id, path: `C:/${id}` }));
+test('the page of a project has only its tasks', async () => {
   const tasks = [permission({ title: 'Of the shop' }), task('review', { project: 'blog' })];
   const { person } = await open({ load_state: state(tasks, { projects }) });
+  expect(list().getByText('Of the shop')).toBeTruthy();
   await person.click(screen.getByRole('button', { name: /^blog/ }));
   expect(list().queryByText('Of the shop')).toBeNull();
-  await person.click(screen.getByRole('button', { name: /^Inbox/ }));
-  expect(list().getByText('Of the shop')).toBeTruthy();
+  expect(list().getByText('A task in review')).toBeTruthy();
 });
 
 test('who moved to another task is not taken from it', async () => {
@@ -485,7 +581,6 @@ test('a stopped task goes on with what was written, or with nothing', async () =
 });
 
 test('a new task keeps what was written until it is created', async () => {
-  const projects = ['shop', 'blog'].map((id) => ({ id, name: id, path: `C:/${id}` }));
   const { rust, person } = await open({
     load_state: state([permission()], { projects }),
     create_task: task('queued'),
@@ -494,9 +589,10 @@ test('a new task keeps what was written until it is created', async () => {
   await go();
   await person.click(start().getByRole('menuitemradio', { name: /^blog/ }));
   await person.type(start().getByRole('textbox'), 'Rework the prices');
-  await person.click(screen.getByRole('button', { name: /^Inbox/ }));
+  await person.click(screen.getByRole('button', { name: /^shop/ }));
   await go();
   expect(start().getByRole<HTMLTextAreaElement>('textbox').value).toBe('Rework the prices');
+  rust.answer('load_state', state([permission(), task('queued')], { projects }));
   await person.click(start().getByRole('button', { name: 'Create task' }));
   expect(rust.asked('create_task')[0]).toMatchObject({
     project: 'blog',
@@ -510,7 +606,10 @@ test('a new task keeps what was written until it is created', async () => {
 test('the news of a version are shown until they are read, on the task that was open', async () => {
   const tasks = [permission(), task('review', { id: 'left', title: 'Left open' })];
   const news = { version: '0.1.0', notes: '- Something new' };
-  const { rust, person } = await open({ load_state: state(tasks, { news, reopen: 'left' }) });
+  const { rust, person } = await open(
+    { load_state: state(tasks, { news, reopen: 'left' }) },
+    false,
+  );
   expect(opened()).toBe('Left open');
   const card = within(screen.getByRole('region', { name: 'What is new' }));
   expect(card.getByText('Something new')).toBeTruthy();
@@ -520,12 +619,10 @@ test('the news of a version are shown until they are read, on the task that was 
   await waitFor(() => expect(screen.queryByRole('region', { name: 'What is new' })).toBeNull());
 });
 
-test('an old task opens in the history, wherever it is asked for', async () => {
+test('an old task opens from a notice too', async () => {
   const old = task('done', { id: 'old', title: 'Old one', since: 1 });
-  const { rust } = await open({ load_state: state([permission(), old]) });
-  expect(list().queryByText('Old one')).toBeNull();
+  const { rust } = await open({ load_state: state([permission(), old]) }, false);
   await rust.tell('open-task', 'old');
-  expect(await screen.findByRole('heading', { name: 'History' })).toBeTruthy();
   expect(opened()).toBe('Old one');
 });
 
@@ -572,6 +669,23 @@ test('a task that is done says where its work is, while the next one opens', asy
   expect(card.getByText(/in your folder, ready and with no commit/)).toBeTruthy();
   await person.click(card.getByRole('button', { name: 'Close notice' }));
   expect(screen.queryByRole('region', { name: 'Task done' })).toBeNull();
+});
+
+test('what was just done stays at hand until the person goes to something else', async () => {
+  const next = permission({ id: 'next', title: 'Next' });
+  const review = task('review', { files: 1, since: 1 });
+  const { rust, person } = await open({ load_state: state([review, next]) });
+  await person.click(decision().getByRole('button', { name: 'Mark as done' }));
+  rust.answer('load_state', state([done({ id: 'review', files: 1 }), next]));
+  await rust.tell('tasks');
+  await waitFor(() => expect(opened()).toBe('Next'));
+  const card = () => screen.queryByRole('region', { name: 'Task done' });
+  expect(card()).toBeTruthy();
+  // Another part of the one that opened is still being here
+  await person.click(screen.getByRole('tab', { name: 'Changes' }));
+  expect(card()).toBeTruthy();
+  await person.click(screen.getByRole('button', { name: 'New chat' }));
+  expect(card()).toBeNull();
 });
 
 test('closing a task with nothing in it only says so', async () => {
@@ -891,13 +1005,11 @@ test('discarding says what is lost, and at first keeps it', async () => {
   await person.keyboard('{Enter}');
   expect(rust.asked('discard_task')).toEqual([]);
   await start();
-  rust.answer('load_state', state([task('cancelled', { discarded: true })]));
+  const gone = task('cancelled', { id: 'review', discarded: true });
+  rust.answer('load_state', state([gone]));
   await person.click(dialog().getByRole('button', { name: 'Discard' }));
   expect(rust.asked('discard_task')).toEqual([{ task: 'review' }]);
-  // It leaves the inbox at once, and what was said is in the history
-  expect(await screen.findByText('Nothing pending')).toBeTruthy();
-  await person.click(screen.getByRole('button', { name: /^History/ }));
-  // There is nothing to go on with: its branch is gone
+  // What was said stays. There is nothing to go on with: its branch is gone
   expect(await inMain().findByText(/You discarded the work of this task\. To try/)).toBeTruthy();
   expect(inMain().queryByRole('textbox')).toBeNull();
   expect(screen.queryByRole('button', { name: 'Discard the work…' })).toBeNull();
@@ -935,6 +1047,7 @@ test('an action that was cut short is not told as done', async () => {
     verb: 'run',
     result: '',
     images: 0,
+    attached: [],
     denied: null,
     error: false,
     live: false,
@@ -958,7 +1071,6 @@ test('a closed task has no copy to open in the editor, and its files are still r
   const load_state = state([task('review'), task('done')]);
   const { person } = await open({ load_state, list_files: ['src/cart.ts'] });
   expect(screen.getByRole('button', { name: 'Open in VS Code' })).toBeTruthy();
-  await person.click(screen.getByRole('button', { name: 'History' }));
   await choose(person, 'A task in done');
   expect(screen.queryByRole('button', { name: 'Open in VS Code' })).toBeNull();
   await person.click(screen.getByRole('tab', { name: 'Files' }));
@@ -968,7 +1080,7 @@ test('a closed task has no copy to open in the editor, and its files are still r
 test('a notice is written here, in the language of the person', async () => {
   const spanish = { ...settings, language: 'es' };
   const { rust } = await open({ load_state: state([permission()], { settings: spanish }) });
-  expect(screen.getAllByRole('heading', { level: 1 })[0]!.textContent).toBe('Bandeja');
+  expect(screen.getAllByRole('heading', { level: 1 })[0]!.textContent).toBe('Tareas en shop');
   const { id, title, status, decision: asked } = permission();
   await rust.tell('notice', { task: id, title, project: 'shop', status, decision: asked });
   await waitFor(() => expect(rust.asked('notify')).toHaveLength(1));
@@ -1003,6 +1115,16 @@ test('the foot of the sidebar says what is used of Claude, and opens its page', 
   // Whatever opens a task leaves this page.
   await rust.tell('open-task', 'review');
   expect(screen.getByRole('heading', { level: 1, name: 'A task in review' })).toBeTruthy();
+});
+
+test('until it is known how each model did, nobody says that it did nothing', async () => {
+  let answer: (value: unknown) => void = () => {};
+  const model_records = () => new Promise((done) => (answer = done));
+  const { person } = await open({ model_records }, false);
+  await person.click(sidebar().getByRole('button', { name: /^Claude/ }));
+  expect(screen.getByRole('table').textContent).not.toContain('None yet');
+  await act(async () => answer([]));
+  expect(screen.getByRole('table').textContent).toContain('None yet');
 });
 
 test('each model says how it did with what the person approved', async () => {
@@ -1048,7 +1170,6 @@ test('the sidebar folds with its button or with Ctrl B, and stays as it was left
   const show = screen.getByRole('button', { name: 'Show the sidebar' });
   expect(show.getAttribute('aria-expanded')).toBe('false');
   // Folded, everything it leads to is still one click away
-  expect(screen.getByRole('button', { name: /^Inbox/ })).toBeTruthy();
   expect(screen.getByRole('button', { name: /^shop/ })).toBeTruthy();
   await person.keyboard('{Control>}b{/Control}');
   expect(saved()).not.toContain('sidebar');
@@ -1056,18 +1177,7 @@ test('the sidebar folds with its button or with Ctrl B, and stays as it was left
 });
 
 test('each section of the sidebar folds on its own', async () => {
-  const external_sessions = [
-    { folder: 'C:/other/one', status: 'busy', session: '1' },
-    { folder: 'C:/other/two', status: 'idle', session: '2' },
-  ];
-  const { person, saved } = await openKeeping({}, { external_sessions });
-  // What cannot be managed from here starts folded, and says how many there are
-  const elsewhere = await screen.findByRole('button', { name: /^Open elsewhere/ });
-  expect(elsewhere.getAttribute('aria-expanded')).toBe('false');
-  expect(elsewhere.closest('section')!.textContent).toContain('2');
-  expect(screen.queryByText('one')).toBeNull();
-  await person.click(elsewhere);
-  expect(screen.getByText('one')).toBeTruthy();
+  const { person, saved } = await openKeeping();
   await person.click(screen.getByRole('button', { name: 'Projects' }));
   expect(screen.queryByRole('button', { name: /^shop/ })).toBeNull();
   expect(saved()).toEqual(['projects']);
@@ -1102,6 +1212,7 @@ test('next to the clock it says how many wait, who works and what is used of eac
   expect(said()).toEqual({
     tip: 'Lacrax: 2 tasks wait for you, 1 agent working',
     theme: 'dark',
+    language: 'en',
     waiting: '2 waiting',
     open: 'Open Lacrax',
     new_task: 'New chat',
@@ -1164,7 +1275,7 @@ test('from the clock it opens on what waits, and leaves alone who is already on 
   await choose(person, 'A task in running');
   await rust.tell('cue', 'open');
   await waitFor(() => expect(opened()).toBe('One'));
-  await choose(person, 'Two');
+  await person.click(sidebar().getByRole('button', { name: /^Two/ }));
   await rust.tell('cue', 'open');
   expect(opened()).toBe('Two');
   await rust.tell('cue', 'new_task');

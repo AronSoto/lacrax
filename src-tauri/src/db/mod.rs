@@ -11,6 +11,7 @@ mod records;
 pub use records::*;
 use rusqlite::{Connection, OptionalExtension, Row, params};
 use serde::{Serialize, de::DeserializeOwned};
+use serde_json::json;
 
 pub struct Db(Connection);
 
@@ -66,9 +67,10 @@ fn read_turn(r: &Row) -> rusqlite::Result<Turn> {
         id: r.get(0)?,
         instruction: r.get(1)?,
         images: r.get(2)?,
-        pid: r.get(3)?,
-        started_at: r.get::<_, i64>(4)? as u64,
-        closed: r.get(5)?,
+        attached: serde_json::from_str(&r.get::<_, String>(3)?).unwrap_or_default(),
+        pid: r.get(4)?,
+        started_at: r.get::<_, i64>(5)? as u64,
+        closed: r.get(6)?,
     })
 }
 
@@ -276,7 +278,7 @@ impl Db {
     pub fn turns(&self, task: &str) -> Res<Vec<Turn>> {
         let mut q = self
             .0
-            .prepare("select id, instruction, images, pid, started_at, closed from turns where task = ?1 order by n")
+            .prepare("select id, instruction, images, attached, pid, started_at, closed from turns where task = ?1 order by n")
             .map_err(db_error)?;
         q.query_map([task], read_turn)
             .map_err(db_error)?
@@ -304,8 +306,8 @@ impl Db {
     pub fn create_turn(&self, task: &str, t: &Turn) -> Res<()> {
         self.0
             .execute(
-                "insert into turns (id, task, instruction, images) values (?1, ?2, ?3, ?4)",
-                params![t.id, task, t.instruction, t.images],
+                "insert into turns (id, task, instruction, images, attached) values (?1, ?2, ?3, ?4, ?5)",
+                params![t.id, task, t.instruction, t.images, json!(t.attached).to_string()],
             )
             .map_err(db_error)
             .map(drop)

@@ -41,7 +41,7 @@ export function DecisionCard({
     >
       {waits && <i className={classes('piece', styles.corner)} aria-hidden />}
       {(title || about) && (
-        <div className={styles.about}>
+        <div className={classes(styles.about, 'appears')}>
           {title && (
             <h3 className={styles.title}>
               {face}

@@ -31,6 +31,10 @@
   align-content: start;
   gap: 12px;
 }
+.coming {
+  display: grid;
+  gap: 9px;
+}
 .actions {
   display: flex;
   flex-wrap: wrap;

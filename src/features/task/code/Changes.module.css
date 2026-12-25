@@ -1,0 +1,8 @@
+.names {
+  padding: 8px 10px;
+}
+/* From where the code begins, after the number of its line. */
+.code {
+  max-width: 640px;
+  padding: 16px 20px 16px 52px;
+}

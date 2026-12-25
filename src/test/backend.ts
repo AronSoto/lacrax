@@ -1,6 +1,6 @@
 import { emit } from '@tauri-apps/api/event';
 import { mockIPC, mockWindows } from '@tauri-apps/api/mocks';
-import { act } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 import type {
   Account,
   Agent,
@@ -26,7 +26,6 @@ export const settings: Settings = {
   model: 'opus',
   effort: '',
   permissions: 'default',
-  max_running: 4,
   permission_hours: 24,
   editor: 'code',
   claude: '',
@@ -39,8 +38,7 @@ export const settings: Settings = {
   stay_open: true,
   sidebar_width: 236,
   queue_width: 340,
-  cleared: 0,
-  folded: ['elsewhere'],
+  folded: [],
   seen: [],
 };
 
@@ -247,6 +245,7 @@ export const message = (change: Partial<Message> = {}): Message => ({
   verb: null,
   result: '',
   images: 0,
+  attached: [],
   denied: null,
   error: false,
   live: false,
@@ -257,12 +256,23 @@ export const message = (change: Partial<Message> = {}): Message => ({
 export const emptyPrompt: Prompt = {
   text: '',
   images: [],
+  attached: [],
   ai: 'claude',
   agent: '',
   model: 'opus',
   effort: '',
   permissions: 'default',
 };
+
+// The page of the project of every test, with the first of its tasks open
+export function goToTasks() {
+  const shop = screen.queryByRole('button', { name: /^shop/ });
+  if (!shop) return;
+  fireEvent.click(shop);
+  const list = within(screen.getByRole('navigation', { name: /^(Tasks|Tareas)$/ }));
+  const [first] = list.queryAllByRole('button');
+  if (first) fireEvent.click(first);
+}
 
 type Args = Record<string, unknown>;
 
@@ -275,7 +285,6 @@ export function backend(answers: Record<string, unknown> = {}) {
     model_records: [],
     conversation: [],
     list_changes: [],
-    external_sessions: [],
     discard_loss: { files: 1, added: 12, kept_in: '' },
     check_merge: { fit: 'ready', into: 'develop', files: [] },
     pull_offer: { repo: '', is_behind: false },

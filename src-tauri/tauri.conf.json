@@ -20,7 +20,8 @@
         "minHeight": 480,
         "decorations": false,
         "center": true,
-        "preventOverflow": true
+        "preventOverflow": true,
+        "zoomHotkeysEnabled": true
       }
     ],
     "security": {

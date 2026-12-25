@@ -1,7 +1,21 @@
+.section {
+  position: relative;
+}
 .header {
   display: flex;
   align-items: center;
-  min-height: 28px;
+  height: 28px;
+  transition:
+    height var(--slow) var(--ease),
+    opacity var(--fast),
+    visibility var(--fast) allow-discrete;
+}
+/* Folded, only the line that says where it begins. */
+.header[hidden] {
+  display: flex;
+  height: 11px;
+  opacity: 0;
+  visibility: hidden;
 }
 .title {
   flex: 1;
@@ -25,7 +39,7 @@
   color: var(--text);
 }
 .title svg {
-  transition: rotate var(--fast);
+  transition: rotate var(--base) var(--ease);
 }
 .title [aria-expanded='false'] svg {
   rotate: -90deg;
@@ -34,11 +48,16 @@
   margin-left: auto;
   font-weight: 400;
 }
-/* Without its title, a line says where it begins. */
-[data-folded] .section::before {
+.section::before {
   content: '';
-  display: block;
+  position: absolute;
+  top: 0;
+  left: 8px;
   width: 20px;
-  margin: 0 auto 10px;
   border-top: 1px solid var(--edge);
+  opacity: 0;
+  transition: opacity var(--slow);
+}
+[data-folded] .section::before {
+  opacity: 1;
 }

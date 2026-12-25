@@ -50,7 +50,7 @@ test('a task says in its line what it needs and where, or what its agent is on',
   expect(line('question')).toBe('Question in shop');
   expect(line('review')).toBe('To review in shop');
   expect(line('stopped')).toBe('Stopped in shop');
-  expect(line('queued')).toBe('Waits its turn in shop');
+  expect(line('queued')).toBe('Starting…');
   expect(line('running')).toBe('Thinking…');
   // A file is known by its name; a command is told as it is
   expect(line('running', { doing: { verb: 'edit', text: 'src/a/cart.ts' } })).toBe('Edits cart.ts');
@@ -69,6 +69,7 @@ test('an action that was denied is never told as done', () => {
     verb: 'run',
     result: '',
     images: 0,
+    attached: [],
     denied: null,
     error: false,
     live: false,

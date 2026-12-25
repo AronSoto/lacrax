@@ -9,7 +9,7 @@ use lacrax_lib::{
     ai::{Ai, MessageKind, Verb, permissions::Denier},
     common::{Reason, Res},
     db::{ModelRecord, Settings, Status, Task},
-    engine::{Engine, Event, ImageAttachment, Prompt},
+    engine::{Engine, Event, ImageAttachment, Prompt, look_at},
     git::{Fit, Work},
     github::{Connection, Github, PullState, PullTarget},
 };
@@ -24,7 +24,7 @@ use std::{
 
 #[test]
 fn finishes_and_shows_changes() {
-    let m = bench(4);
+    let m = bench();
     let t = m.create("arregla el título\ncon detalle");
     let t = m.wait_for(&t.id, Status::Review);
     assert_eq!(
@@ -56,7 +56,7 @@ fn finishes_and_shows_changes() {
 
 #[test]
 fn the_account_is_known_before_any_task_and_each_answer_brings_it_up_to_date() {
-    let m = bench(4);
+    let m = bench();
     assert!(m.engine.load_state().unwrap().accounts[0].account.is_none());
     m.engine.refresh_account(Ai::Claude).unwrap();
     let mut s = m.engine.load_state().unwrap();
@@ -84,7 +84,7 @@ fn the_account_is_known_before_any_task_and_each_answer_brings_it_up_to_date() {
 
 #[test]
 fn claude_code_brings_its_own_new_version_or_says_why_not() {
-    let m = bench(4);
+    let m = bench();
     m.engine.update_program(Ai::Claude).unwrap();
     fs::write(m.dir.join("home/offline"), "").unwrap();
     let problem = m.engine.update_program(Ai::Claude).unwrap_err();
@@ -94,7 +94,7 @@ fn claude_code_brings_its_own_new_version_or_says_why_not() {
 
 #[test]
 fn what_is_left_of_the_plan_is_learned_also_if_the_window_reads_it_first() {
-    let m = bench(4);
+    let m = bench();
     let t = m.create("fix it");
     m.read_to_the_end(&t.id);
     m.wait_for(&t.id, Status::Review);
@@ -104,7 +104,7 @@ fn what_is_left_of_the_plan_is_learned_also_if_the_window_reads_it_first() {
 
 #[test]
 fn a_notice_is_old_once_the_person_has_answered() {
-    let m = bench(4);
+    let m = bench();
     let t = m.wait_for(&m.create("permission echo hi").id, Status::Permission);
     let told = |m: &Bench| {
         let events = m.events.lock().unwrap();
@@ -127,7 +127,7 @@ fn a_notice_is_old_once_the_person_has_answered() {
 
 #[test]
 fn stopping_a_task_takes_away_what_it_was_asking() {
-    let m = bench(4);
+    let m = bench();
     let t = m.wait_for(&m.create("permission echo hi").id, Status::Permission);
     m.events.lock().unwrap().clear();
     m.engine.stop(&t.id).unwrap();
@@ -156,7 +156,7 @@ fn fill(repo: &Path, committed: &[(&str, &str)], left: &[(&str, &str)]) {
 
 #[test]
 fn a_copy_brings_the_env_files_and_nothing_else_that_git_ignores() {
-    let m = bench(4);
+    let m = bench();
     let ignored = [
         (".env", "KEY=1"),
         ("web/.env.local", "KEY=2"),
@@ -178,7 +178,7 @@ fn a_copy_brings_the_env_files_and_nothing_else_that_git_ignores() {
 
 #[test]
 fn an_env_file_that_the_copy_would_commit_stays_out_of_it() {
-    let m = bench(4);
+    let m = bench();
     // The person ignores it, but has not committed that yet: in the copy, git would take it.
     let left = [(".gitignore", ".env\n"), (".env", "KEY=1")];
     fill(&m.dir.join("shop"), &[("page.ts", "")], &left);
@@ -188,7 +188,7 @@ fn an_env_file_that_the_copy_would_commit_stays_out_of_it() {
 
 #[test]
 fn without_an_env_file_that_cannot_be_read_there_is_no_task_nor_half_a_copy() {
-    let m = bench(4);
+    let m = bench();
     let repo = m.dir.join("shop");
     fill(&repo, &[(".gitignore", ".env\n")], &[(".env", "KEY=1")]);
     let taken = unreadable(&repo.join(".env"));
@@ -218,7 +218,7 @@ fn shown(m: &Bench, id: &str) -> impl PartialEq + std::fmt::Debug + use<> {
 
 #[test]
 fn a_closed_task_leaves_its_work_in_its_branch_and_takes_no_place() {
-    let m = bench(4);
+    let m = bench();
     let repo = m.dir.join("shop");
     fill(&repo, &[(".gitignore", "node_modules\n")], &[]);
     // What would stop or hang a commit of the person: a hook, a signature and no name.
@@ -253,7 +253,7 @@ fn a_closed_task_leaves_its_work_in_its_branch_and_takes_no_place() {
 
 #[test]
 fn a_closed_task_goes_on_where_it_was_with_the_env_files_of_today() {
-    let m = bench(4);
+    let m = bench();
     let repo = m.dir.join("shop");
     fill(&repo, &[(".gitignore", ".env\n")], &[(".env", "KEY=1")]);
     let t = m.wait_for(&m.create("fix it").id, Status::Review);
@@ -281,7 +281,7 @@ fn a_closed_task_goes_on_where_it_was_with_the_env_files_of_today() {
 
 #[test]
 fn a_copy_that_something_has_open_stays_whole_until_it_is_free() {
-    let m = bench(4);
+    let m = bench();
     let t = m.wait_for(&m.create("fix it").id, Status::Review);
     let copy = Path::new(&t.folder);
     // Where a copy moves with its files open, what stops it is the folder it is in.
@@ -302,7 +302,7 @@ fn a_copy_that_something_has_open_stays_whole_until_it_is_free() {
 
 #[test]
 fn a_task_whose_work_cannot_be_saved_stays_open_and_keeps_it() {
-    let m = bench(4);
+    let m = bench();
     let t = m.wait_for(&m.create("fix it").id, Status::Review);
     let file = Path::new(&t.folder).join("new.txt");
     let taken = unreadable(&file);
@@ -316,7 +316,7 @@ fn a_task_whose_work_cannot_be_saved_stays_open_and_keeps_it() {
 
 #[test]
 fn a_copy_that_git_could_not_give_back_is_never_deleted() {
-    let m = bench(4);
+    let m = bench();
     let (a, b) = (m.create("fix it"), m.create("fix that"));
     let (a, b) = (m.wait_for(&a.id, Status::Review), m.wait_for(&b.id, Status::Review));
     // Another repository inside, as when the agent brings a library to read it.
@@ -337,7 +337,7 @@ fn a_copy_that_git_could_not_give_back_is_never_deleted() {
 
 #[test]
 fn without_its_branch_a_closed_task_says_so_and_no_other_takes_its_place() {
-    let m = bench(4);
+    let m = bench();
     let t = m.wait_for(&m.create("fix it").id, Status::Review);
     m.engine.close(&t.id, true).unwrap();
     m.engine.release_copies();
@@ -355,7 +355,7 @@ fn without_its_branch_a_closed_task_says_so_and_no_other_takes_its_place() {
 
 #[test]
 fn allowing_runs_and_denying_does_not() {
-    let m = bench(4);
+    let m = bench();
     let (a, b) = (m.create("permission npm test"), m.create("permission rm all"));
     assert_ne!(a.branch, b.branch);
     let (a, b) = (m.wait_for(&a.id, Status::Permission), m.wait_for(&b.id, Status::Permission));
@@ -379,7 +379,7 @@ fn allowing_runs_and_denying_does_not() {
 
 #[test]
 fn always_allow_matches_the_exact_command() {
-    let m = bench(4);
+    let m = bench();
     let a = m.create("permission npm test");
     let a = m.wait_for(&a.id, Status::Permission);
     m.engine.answer(&a.id, &Bench::id(&a), true, None, true).unwrap();
@@ -393,7 +393,7 @@ fn always_allow_matches_the_exact_command() {
 
 #[test]
 fn question_and_answer_share_the_session() {
-    let m = bench(4);
+    let m = bench();
     let t = m.create("question color");
     let t = m.wait_for(&t.id, Status::Question);
     assert_eq!(t.decision["options"][1], "Green");
@@ -406,7 +406,7 @@ fn question_and_answer_share_the_session() {
 
 #[test]
 fn errors_and_crashes_end_stopped() {
-    let m = bench(4);
+    let m = bench();
     let (e, c, engine) = (m.create("error"), m.create("crash"), m.create("silent"));
     assert_eq!(m.wait_for(&e.id, Status::Stopped).decision["detail"], "Overloaded");
     assert_eq!(m.wait_for(&c.id, Status::Stopped).decision["reason"], "process_closed");
@@ -428,7 +428,7 @@ fn signed_in(m: &Bench) -> bool {
 
 #[test]
 fn without_a_session_it_says_so_and_nothing_of_that_stays_in_the_conversation() {
-    let m = bench(4);
+    let m = bench();
     m.engine.refresh_account(Ai::Claude).unwrap();
     let t = m.create("expired one");
     let session = t.session.clone();
@@ -453,7 +453,7 @@ fn without_a_session_it_says_so_and_nothing_of_that_stays_in_the_conversation() 
 
 #[test]
 fn a_message_that_failed_after_others_goes_again_as_it_was() {
-    let m = bench(4);
+    let m = bench();
     let t = m.wait_for(&m.create("fix it").id, Status::Review);
     let first = told(&m, &t.id);
     m.engine.send(&t.id, Prompt { text: "expired and more".into(), ..Default::default() }).unwrap();
@@ -471,7 +471,7 @@ fn a_message_that_failed_after_others_goes_again_as_it_was() {
 
 #[test]
 fn signing_in_sends_again_what_was_left_waiting_and_only_that() {
-    let m = bench(4);
+    let m = bench();
     m.engine.refresh_account(Ai::Claude).unwrap();
     let (waits, other) = (m.create("expired one"), m.create("error"));
     let waits = m.wait_for(&waits.id, Status::Stopped);
@@ -496,7 +496,7 @@ fn signing_in_sends_again_what_was_left_waiting_and_only_that() {
 
 #[test]
 fn a_message_changes_its_turn_whole_or_not_at_all() {
-    let m = bench(4);
+    let m = bench();
     let (t, other) = (m.create("expired one"), m.create("expired two"));
     m.wait_for(&t.id, Status::Stopped);
     m.wait_for(&other.id, Status::Stopped);
@@ -512,7 +512,7 @@ fn a_message_changes_its_turn_whole_or_not_at_all() {
 
 #[test]
 fn one_that_was_halfway_does_not_keep_the_others_from_being_sent_again() {
-    let m = bench(4);
+    let m = bench();
     m.engine.refresh_account(Ai::Claude).unwrap();
     let all = ["expires one", "expired one", "expires two"].map(|text| m.create(text));
     let [half, waits, _] = all.map(|t| m.wait_for(&t.id, Status::Stopped));
@@ -526,7 +526,7 @@ fn one_that_was_halfway_does_not_keep_the_others_from_being_sent_again() {
 
 #[test]
 fn a_chat_needs_no_project_and_waits_for_nobody() {
-    let m = bench(4);
+    let m = bench();
     let ask = |text: &str| Prompt { text: text.into(), ..Default::default() };
     let t = m.engine.create("", ask("tell me")).unwrap();
     let t = m.wait_for(&t.id, Status::Idle);
@@ -560,7 +560,7 @@ fn a_chat_needs_no_project_and_waits_for_nobody() {
 
 #[test]
 fn a_chat_whose_folder_is_gone_goes_on() {
-    let m = bench(4);
+    let m = bench();
     let t = m.engine.create("", Prompt { text: "tell me".into(), ..Default::default() }).unwrap();
     let t = m.wait_for(&t.id, Status::Idle);
     fs::remove_dir_all(&t.folder).unwrap();
@@ -570,7 +570,7 @@ fn a_chat_whose_folder_is_gone_goes_on() {
 
 #[test]
 fn deleting_leaves_nothing_of_a_conversation_and_never_touches_a_branch() {
-    let m = bench(4);
+    let m = bench();
     let ask = |text: &str| Prompt { text: text.into(), ..Default::default() };
     let chat = m.engine.create("", ask("slow one")).unwrap();
     m.wait_for(&chat.id, Status::Running);
@@ -594,7 +594,7 @@ fn deleting_leaves_nothing_of_a_conversation_and_never_touches_a_branch() {
 
 #[test]
 fn its_ai_names_a_conversation_once_there_is_a_subject_and_the_person_has_the_last_word() {
-    let m = bench(4);
+    let m = bench();
     let ask = |text: &str| Prompt { text: text.into(), ..Default::default() };
     let title = |id: &str| {
         let t = m.engine.db().task(id).unwrap();
@@ -626,7 +626,7 @@ fn its_ai_names_a_conversation_once_there_is_a_subject_and_the_person_has_the_la
 
 #[test]
 fn what_never_got_to_start_keeps_its_instruction() {
-    let m = bench(4);
+    let m = bench();
     let t = m.create("silent one");
     let said = |text: &str| {
         m.wait_for(&t.id, Status::Stopped);
@@ -639,11 +639,17 @@ fn what_never_got_to_start_keeps_its_instruction() {
 }
 
 #[test]
-fn limit_queue_and_stop() {
-    let m = bench(1);
-    let (a, b) = (m.create("slow"), m.create("anything else"));
-    m.engine.tick();
-    assert_eq!(m.engine.db().task(&b.id).unwrap().status, Status::Queued);
+fn every_task_starts_as_soon_as_it_is_asked_for() {
+    let m = bench();
+    let all: Vec<_> = (0..6).map(|_| m.create("slow").id).collect();
+    let status = |id: &String| m.engine.db().task(id).unwrap().status;
+    assert_eq!(all.iter().map(status).collect::<Vec<_>>(), vec![Status::Running; 6]);
+}
+
+#[test]
+fn what_an_agent_writes_is_seen_live_and_stays_if_it_is_stopped() {
+    let m = bench();
+    let a = m.create("slow");
     let t0 = Instant::now();
     while m.engine.conversation(&a.id).unwrap().len() < 2 {
         assert!(t0.elapsed() < Duration::from_secs(10));
@@ -656,12 +662,11 @@ fn limit_queue_and_stop() {
     assert_eq!(m.engine.db().task(&a.id).unwrap().status, Status::Stopped);
     let rest_message = m.engine.conversation(&a.id).unwrap().pop().unwrap();
     assert!(!rest_message.live && rest_message.text == "Half wa");
-    m.wait_for(&b.id, Status::Review);
 }
 
 #[test]
 fn catches_up_when_reopened() {
-    let m = bench(4);
+    let m = bench();
     let t = m.create("permission npm run build");
     m.wait_for(&t.id, Status::Permission);
     // A second instance, as if Lacrax had been closed and opened.
@@ -677,7 +682,7 @@ fn catches_up_when_reopened() {
 
 #[test]
 fn an_update_leaves_the_working_agents_their_permissions() {
-    let m = bench(4);
+    let m = bench();
     let t = m.create("later npm test");
     // What opens after an update is another program, with its own date.
     let updated = m.dir.join("updated.exe");
@@ -694,18 +699,8 @@ fn an_update_leaves_the_working_agents_their_permissions() {
 }
 
 #[test]
-fn a_task_that_waits_for_the_person_takes_no_slot() {
-    let m = bench(1);
-    let a = m.create("permission npm test");
-    m.wait_for(&a.id, Status::Permission);
-    let b = m.create("anything else");
-    m.wait_for(&b.id, Status::Review);
-    assert_eq!(m.engine.db().task(&a.id).unwrap().status, Status::Permission);
-}
-
-#[test]
 fn a_working_task_says_what_it_is_on_and_an_ended_one_nothing() {
-    let m = bench(4);
+    let m = bench();
     let t = m.create("busy");
     let doing = || {
         let tasks = m.engine.load_state().unwrap().tasks;
@@ -745,7 +740,7 @@ fn at_once(f: impl Fn() -> bool + Sync) -> usize {
 
 #[test]
 fn a_request_is_answered_once_and_a_message_is_sent_once() {
-    let m = bench(4);
+    let m = bench();
     let t = m.create("permission npm test");
     let t = m.wait_for(&t.id, Status::Permission);
     let id = Bench::id(&t);
@@ -758,14 +753,15 @@ fn a_request_is_answered_once_and_a_message_is_sent_once() {
 }
 
 #[test]
-fn quitting_stops_every_agent_and_lets_none_take_its_place() {
-    let m = bench(1);
+fn quitting_stops_every_agent_and_lets_none_begin() {
+    let m = bench();
     let asks = m.wait_for(&m.create("permission npm test").id, Status::Permission);
-    let (slow, waits) = (m.create("slow"), m.create("anything else"));
-    m.wait_for(&slow.id, Status::Running);
-    assert_eq!(m.engine.active(), 2, "one that waits its turn has no agent");
+    let slow = m.wait_for(&m.create("slow").id, Status::Running);
+    assert_eq!(m.engine.active(), 2);
     m.events.lock().unwrap().clear();
     m.engine.stop_all();
+    // Asked for at the very last moment.
+    let waits = m.create("anything else");
     m.engine.tick();
     let status = |engine: &Engine, id: &str| engine.db().task(id).unwrap().status;
     for t in [&asks, &slow] {
@@ -796,7 +792,7 @@ fn quitting_stops_every_agent_and_lets_none_take_its_place() {
 
 #[test]
 fn quitting_right_after_an_agent_ends_keeps_what_it_did() {
-    let m = bench(4);
+    let m = bench();
     let t = m.create("anything");
     let turn = m.engine.db().turns(&t.id).unwrap().remove(0);
     let t0 = Instant::now();
@@ -810,7 +806,7 @@ fn quitting_right_after_an_agent_ends_keeps_what_it_did() {
 
 #[test]
 fn stopping_a_task_that_just_ended_keeps_its_ending() {
-    let m = bench(4);
+    let m = bench();
     let t = m.create("anything");
     let turn = m.engine.db().turns(&t.id).unwrap().remove(0);
     let t0 = Instant::now();
@@ -836,7 +832,7 @@ fn stopping_a_task_that_just_ended_keeps_its_ending() {
 
 #[test]
 fn a_failure_with_one_task_stops_neither_the_rest_nor_the_watcher() {
-    let m = bench(4);
+    let m = bench();
     let (bad, good) = (m.create("anything"), m.create("something"));
     let id = bad.id.clone();
     let watcher = Engine::new(m.dir.join("home"), "no-program".into(), move |e| {
@@ -855,7 +851,7 @@ fn a_failure_with_one_task_stops_neither_the_rest_nor_the_watcher() {
 
 #[test]
 fn counts_the_changes_while_it_waits_for_a_permission() {
-    let m = bench(4);
+    let m = bench();
     let t = m.create("draft npm test");
     let t = m.wait_for(&t.id, Status::Permission);
     assert_eq!((t.added, t.removed), (2, 0));
@@ -863,7 +859,7 @@ fn counts_the_changes_while_it_waits_for_a_permission() {
 
 #[test]
 fn many_at_once() {
-    let m = bench(3);
+    let m = bench();
     let finished = std::sync::atomic::AtomicBool::new(false);
     let created: Vec<Task> = std::thread::scope(|s| {
         s.spawn(|| {
@@ -886,7 +882,7 @@ fn many_at_once() {
 
 #[test]
 fn hostile_input_is_refused() {
-    let m = bench(4);
+    let m = bench();
     let img = |mime: &str| Prompt {
         text: "look".into(),
         images: vec![ImageAttachment { mime: mime.into(), data: "aG9sYQ==".into() }],
@@ -917,13 +913,12 @@ fn asking_claude_writes_nothing() {
     let fake = Path::new(env!("CARGO_BIN_EXE_fake-claude"));
     let before = fs::read_dir(".").unwrap().count();
     assert_eq!(lacrax_lib::claude::version(fake).unwrap(), "0.0.0");
-    assert!(lacrax_lib::claude::external_sessions(fake).unwrap().is_empty());
     assert_eq!(fs::read_dir(".").unwrap().count(), before);
 }
 
 #[test]
 fn the_work_of_a_closed_task_goes_to_the_folder_of_the_person_only_when_they_say() {
-    let m = bench(4);
+    let m = bench();
     let repo = m.dir.join("shop");
     let into = git_says(&repo, &["symbolic-ref", "--short", "HEAD"]);
     let t = m.wait_for(&m.create("fix it").id, Status::Review);
@@ -956,7 +951,7 @@ fn the_work_of_a_closed_task_goes_to_the_folder_of_the_person_only_when_they_say
 
 #[test]
 fn discarding_takes_the_copy_and_the_branch_and_leaves_what_was_said() {
-    let m = bench(4);
+    let m = bench();
     let repo = m.dir.join("shop");
     let why = |r: Res<()>| r.err().map(|e| e.reason);
     let t = m.create("slow");
@@ -993,7 +988,7 @@ fn discarding_takes_the_copy_and_the_branch_and_leaves_what_was_said() {
 
 #[test]
 fn an_action_that_never_ended_is_not_told_as_done() {
-    let m = bench(4);
+    let m = bench();
     let t = m.wait_for(&m.create("permission rm all").id, Status::Permission);
     let action = || m.engine.conversation(&t.id).unwrap().pop().unwrap();
     assert!(action().live && !action().unfinished);
@@ -1008,7 +1003,7 @@ fn an_action_that_never_ended_is_not_told_as_done() {
 
 #[test]
 fn what_never_got_to_start_keeps_its_images() {
-    let m = bench(4);
+    let m = bench();
     let image = |data: &str| ImageAttachment { mime: "image/png".into(), data: data.into() };
     let with = |text: &str, images| Prompt { text: text.into(), images, ..Default::default() };
     let first = with("silent one", vec![image("b25l"), image("dHdv")]);
@@ -1023,8 +1018,63 @@ fn what_never_got_to_start_keeps_its_images() {
 }
 
 #[test]
+fn what_is_attached_is_read_from_the_first_message_to_the_last() {
+    let m = bench();
+    let (own, brand) = (m.dir.join("own"), m.dir.join("brand"));
+    fs::create_dir_all(&own).unwrap();
+    fs::create_dir_all(&brand).unwrap();
+    fs::write(own.join("invoice.txt"), "as it was").unwrap();
+    let looked = |paths: &[&Path]| {
+        look_at(&paths.iter().map(|p| p.to_path_buf()).collect::<Vec<_>>()).unwrap().attached
+    };
+    let with = |text: &str, paths: &[&Path]| Prompt {
+        text: text.into(),
+        attached: looked(paths),
+        ..Default::default()
+    };
+    // Its agent never opens: what it was given goes again with the next message.
+    let first = with("silent one", &[&own.join("invoice.txt"), &brand]);
+    let t = m.engine.create(&m.project, first).unwrap();
+    m.wait_for(&t.id, Status::Stopped);
+    fs::write(own.join("invoice.txt"), "changed later").unwrap();
+    let more = with("", &[&own.join("invoice.txt")]);
+    m.engine.resume(&t.id, more, "Go on").unwrap();
+    m.wait_for(&t.id, Status::Stopped);
+    let turn = m.engine.db().turns(&t.id).unwrap().pop().unwrap();
+    let names: Vec<_> = turn.attached.iter().map(|x| x.name.as_str()).collect();
+    assert_eq!(names, ["invoice.txt", "brand", "invoice-2.txt"]);
+    let files = m.dir.join("home/runs").join(&turn.id).join("files");
+    let read = |name: &str| fs::read_to_string(files.join(name)).unwrap();
+    assert_eq!([read("invoice.txt"), read("invoice-2.txt")], ["as it was", "changed later"]);
+    let shown = &m.engine.conversation(&t.id).unwrap()[0];
+    assert_eq!((shown.attached.len(), shown.text.contains("Attached")), (3, false));
+    // Two more messages, with nothing: it can still go back to all of it, and only to read.
+    let first = with("anything", &[&own.join("invoice.txt"), &brand]);
+    let t = m.engine.create(&m.project, first).unwrap();
+    m.wait_for(&t.id, Status::Review);
+    let turn = m.engine.db().turns(&t.id).unwrap().pop().unwrap();
+    m.engine.send(&t.id, with("given", &[])).unwrap();
+    m.wait_for(&t.id, Status::Review);
+    let said = m.engine.conversation(&t.id).unwrap().pop().unwrap().text;
+    let rules: Value = serde_json::from_str(&said).unwrap();
+    let place = m.dir.file_name().unwrap().to_string_lossy();
+    for folder in [format!("home/runs/{}/files", turn.id), "brand".into()] {
+        let end = format!("{place}/{folder}/**)");
+        for (what, tool) in [("allow", "Read("), ("ask", "Edit(")] {
+            let all = rules[what].as_array().unwrap().iter().filter_map(|r| r.as_str());
+            let is_there = |r: &str| r.starts_with(tool) && r.ends_with(&end);
+            assert!(all.clone().any(is_there), "{what} {end}: {rules}");
+            assert!(all.clone().all(|r| r.starts_with(tool)), "{rules}");
+        }
+    }
+    let gone = Prompt { attached: looked(&[&brand]), ..with("anything", &[]) };
+    fs::remove_dir(&brand).unwrap();
+    assert_eq!(m.engine.send(&t.id, gone).unwrap_err().reason, Reason::FileUnreadable);
+}
+
+#[test]
 fn a_correction_after_merging_is_no_clash_and_discarding_counts_all_that_is_there() {
-    let m = bench(4);
+    let m = bench();
     let repo = m.dir.join("shop");
     let into = git_says(&repo, &["symbolic-ref", "--short", "HEAD"]);
     let t = m.wait_for(&m.create("fix it").id, Status::Review);
@@ -1049,7 +1099,7 @@ struct OnGithub(Bench);
 
 impl OnGithub {
     fn new() -> Self {
-        let g = Self(bench(4));
+        let g = Self(bench());
         let mut settings = g.0.engine.db().settings();
         settings.gh = settings.claude.clone();
         g.0.engine.db().set_data("settings", &settings).unwrap();

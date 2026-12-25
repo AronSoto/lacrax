@@ -1,5 +1,5 @@
 import { useT } from '@verbaly/react';
-import { ExternalLink, Folder, History, Inbox, Plus, SlidersHorizontal } from 'lucide-react';
+import { Plus, SlidersHorizontal } from 'lucide-react';
 import { useRef } from 'react';
 import { useApp } from '@lacrax/app/context';
 import { Face } from '@lacrax/components/Face';
@@ -7,40 +7,33 @@ import { TaskFace } from '@lacrax/components/TaskFace';
 import { Button } from '@lacrax/components/ui/Button';
 import { IconButton } from '@lacrax/components/ui/IconButton';
 import { Option } from '@lacrax/components/ui/Option';
-import { AgentInvite } from '@lacrax/features/agents/AgentInvite';
+import { AgentInvite } from '@lacrax/features/agents/create/AgentInvite';
 import { AiList } from '@lacrax/features/ais/AiList';
+import type { Agent } from '@lacrax/lib/api';
 import { agentName, invitesToAgents } from '@lacrax/utils/agents';
 import { ownAis } from '@lacrax/utils/ais';
 import { classes } from '@lacrax/utils/classes';
-import { chatsOf } from '@lacrax/utils/queue';
-import { needsYou, titleOf } from '@lacrax/utils/tasks';
+import { chatsOf, lastChats } from '@lacrax/utils/queue';
+import { isChat, needsYou, titleOf } from '@lacrax/utils/tasks';
+import { ProjectBranch } from './ProjectBranch';
 import { Section } from './Section';
 import styles from './Sidebar.module.css';
 
-// The rest are in the history.
+// The rest are in their own page.
 const RECENT = 5;
 
-const VIEWS = [
-  ['inbox', Inbox],
-  ['history', History],
-] as const;
-
-// The only numbers are of what waits for the person. Folded, only its icons are left.
+// Whoever works for the person, where, and what they talk about. What waits has the orange piece.
 export function Sidebar({ width }: { width: number }) {
   const app = useApp();
   const t = useT();
-  const names = { inbox: t`Inbox`, history: t`History` };
   const newChat = t`New chat`;
   const chats = chatsOf(app.tasks);
+  const last = lastChats(chats, RECENT);
   const settings = t`Settings`;
-  const externalStatus: Record<string, string> = {
-    busy: t`Working`,
-    waiting: t`Waits for you`,
-    idle: t`Idle`,
-  };
-  const waiting = app.tasks.filter(needsYou);
   const agents = app.agents.filter((agent) => !agent.is_gone);
   const newAgent = t`Create an agent`;
+  const agentWaits = (agent: Agent) =>
+    agent.is_waiting || app.tasks.some((task) => task.agent === agent.id && needsYou(task));
   const add = useRef<HTMLButtonElement>(null);
   return (
     <aside
@@ -60,53 +53,10 @@ export function Sidebar({ width }: { width: number }) {
           Ctrl N
         </kbd>
       </Button>
-      <nav aria-label={t`Views`}>
-        {VIEWS.map(([id, Icon]) => (
-          <Option
-            key={id}
-            tip={names[id]}
-            aria-current={app.view === id}
-            onClick={() => app.showView(id)}
-          >
-            <Icon size={16} aria-hidden />
-            <span className="grow label">{names[id]}</span>
-            {id === 'inbox' && waiting.length > 0 && (
-              <b className={classes(styles.waiting, 'brand-text')}>{waiting.length}</b>
-            )}
-          </Option>
-        ))}
-      </nav>
-      {chats.length > 0 && !app.folded && (
-        <Section id="chats" name={t`Chats`} count={chats.length}>
-          {chats.slice(0, RECENT).map((chat) => {
-            const title = titleOf(t, chat);
-            return (
-              <Option
-                key={chat.id}
-                tip={title}
-                aria-current={app.view === 'chat' && app.selected?.id === chat.id}
-                onClick={() => app.openTask(chat.id)}
-              >
-                <TaskFace
-                  task={chat}
-                  size={18}
-                  works={chat.status === 'running'}
-                  waits={needsYou(chat)}
-                />
-                <span className="grow truncate">{title}</span>
-              </Option>
-            );
-          })}
-          {chats.length > RECENT && (
-            <Option className={styles.all} onClick={() => app.showView('history')}>
-              {t`See all of them`}
-            </Option>
-          )}
-        </Section>
-      )}
       <Section
         id="agents"
         name={t`Agents`}
+        waits={agents.some(agentWaits)}
         action={
           <IconButton ref={add} name={newAgent} onClick={() => app.openDialog('new-agent')}>
             <Plus size={16} />
@@ -116,7 +66,7 @@ export function Sidebar({ width }: { width: number }) {
         {agents.map((agent) => {
           const name = agentName(t, agent);
           const own = app.tasks.filter((task) => task.agent === agent.id);
-          const isWaiting = agent.is_waiting || own.some(needsYou);
+          const isWaiting = agentWaits(agent);
           const isWorking = !!agent.builder || own.some((task) => task.status === 'running');
           const how = isWaiting ? t`Needs you` : isWorking ? t`Working` : '';
           return (
@@ -146,49 +96,50 @@ export function Sidebar({ width }: { width: number }) {
       <Section
         id="projects"
         name={t`Projects`}
+        waits={app.tasks.some((task) => !isChat(task) && needsYou(task))}
         action={
           <IconButton name={t`Add project`} onClick={() => void app.addProject()}>
             <Plus size={16} />
           </IconButton>
         }
       >
-        {app.projects.map((p) => (
-          <Option
-            key={p.id}
-            tip={`${p.name}\n${p.path}`}
-            aria-current={app.view === 'project' && app.place === p.id}
-            onClick={() => app.openPlace('project', p.id)}
-          >
-            {app.folded ? (
-              <span className={styles.initial} aria-hidden>
-                {[...p.name][0]?.toUpperCase()}
-              </span>
-            ) : (
-              <Folder size={16} aria-hidden />
-            )}
-            <span className="grow truncate label">{p.name}</span>
-            <span className="muted unfolded-only">
-              {waiting.filter((task) => task.project === p.id).length || ''}
-            </span>
-          </Option>
+        {app.projects.map((project) => (
+          <ProjectBranch key={project.id} project={project} />
         ))}
         {!app.projects.length && (
           <p className={classes(styles.none, 'muted unfolded-only')}>{t`No projects yet.`}</p>
         )}
       </Section>
-      {app.externalSessions.length > 0 && !app.folded && (
-        <Section id="elsewhere" name={t`Open elsewhere`} count={app.externalSessions.length}>
-          {app.externalSessions.map((e, i) => (
-            <div
-              key={i}
-              className={styles.session}
-              data-tip={`${e.folder}\n${t`Manage it in the window where you opened it.`}`}
+      {chats.length > 0 && (
+        <Section id="chats" name={t`Chats`} count={chats.length} waits={chats.some(needsYou)}>
+          {last.map((chat) => {
+            const title = titleOf(t, chat);
+            return (
+              <Option
+                key={chat.id}
+                tip={title}
+                aria-current={app.selected?.id === chat.id}
+                onClick={() => app.openTask(chat.id)}
+              >
+                <TaskFace
+                  task={chat}
+                  size={18}
+                  works={chat.status === 'running'}
+                  waits={needsYou(chat)}
+                />
+                <span className="grow truncate label">{title}</span>
+              </Option>
+            );
+          })}
+          {chats.length > last.length && (
+            <Option
+              className={classes(styles.all, 'unfolded-only')}
+              aria-current={app.view === 'chats'}
+              onClick={() => app.showView('chats')}
             >
-              <ExternalLink size={16} aria-hidden />
-              <span className="grow truncate">{e.folder.split(/[\\/]/).pop()}</span>
-              <span className="muted">{externalStatus[e.status] ?? ''}</span>
-            </div>
-          ))}
+              {t`See all of them`}
+            </Option>
+          )}
         </Section>
       )}
       <div className={styles.space} />

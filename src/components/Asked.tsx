@@ -2,15 +2,25 @@ import { useT } from '@verbaly/react';
 import { Image } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@lacrax/components/ui/Button';
+import type { Attached } from '@lacrax/lib/api';
 import { classes } from '@lacrax/utils/classes';
 import { hasColumns } from '@lacrax/utils/turns';
+import { AttachedList } from './AttachedList';
 import styles from './Asked.module.css';
 
 const LINES = 10;
 const LETTERS = 700;
 
 // What the person said, on their side of a conversation.
-export function Asked({ text, images = 0 }: { text: string; images?: number }) {
+export function Asked({
+  text,
+  images = 0,
+  attached = [],
+}: {
+  text: string;
+  images?: number;
+  attached?: Attached[];
+}) {
   const t = useT();
   const [isWhole, setWhole] = useState(false);
   const isLong = text.split('\n').length > LINES || text.length > LETTERS;
@@ -45,6 +55,7 @@ export function Asked({ text, images = 0 }: { text: string; images?: number }) {
             {t`{${images} | one: # image attached | other: # images attached}`}
           </small>
         )}
+        <AttachedList attached={attached} className={styles.attached} />
       </div>
     </div>
   );

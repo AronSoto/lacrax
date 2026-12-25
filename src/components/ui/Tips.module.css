@@ -14,4 +14,12 @@
     white-space: pre-line;
     pointer-events: none;
   }
+  .tip:popover-open {
+    transition: opacity var(--fast);
+  }
+  @starting-style {
+    .tip:popover-open {
+      opacity: 0;
+    }
+  }
 }

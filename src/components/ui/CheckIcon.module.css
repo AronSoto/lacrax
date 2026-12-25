@@ -1,0 +1,16 @@
+@layer ui {
+  /* Smooth, since it lasts seconds: what lasts minutes is `spin`, in utils.css. */
+  .turning {
+    animation: turn 0.9s linear infinite;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .turning {
+      animation-duration: 4s;
+    }
+  }
+  @keyframes turn {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+}

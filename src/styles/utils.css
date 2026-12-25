@@ -67,9 +67,34 @@
 .panel:has(textarea:focus) {
   border-color: var(--accent);
 }
-/* In steps: turning at 60 a second cost more than everything else in the window. */
+/* What was not there a moment ago: a page, a card, or a line that something else brought. */
+@media (prefers-reduced-motion: no-preference) {
+  .arrives {
+    animation: arrive var(--base) var(--ease);
+  }
+  /* The same in its place, where somebody could be about to press. */
+  .appears {
+    animation: appear var(--base);
+  }
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(var(--far));
+  }
+}
+/* While an agent works, for minutes: smooth, it took 28 % of a processor, and like this 5 %. */
 .spin {
-  animation: spin 1s steps(12) infinite;
+  animation: spin 1s steps(30) infinite;
+}
+/* Only for what ends in seconds. */
+.spin.brief {
+  animation-timing-function: linear;
 }
 @keyframes spin {
   to {
@@ -85,10 +110,9 @@
 [data-folded] .unfolded-only {
   display: none;
 }
+.label {
+  transition: opacity var(--fast);
+}
 [data-folded] .label {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
+  opacity: 0;
 }

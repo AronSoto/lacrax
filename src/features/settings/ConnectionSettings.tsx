@@ -16,7 +16,7 @@ export function ConnectionSettings() {
   const app = useApp();
   const t = useT();
   const { info, error, running, refresh } = app.github;
-  const { data: repos = [] } = useLoad('repos', api.projectRepos);
+  const { data: repos = [] } = useLoad('repos', api.projectRepos, 'every');
   useEffect(() => void refresh(), [refresh]);
   const signIn = async () => {
     await api.signInGithub();
@@ -44,7 +44,7 @@ export function ConnectionSettings() {
           </Button>
         )}
         <Button disabled={running} onClick={() => void refresh()}>
-          {running && <LoaderCircle size={14} className="spin" aria-hidden />}
+          {running && <LoaderCircle size={14} className="spin brief" aria-hidden />}
           {running ? t`Checking…` : t`Check now`}
         </Button>
       </SettingRow>

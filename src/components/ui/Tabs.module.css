@@ -1,0 +1,39 @@
+@layer ui {
+  .tabs {
+    position: relative;
+    display: flex;
+    gap: 22px;
+    border-bottom: 1px solid var(--border);
+    anchor-scope: --chosen;
+  }
+  .tabs button {
+    height: 36px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    transition: color var(--fast);
+  }
+  .tabs button:hover,
+  .tabs button[aria-selected='true'] {
+    color: var(--text);
+  }
+  .tabs button[aria-selected='true'] {
+    font-weight: 500;
+    anchor-name: --chosen;
+  }
+  /* The line goes from one to the next, and says where it was. */
+  .tabs::after {
+    content: '';
+    position: absolute;
+    position-anchor: --chosen;
+    bottom: -1px;
+    left: anchor(left);
+    right: anchor(right);
+    height: 2px;
+    background: var(--text);
+    transition:
+      left var(--base) var(--ease),
+      right var(--base) var(--ease);
+  }
+}

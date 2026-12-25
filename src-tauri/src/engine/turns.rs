@@ -1,23 +1,18 @@
 //! What the person asks for: a new task, one more message, or to go on.
 
-use super::{Engine, Event, ImageAttachment, Prompt};
+use super::{Engine, Event, Prompt};
 use crate::{
     ai::{self, Ai},
     common::{Reason, Res, lock, now},
     db::{Project, Status, Task, Turn},
     git,
 };
-use base64::{Engine as _, prelude::BASE64_STANDARD};
 use serde_json::{Value, json};
 use std::{
     fs,
     path::{Path, PathBuf},
 };
 use uuid::Uuid;
-
-/// What an AI can look at, and how each kind is kept.
-const IMAGES: [(&str, &str); 4] =
-    [("image/png", "png"), ("image/jpeg", "jpg"), ("image/gif", "gif"), ("image/webp", "webp")];
 
 /// A window is not back at the very second: asking too early would only end the same way.
 const MARGIN: i64 = 60_000;
@@ -41,7 +36,7 @@ impl Engine {
         let proj = if project.is_empty() { None } else { Some(self.db().project(project)?) };
         // First of all: one that cannot do it leaves nothing half made.
         let plugin = self.plugin_for(&p)?;
-        let turn = self.prepare_turn(p.ai, text, &p.images)?;
+        let turn = self.prepare_turn(p.ai, text, &p.images, &p.attached)?;
         let creating = lock(&self.creating);
         let title = ai::truncate_text(text.lines().next().unwrap_or(text).trim(), 90);
         let id = Uuid::new_v4().to_string();
@@ -137,12 +132,13 @@ impl Engine {
         if t.discarded {
             return Err(Reason::WorkDiscarded.into());
         }
-        let (mut text, mut images) = (p.text.trim().to_owned(), p.images);
+        let (mut text, mut images, mut attached) = (p.text.trim().to_owned(), p.images, p.attached);
         let unread = self.unread(&t)?;
         if let Some(before) = &unread {
             // Its agent never got to read what it was asked for: both go together.
             text = format!("{}\n\n{text}", before.instruction).trim().to_owned();
             images.splice(0..0, self.images_of(before));
+            attached.splice(0..0, self.attached_of(before));
         }
         if text.is_empty() {
             return Err(Reason::PromptEmpty.into());
@@ -150,7 +146,7 @@ impl Engine {
         // Before `step`: in a large project it takes a while, and the watcher goes on.
         self.restore_copy(&t)?;
         let _step = self.lock_step();
-        let turn = self.prepare_turn(t.ai, &text, &images)?;
+        let turn = self.prepare_turn(t.ai, &text, &images, &attached)?;
         {
             let db = self.db();
             db.set_options(id, &p.model, &p.effort, valid_mode(&p.permissions)?)?;
@@ -234,55 +230,6 @@ impl Engine {
             p.text = otherwise.into();
         }
         self.send_at(id, p, resets_at + MARGIN)
-    }
-
-    /// Those of a turn, as they were kept for its AI. One that is gone is not worth stopping for.
-    fn images_of(&self, turn: &Turn) -> Vec<ImageAttachment> {
-        let folder = self.run(&turn.id).join("attachments");
-        let read = |n: u32| {
-            IMAGES.iter().find_map(|(mime, ext)| {
-                let data = fs::read(folder.join(format!("{n}.{ext}"))).ok()?;
-                Some(ImageAttachment { mime: (*mime).into(), data: BASE64_STANDARD.encode(data) })
-            })
-        };
-        (1..=turn.images).filter_map(read).collect()
-    }
-
-    /// Writes to disk what its AI will receive.
-    fn prepare_turn(&self, ai: Ai, text: &str, images: &[ImageAttachment]) -> Res<Turn> {
-        let id = Uuid::new_v4().to_string();
-        let run = self.run(&id);
-        let failed = |e: std::io::Error| Reason::PromptNotSaved.with(e);
-        fs::create_dir_all(&run).map_err(failed)?;
-        let mut full = text.to_owned();
-        if !images.is_empty() {
-            let dir = run.join("attachments");
-            fs::create_dir_all(&dir).map_err(failed)?;
-            // Codex gets them with the message, and Claude has to open them.
-            let is_told = ai == Ai::Claude;
-            if is_told {
-                full.push_str("\n\nAttached images (open them to see them):");
-            }
-            for (i, image) in images.iter().enumerate() {
-                let known = IMAGES.iter().find(|(mime, _)| *mime == image.mime);
-                let (_, ext) = known.ok_or(Reason::ImageType)?;
-                let path = dir.join(format!("{}.{ext}", i + 1));
-                let data = BASE64_STANDARD.decode(&image.data).map_err(|_| Reason::ImageDamaged)?;
-                fs::write(&path, data).map_err(failed)?;
-                if is_told {
-                    full.push_str(&format!("\n- {}", path.display()));
-                }
-            }
-        }
-        fs::write(run.join("instruction.txt"), full).map_err(failed)?;
-        Ok(Turn {
-            id,
-            instruction: text.into(),
-            images: images.len() as u32,
-            pid: 0,
-            started_at: 0,
-            closed: false,
-        })
     }
 }
 

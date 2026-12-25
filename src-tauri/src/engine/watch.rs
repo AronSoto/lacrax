@@ -248,20 +248,15 @@ impl Engine {
         Ok(())
     }
 
-    /// Starts queued tasks while there is room. One that waits for the person takes none.
+    /// Starts what is queued. Only one that waits for its plan stays there, until its hour.
     pub(super) fn dispatch_now(&self) {
         if self.is_leaving() {
             return;
         }
         self.guard("starting tasks", || {
-            let (tasks, max_running) = {
-                let db = self.db();
-                (db.open_tasks()?, db.settings().max_running.max(1))
-            };
-            let running = tasks.iter().filter(|t| t.status == Status::Running).count();
+            let tasks = self.db().open_tasks()?;
             let is_time = |t: &&Task| t.status == Status::Queued && t.starts_at <= now();
-            let queue = tasks.iter().filter(is_time);
-            for t in queue.take(max_running.saturating_sub(running)) {
+            for t in tasks.iter().filter(is_time) {
                 if let Err(e) = self.start(t) {
                     self.change_status(t, Status::Stopped, json!(e))?;
                 }
@@ -278,6 +273,7 @@ impl Engine {
             Some((rules, folder)) => (rules.as_str(), Some(folder.as_path())),
             None => (rules_of(t), None),
         };
+        let reads = self.given_to(&t.id)?;
         let seconds = self.db().settings().permission_hours.clamp(1, 168) * 3600;
         let (pid, started_at) = t.ai.launch(
             &self.program(t.ai)?,
@@ -293,6 +289,7 @@ impl Engine {
                 seconds,
                 rules,
                 plugin,
+                reads: &reads,
                 only_answers: false,
             },
         )?;

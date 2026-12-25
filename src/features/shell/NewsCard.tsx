@@ -3,6 +3,7 @@ import { useApp } from '@lacrax/app/context';
 import { AgentText } from '@lacrax/components/AgentText';
 import { Button } from '@lacrax/components/ui/Button';
 import { api } from '@lacrax/lib/api';
+import { classes } from '@lacrax/utils/classes';
 import { releasePage } from '@lacrax/utils/links';
 import styles from './NewsCard.module.css';
 
@@ -13,7 +14,7 @@ export function NewsCard() {
   if (!app.news) return null;
   const { version, notes } = app.news;
   return (
-    <section className={styles.news} aria-label={t`What is new`}>
+    <section className={classes(styles.news, 'appears')} aria-label={t`What is new`}>
       <div className="row">
         <h2 className="grow">{t`You now have Lacrax ${version}`}</h2>
         <Button

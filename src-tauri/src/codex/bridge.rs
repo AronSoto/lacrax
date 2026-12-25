@@ -61,6 +61,8 @@ pub(super) struct Job {
     rules: String,
     /// The files of its agent. It takes its skills and its servers: its hooks do not run here.
     plugin: Option<PathBuf>,
+    /// What the person gave with their messages.
+    reads: Vec<PathBuf>,
     only_answers: bool,
 }
 
@@ -76,6 +78,7 @@ impl Job {
             seconds: l.seconds,
             rules: l.rules.into(),
             plugin: l.plugin.map(Path::to_owned),
+            reads: l.reads.into(),
             only_answers: l.only_answers,
         }
     }
@@ -121,11 +124,12 @@ fn serve(run: &Path) -> Res<()> {
     }
     let thread = open_thread(&mut server, &job, &servers)?;
     start_turn(&mut server, &job, &thread, input(run, &text))?;
+    // Now, before anything of this turn could have touched them.
+    let given = skills.iter().chain(&job.reads).filter_map(|p| p.canonicalize().ok()).collect();
     let mut turn = Turn {
         run: run.into(),
         job: Arc::new(job),
-        // Now, before anything of this turn could have touched them.
-        skills: skills.and_then(|skills| skills.canonicalize().ok()),
+        given,
         input: server.input.clone(),
         changes: HashMap::new(),
         gone: Arc::default(),
@@ -239,7 +243,7 @@ fn normal_effort(server: &mut Server, job: &Job) -> Value {
 struct Turn {
     run: PathBuf,
     job: Arc<Job>,
-    skills: Option<PathBuf>,
+    given: Vec<PathBuf>,
     input: Input,
     /// What each edit does: Codex says it before it asks, and not when it does.
     changes: HashMap<String, Value>,
@@ -333,7 +337,7 @@ impl Turn {
         let from = p["cwd"].as_str().map_or(self.job.folder.as_path(), Path::new);
         // There, nobody saw what it left in the copy, and git can run it: a hook, or a filter.
         let with_git = self.job.permissions != "acceptEdits";
-        let reach = reads::Reach { copy: &self.job.folder, skills: self.skills.clone(), from };
+        let reach = reads::Reach { copy: &self.job.folder, given: &self.given, from };
         line.is_some_and(|line| reads::only_reads(line, &reach, with_git))
     }
 

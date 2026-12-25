@@ -5,10 +5,10 @@ import { useBackendEvent } from '@lacrax/hooks/useBackendEvent';
 import { useNow } from '@lacrax/hooks/useNow';
 import { useOneAtATime } from '@lacrax/hooks/useOneAtATime';
 import { api, type Cue, type TrayWords } from '@lacrax/lib/api';
-import type { T } from '@lacrax/lib/i18n';
+import { currentLocale, type T } from '@lacrax/lib/i18n';
 import { type AiInfo, aiNames, ownAis, standingOf, tightest } from '@lacrax/utils/ais';
 import { formatMoment } from '@lacrax/utils/format';
-import { queue } from '@lacrax/utils/queue';
+import { waitingOf } from '@lacrax/utils/queue';
 import { needsYou } from '@lacrax/utils/tasks';
 import type { AppValue } from './context';
 
@@ -27,8 +27,7 @@ function planOf(t: T, ai: AiInfo, now: number) {
 export function useTray(app: AppValue | null) {
   const t = useT();
   const now = useNow(60000);
-  const groups = queue(app?.tasks ?? [], 'inbox');
-  const waiting = groups.find((group) => group.id === 'waiting')?.tasks ?? [];
+  const waiting = waitingOf(app?.tasks ?? []);
   const pending = waiting.length;
   const working = app?.tasks.filter((x) => x.status === 'running').length ?? 0;
   const { newVersion = '' } = app ?? {};
@@ -39,6 +38,7 @@ export function useTray(app: AppValue | null) {
   const words: TrayWords | null = app && {
     tip: `Lacrax: ${status.filter(Boolean).join(', ') || t`nothing pending`}`,
     theme: app.theme,
+    language: currentLocale(),
     waiting: pending ? t`${pending} waiting` : '',
     open: t`Open Lacrax`,
     new_task: t`New chat`,
@@ -56,7 +56,7 @@ export function useTray(app: AppValue | null) {
 
   const answers: Record<Cue, () => unknown> = {
     open: () => {
-      const isOnOne = app?.view !== 'ais' && app?.selected && needsYou(app.selected);
+      const isOnOne = app?.selected && needsYou(app.selected);
       if (waiting[0] && !isOnOne) app?.openTask(waiting[0].id);
     },
     new_task: () => app?.goHome(),

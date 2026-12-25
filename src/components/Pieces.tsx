@@ -4,6 +4,7 @@ import { type ReactNode, useState } from 'react';
 import { AgentText } from '@lacrax/components/AgentText';
 import { IconButton } from '@lacrax/components/ui/IconButton';
 import { Option } from '@lacrax/components/ui/Option';
+import { Lines, Skeleton } from '@lacrax/components/ui/Skeleton';
 import type { Piece, PieceKind } from '@lacrax/lib/api';
 import { kindNames, whenRuns } from '@lacrax/utils/agents';
 import { classes } from '@lacrax/utils/classes';
@@ -145,5 +146,16 @@ export function Pieces({
         </div>
       </article>
     </div>
+  );
+}
+
+// The same shape while they are read: until then nobody knows if there are any.
+export function PiecesComing() {
+  const t = useT();
+  return (
+    <Skeleton name={t`Loading…`} className={classes(styles.pieces, styles.coming)}>
+      <Lines of={3} />
+      <Lines of={6} />
+    </Skeleton>
   );
 }

@@ -35,6 +35,12 @@ async function create(text, ai, from = 'New chat') {
   await app.write('Your message', text);
   await app.press('Create task');
 }
+// Narrow, the sidebar has no room for the tasks: from the page of the project they are always there
+async function goTo(title) {
+  await app.press('shop');
+  await app.press(title);
+  await app.opened(title);
+}
 const ran = (task) => {
   const file = join(task.folder, 'executed.txt');
   return existsSync(file) ? readFileSync(file, 'utf8') : null;
@@ -101,8 +107,7 @@ describe.for([
     await app.task('permission one', 'permission');
     await create('permission two');
     await app.task('permission two', 'permission');
-    await app.press('permission one');
-    await app.opened('permission one');
+    await goTo('permission one');
     await app.decide('Allow', 2);
     await app.opened('permission two');
     await app.task('permission one', 'review');
@@ -110,8 +115,7 @@ describe.for([
     await app.decide('Allow');
     expect(ran(await app.task('permission two', 'review'))).toBe('two');
     for (const title of ['permission one', 'permission two']) {
-      await app.press(title);
-      await app.opened(title);
+      await goTo(title);
       await app.decide('Mark as done');
     }
   });
@@ -125,6 +129,14 @@ describe.for([
     const { tasks } = await app.ask('load_state');
     const { folder } = tasks.find((x) => x.title.startsWith('permission echo'));
     expect(ran({ folder })).toBe(long.replace('permission ', ''));
+    await app.decide('Mark as done');
+  });
+
+  walk('a long answer scrolls inside, with its end and its buttons in sight', async () => {
+    await create(`tell ${'one more line, '.repeat(40)}\n${'- and another\n'.repeat(60)}`);
+    await app.see('Finished and waits for your review');
+    await app.press('Conversation');
+    await expect.poll(app.fits, { timeout: 5000 }).toBe(true);
     await app.decide('Mark as done');
   });
 
@@ -159,17 +171,13 @@ describe.for([
       await expect.poll(() => existsSync(folder), { timeout: 20000 }).toBe(false);
       expect(place.picture()).toEqual(before);
       // What it did is still there to read, from its branch.
-      await app.press('History');
-      await app.press('change the title');
-      await app.opened('change the title');
+      await goTo('change the title');
       await app.press('Changes');
       await app.see('# Changed');
       await app.write('Instruction for the agent', 'permission npm run again');
       await app.decide('Send');
       await app.task('change the title', 'permission');
       expect(existsSync(join(folder, 'new.txt'))).toBe(true);
-      await app.press('Inbox');
-      await app.press('change the title');
       await app.see('wants to run a command');
       await app.decide('Allow');
       expect(ran(await app.task('change the title', 'review'))).toBe('npm run again');
@@ -182,20 +190,18 @@ describe.for([
     await create('change the greeting');
     await app.see('Finished and waits for your review');
     await app.decide('Mark as done');
-    await app.press('change the greeting');
     // Something of theirs in the middle: it is not mixed, and it says why
     writeFileSync(join(place.repo, 'README.md'), 'half written');
     await app.reload();
-    await app.press('Inbox');
-    await app.press('change the greeting');
+    await goTo('change the greeting');
     await app.see('To merge it, first commit or put away');
     expect(readFileSync(join(place.repo, 'README.md'), 'utf8')).toBe('half written');
     place.own('checkout', '-q', '--', '.');
     await app.reload();
-    await app.press('Inbox');
-    await app.press('change the greeting');
+    await goTo('change the greeting');
     await app.press(`Merge into ${branch}`);
     await app.see('ready and with no commit');
+    await app.press('shop');
     await app.see(`Already in ${branch}`);
     expect(place.own('status', '--porcelain')).toBe('M  README.md\nA  new.txt');
     expect(place.own('rev-parse', 'HEAD')).toBe(before[1]);
@@ -209,7 +215,6 @@ describe.for([
     await app.see('Finished and waits for your review');
     await app.decide('Mark as done');
     const { branch } = await app.task('change the menu', 'done');
-    await app.press('change the menu');
     await app.press('Connect GitHub');
     await app.see('without a session');
     // Not with its button, which also opens a page of GitHub in the browser
@@ -238,9 +243,7 @@ describe.for([
     await app.press('Discard the work…');
     await app.press('Discard');
     await app.see('Discarded.');
-    // Nothing of it is left to look at in the inbox: what was said is in the history
-    await app.press('History');
-    await app.press('change the footer');
+    // What was said is still there
     await app.see('You discarded the work of this task');
     await expect.poll(() => existsSync(folder), { timeout: 20000 }).toBe(false);
     expect(place.own('branch', '--list', branch)).toBe('');
@@ -344,8 +347,42 @@ describe.for([
     const { agent } = await app.task('permission npm run post', 'review');
     expect(agent).not.toBe('');
     await app.decide('Mark as done');
-    await app.press('Inbox');
   });
+
+  walk('its name and its face are changed from its page', async () => {
+    await app.press('Mara');
+    await app.press('Personalize');
+    await app.press('Face 4');
+    await app.press('Beard: the next one');
+    await app.see('1 of 2');
+    await app.press('Name', 3);
+    await app.write('Name', 'Vera');
+    await app.press('Save');
+    await app.see('Saved.');
+    const [agent] = (await app.ask('load_state')).agents;
+    expect(agent.name).toMatch(/Vera/);
+    expect(agent.face).toMatch(/^\S+-3 hair=\d+ glasses=\d beard=1$/);
+  });
+
+  walk(
+    'what is dropped on the window goes with the message, and a folder is only read',
+    async () => {
+      const [brand, notes] = [join(place.folder, 'brand'), join(place.folder, 'notes.txt')];
+      mkdirSync(brand);
+      writeFileSync(notes, 'of mine');
+      await app.press('New chat');
+      const payload = { paths: [brand, notes], position: { x: 0, y: 0 } };
+      await app.ask('plugin:event|emit', { event: 'tauri://drag-drop', payload });
+      await app.see('read only');
+      await app.see('notes.txt');
+      await app.write('Your message', 'given');
+      await app.press('Send');
+      // What it was told: it reads there without asking, and to change something it asks
+      await app.see('"allow":["Read(//');
+      await app.see('"ask":["Edit(//');
+      expect(readFileSync(notes, 'utf8')).toBe('of mine');
+    },
+  );
 
   walk('without plan left it waits for it, and stops waiting when asked', async () => {
     const inAnHour = Math.round(Date.now() / 1000) + 3600;
@@ -411,13 +448,14 @@ describe.for([
     await app.see('The task stopped');
     await app.see('Invalid API key');
     await app.decide('Cancel task');
-    await app.see('Closed today');
+    await app.press('shop');
+    await app.see('Closed');
   });
 
-  walk('what was closed is in the history, also after opening it again', async () => {
+  walk('what was closed is in its project, also after opening it again', async () => {
     await app.quit();
     app = await open(place, size);
-    await app.press('History');
+    await app.press('shop');
     await app.see('permission rm all');
     await app.press('Search tasks or actions');
     await app.write('Search tasks or actions', 'npm test');
@@ -430,8 +468,8 @@ describe.for([
     await app.choose('Language', 'es');
     await app.see('Configuración');
     await app.press('Cerrar configuración');
-    await app.press('Bandeja');
-    await app.see('Cerradas hoy');
+    await app.press('shop');
+    await app.see('Cerradas');
   });
 
   walk('no page complained on its own', () => {

@@ -1,36 +1,19 @@
 .button {
   max-width: 220px;
-  anchor-name: --place;
 }
-.panel {
-  inset: auto;
-  width: 300px;
-  max-height: min(60vh, 100% - 12px);
-  margin: 6px 0;
-  padding: 6px;
-  border: 0;
-  border-radius: var(--radius-l);
-  background: var(--panel);
-  color: inherit;
-  box-shadow: var(--shadow-l);
-  overflow-y: auto;
-  position-anchor: --place;
-  position-area: bottom span-right;
-  position-try: most-height flip-block;
-}
-.panel hr {
+.line {
   height: 1px;
   margin: 6px 10px;
   border: 0;
   background: var(--border);
 }
-.line {
+.place {
   padding: 6px 10px;
 }
-.line b,
-.line small {
+.place b,
+.place small {
   display: block;
 }
-.line b {
+.place b {
   font-weight: 500;
 }

@@ -7,8 +7,43 @@
     background: var(--sheet);
     color: inherit;
     box-shadow: var(--shadow-l);
+    transition:
+      opacity var(--base),
+      transform var(--base) var(--ease);
   }
   .dialog::backdrop {
     background: var(--scrim);
+    transition: opacity var(--base);
+  }
+  @starting-style {
+    .dialog[open] {
+      opacity: 0;
+      transform: translateY(var(--far)) scale(var(--small));
+    }
+    .dialog[open]::backdrop {
+      opacity: 0;
+    }
+  }
+  .body {
+    display: grid;
+    gap: 10px;
+    padding: 18px 20px 20px;
+  }
+  .header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 24px;
+  }
+  .header h2 {
+    font-size: 15px;
+    font-weight: 600;
+  }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-top: 8px;
   }
 }

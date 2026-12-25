@@ -35,5 +35,7 @@ const inside = `mkdir /tmp/real && ln -s /tmp/real /tmp/link && export TMPDIR=/t
 run('docker', [
   ...['run', '--rm', '--init', '--workdir', '/lacrax'],
   ...volumes.flatMap((volume) => ['--volume', volume]),
+  // Tauri writes there on each system: what Windows left has another owner, and it would fail
+  ...['--tmpfs', '/lacrax/src-tauri/gen/schemas'],
   ...[IMAGE, 'sh', '-c', inside, 'sh', ...tests],
 ]);

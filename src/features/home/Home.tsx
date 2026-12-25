@@ -10,20 +10,17 @@ import {
   useSaved,
 } from '@lacrax/app/useNewTask';
 import { Composer } from '@lacrax/components/Composer';
+import { TaskRow } from '@lacrax/components/TaskRow';
 import { Button } from '@lacrax/components/ui/Button';
-import { TaskRow } from '@lacrax/features/inbox/TaskRow';
 import { useDraft } from '@lacrax/hooks/useDraft';
 import { api } from '@lacrax/lib/api';
 import { canWork } from '@lacrax/utils/ais';
 import { classes } from '@lacrax/utils/classes';
 import { explain, type Problem, toProblem } from '@lacrax/utils/problems';
-import { queue } from '@lacrax/utils/queue';
+import { waitingOf } from '@lacrax/utils/queue';
 import { ConnectAi } from './ConnectAi';
 import { PlaceMenu } from './PlaceMenu';
 import styles from './Home.module.css';
-
-// Under the box there is room for a few. The rest are in the inbox.
-const IN_SIGHT = 4;
 
 // Where Lacrax begins. What is written here is a chat or, with a project, a task in its copy.
 export function Home() {
@@ -40,7 +37,7 @@ export function Home() {
   const [error, setError] = useState<Problem | null>(null);
   const isReady = app.ais.some(canWork);
   const canSend = !creating && isReady && !!prompt.text.trim();
-  const waiting = queue(app.tasks, 'inbox').find((group) => group.id === 'waiting')?.tasks ?? [];
+  const waiting = waitingOf(app.tasks);
   // Whoever comes here comes to write.
   useEffect(() => page.current?.querySelector('textarea')?.focus(), []);
   const send = async () => {
@@ -60,7 +57,7 @@ export function Home() {
   const does = place ? t`Create task` : t`Send`;
   return (
     <main ref={page} className={styles.home} aria-label={t`Start`}>
-      <div className={styles.middle}>
+      <div className={classes(styles.middle, 'arrives')}>
         <h1>{t`What can I help you with?`}</h1>
         <ConnectAi />
         <div className={classes(styles.box, 'panel')}>
@@ -127,14 +124,9 @@ export function Home() {
         )}
         {waiting.length > 0 && (
           <section className={styles.waiting} aria-labelledby="home-waiting">
-            <div className={styles.title}>
-              <h2 id="home-waiting">{t`Need you`}</h2>
-              <Button variant="faint" onClick={() => app.showView('inbox')}>
-                {t`See the inbox`}
-              </Button>
-            </div>
-            {waiting.slice(0, IN_SIGHT).map((task) => (
-              <TaskRow key={task.id} task={task} />
+            <h2 id="home-waiting">{t`Need you`}</h2>
+            {waiting.map((task) => (
+              <TaskRow key={task.id} task={task} onOpen={app.openTask} />
             ))}
           </section>
         )}

@@ -106,9 +106,6 @@ fn main() {
         }
         return println!("Successfully updated");
     }
-    if args.get(1).is_some_and(|a| a == "agents") {
-        return println!("[]");
-    }
     if args.iter().any(|a| a == "--input-format") {
         return tell_the_account();
     }
@@ -182,6 +179,13 @@ fn main() {
             }
             text(&told.to_string());
             finish(&told.to_string(), false);
+        }
+        // What it can read and what it has to ask for, as it was told.
+        "given" => {
+            let settings = fs::read_to_string(after_flag("--settings").unwrap()).unwrap();
+            let settings: Value = serde_json::from_str(&settings).unwrap();
+            text(&settings["permissions"].to_string());
+            finish("All set", false);
         }
         "error" => finish("Overloaded", true),
         // Its session ran out: it says so before reading anything, until somebody signs in.

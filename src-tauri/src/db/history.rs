@@ -52,6 +52,8 @@ const MIGRATIONS: &[&str] = &[
     // The place of what has no project: every task goes on having one, and nobody sees this one.
     "insert into projects values ('', '', '');
      alter table tasks add column is_named integer not null default 1;",
+    "alter table agents add column is_named integer not null default 0;
+     alter table turns add column attached text not null default '[]';",
 ];
 
 fn cannot_open(path: &Path, x: rusqlite::Error) -> Problem {
@@ -226,6 +228,8 @@ mod tests {
             // And before there were agents, or anything to repeat.
             assert!(t.agent.is_empty() && db.plugin_of("t1").unwrap().is_empty());
             assert!(db.agents().unwrap().is_empty() && db.saved_tasks().unwrap().is_empty());
+            // And before anything but an image could be attached.
+            assert!(db.turns("t1").unwrap()[0].attached.is_empty());
         }
     }
 
@@ -319,7 +323,7 @@ mod tests {
 
     #[test]
     fn a_newer_history_is_refused_untouched() {
-        let h = History::version_1(9);
+        let h = History::version_1(MIGRATIONS.len() as u32 + 1);
         let before = fs::read(h.path()).unwrap();
         let x = Db::open(&h.path()).err();
         assert_eq!(x.unwrap().reason, Reason::HistoryNewer);

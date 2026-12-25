@@ -34,6 +34,7 @@ impl Engine {
                 kind: MessageKind::User,
                 text: turn.instruction.clone(),
                 images: turn.images,
+                attached: turn.attached.clone(),
                 ..Default::default()
             });
             self.with_reader(&t, &turn.id, |l| {
@@ -135,6 +136,7 @@ mod tests {
                 id: format!("turn-{id}"),
                 instruction: "do it".into(),
                 images: 0,
+                attached: Vec::new(),
                 pid: 0,
                 started_at: 0,
                 closed: false,

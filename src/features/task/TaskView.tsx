@@ -4,14 +4,16 @@ import { useRef, useState } from 'react';
 import { type TabName, useApp } from '@lacrax/app/context';
 import { TaskFace } from '@lacrax/components/TaskFace';
 import { Button } from '@lacrax/components/ui/Button';
+import { panelOf, Tabs } from '@lacrax/components/ui/Tabs';
 import { useBackendEvent } from '@lacrax/hooks/useBackendEvent';
 import { useLoad } from '@lacrax/hooks/useLoad';
 import { api, type Task } from '@lacrax/lib/api';
+import { classes } from '@lacrax/utils/classes';
 import { isChat, isClosed, modelName, statusLabels } from '@lacrax/utils/tasks';
-import { Changes } from './Changes';
-import { Conversation } from './Conversation';
-import { Dock } from './Dock';
-import { Files } from './Files';
+import { Changes } from '@lacrax/features/task/code/Changes';
+import { Conversation } from '@lacrax/features/task/conversation/Conversation';
+import { Dock } from '@lacrax/features/task/decide/Dock';
+import { Files } from '@lacrax/features/task/code/Files';
 import { StatusIcon } from './StatusIcon';
 import { TaskMenu } from './TaskMenu';
 import { TaskTitle } from './TaskTitle';
@@ -33,18 +35,19 @@ export function TaskView({ task }: { task: Task }) {
   const model = modelName(t, task);
   const project = app.project(task.project)?.name ?? '';
   const agent = app.agent(task.agent);
-  const panel = { role: 'tabpanel', id: 'task-panel', 'aria-labelledby': `tab-${tab}` };
   // Its prefix is the same in every task: it is whole in the menu.
   const branch = task.branch.replace(/^lacrax\//, '');
   // The one that is open in the changes. On coming back to them, the first one again.
   const [file, setFile] = useState('');
   const show = (next: TabName, path = '') => {
     if (next !== tab) setFile(path);
-    app.openTask(task.id, next);
+    app.showTask(task.id, next);
   };
-  const thread = useLoad(task.id, () => api.conversation(task.id));
-  const changes = useLoad(`${task.id} ${task.since}`, async () =>
-    inChat ? [] : api.changes(task.id),
+  const thread = useLoad(task.id, () => api.conversation(task.id), 'conversation');
+  const changes = useLoad(
+    `${task.id} ${task.since}`,
+    async () => (inChat ? [] : api.changes(task.id)),
+    'changes',
   );
   const lastRefresh = useRef(0);
   useBackendEvent<string>('conversation', (id) => {
@@ -58,7 +61,7 @@ export function TaskView({ task }: { task: Task }) {
   });
 
   return (
-    <main className={styles.task}>
+    <main className={classes(styles.task, 'arrives')}>
       <header className={styles.header}>
         <TaskFace task={task} works={task.status === 'running'} />
         <div className="grow">
@@ -92,35 +95,19 @@ export function TaskView({ task }: { task: Task }) {
         <TaskMenu task={task} onRename={() => setNaming(true)} />
       </header>
       {!inChat && (
-        <div
+        <Tabs
+          id="task"
+          name={t`Parts of the task`}
           className={styles.tabs}
-          role="tablist"
-          aria-label={t`Parts of the task`}
-          onKeyDown={(e) => {
-            const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
-            if (!step) return;
-            const i = (TABS.indexOf(tab) + step + 3) % 3;
-            show(TABS[i]!);
-            (e.currentTarget.children[i] as HTMLElement).focus();
-          }}
-        >
-          {TABS.map((id) => (
-            <button
-              key={id}
-              role="tab"
-              id={`tab-${id}`}
-              aria-controls="task-panel"
-              aria-selected={tab === id}
-              tabIndex={tab === id ? 0 : -1}
-              onClick={() => show(id)}
-            >
-              {tabNames[id]}
-              {id === 'changes' && changes.data?.length ? ` ${changes.data.length}` : ''}
-            </button>
-          ))}
-        </div>
+          tabs={TABS.map((id) => {
+            const many = id === 'changes' && changes.data?.length;
+            return [id, `${tabNames[id]}${many ? ` ${many}` : ''}`];
+          })}
+          chosen={tab}
+          onChoose={(next) => show(next)}
+        />
       )}
-      <div className={styles.part} {...(!inChat && panel)}>
+      <div className={styles.part} {...(!inChat && panelOf('task', tab))}>
         {tab === 'conversation' && (
           <Conversation
             task={task}
@@ -130,7 +117,7 @@ export function TaskView({ task }: { task: Task }) {
             openChanges={(path) => {
               show('changes', path);
               // What was pressed leaves with the conversation, and the keyboard goes on from here.
-              document.getElementById('tab-changes')?.focus();
+              document.getElementById('task-changes')?.focus();
             }}
           />
         )}

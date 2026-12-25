@@ -1,9 +1,11 @@
 import { useT } from '@verbaly/react';
 import { useApp } from '@lacrax/app/context';
 import { AiOrb } from '@lacrax/components/AiOrb';
+import { Bone } from '@lacrax/components/ui/Skeleton';
 import { useLoad } from '@lacrax/hooks/useLoad';
 import { api } from '@lacrax/lib/api';
 import { canWork, modelsOf } from '@lacrax/utils/ais';
+import { classes } from '@lacrax/utils/classes';
 import { modelLabel } from '@lacrax/utils/tasks';
 import { AiCard } from './AiCard';
 import styles from './AiView.module.css';
@@ -13,7 +15,7 @@ export function AiView() {
   const app = useApp();
   const t = useT();
   return (
-    <section className={styles.ais} aria-labelledby="ais">
+    <section className={classes(styles.ais, 'arrives')} aria-labelledby="ais">
       <h1 id="ais">{t`Your AIs`}</h1>
       <p className="muted">{t`The accounts your agents work with, and how much of each one you have used.`}</p>
       <div className={styles.cards}>
@@ -31,7 +33,8 @@ export function AiView() {
 function Models() {
   const app = useApp();
   const t = useT();
-  const { data: records = [] } = useLoad('records', api.modelRecords);
+  const { data } = useLoad('records', api.modelRecords, 'every');
+  const records = data ?? [];
   // The same model answers with its date in some accounts: they count together.
   const record = (name: string) =>
     records
@@ -65,7 +68,13 @@ function Models() {
                 </span>
               </th>
               <td>{note}</td>
-              <td>{tasks || <span className="muted">{t`None yet`}</span>}</td>
+              <td>
+                {!data ? (
+                  <Bone width={64} />
+                ) : (
+                  tasks || <span className="muted">{t`None yet`}</span>
+                )}
+              </td>
               <td>{tasks > 0 && t`${first} of ${tasks}`}</td>
             </tr>
           ))}

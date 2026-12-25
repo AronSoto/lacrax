@@ -27,31 +27,34 @@ export function DiagnosisDialog({ onClose }: { onClose: () => void }) {
     }
   };
   return (
-    <Dialog name={t`Copy a diagnosis`} width={600} onClose={onClose}>
-      <div className={styles.diagnosis}>
-        <h2>{t`Copy a diagnosis`}</h2>
-        <p className="muted">
-          {t`This is all that is copied. It has no code, messages, folders or names of projects.`}
-        </p>
-        {text ? (
-          <pre className={classes(styles.text, 'selectable')}>{text}</pre>
-        ) : (
-          !error && <p role="status">{t`Gathering it…`}</p>
-        )}
-        {problem && (
-          <p className="red selectable" role="alert">
-            {explain(t, problem)}
-          </p>
-        )}
-        <div className={styles.actions}>
+    <Dialog
+      name={t`Copy a diagnosis`}
+      width={600}
+      onClose={onClose}
+      actions={
+        <>
           <Button variant="primary" aria-disabled={!text} onClick={() => void copy()}>
             <span aria-live="polite">{copied ? t`Copied` : t`Copy`}</span>
           </Button>
           <Button variant="quiet" onClick={onClose}>
             {t`Close`}
           </Button>
-        </div>
-      </div>
+        </>
+      }
+    >
+      <p className="muted">
+        {t`This is all that is copied. It has no code, messages, folders or names of projects.`}
+      </p>
+      {text ? (
+        <pre className={classes(styles.text, 'selectable')}>{text}</pre>
+      ) : (
+        !error && <p role="status">{t`Gathering it…`}</p>
+      )}
+      {problem && (
+        <p className="red selectable" role="alert">
+          {explain(t, problem)}
+        </p>
+      )}
     </Dialog>
   );
 }

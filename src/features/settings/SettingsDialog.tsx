@@ -36,7 +36,7 @@ export function SettingsDialog({ first, onClose }: { first: SectionName; onClose
   };
   const Section = SECTIONS[section];
   return (
-    <Dialog name={t`Settings`} width={860} onClose={onClose}>
+    <Dialog bare name={t`Settings`} width={860} onClose={onClose}>
       <div className={styles.settings}>
         <nav className={styles.sections} aria-label={t`Sections`}>
           <h2>{t`Settings`}</h2>
@@ -53,7 +53,9 @@ export function SettingsDialog({ first, onClose }: { first: SectionName; onClose
               <X size={16} />
             </IconButton>
           </div>
-          <Section />
+          <div key={section} className="appears">
+            <Section />
+          </div>
         </div>
       </div>
     </Dialog>

@@ -79,7 +79,7 @@ pub fn open_engine(dir: &Path, events: &Arc<Mutex<Vec<Event>>>) -> Engine {
         .unwrap()
 }
 
-pub fn bench(max_running: usize) -> Bench {
+pub fn bench() -> Bench {
     let dir = std::env::temp_dir().join(format!("lacrax-{}", uuid::Uuid::new_v4()));
     let repo = dir.join("shop");
     fs::create_dir_all(&repo).unwrap();
@@ -96,7 +96,6 @@ pub fn bench(max_running: usize) -> Bench {
             &Settings {
                 claude: env!("CARGO_BIN_EXE_fake-claude").into(),
                 codex: env!("CARGO_BIN_EXE_fake-claude").into(),
-                max_running,
                 ..Default::default()
             },
         )

@@ -29,6 +29,7 @@ export function TrayMenu() {
   useLayoutEffect(() => {
     if (!words) return;
     document.documentElement.dataset.theme = words.theme;
+    document.documentElement.lang = words.language;
     void api.fitTrayMenu(menu.current!.offsetHeight);
   }, [words]);
   // Each time it opens, with no line chosen: the arrows start from there.

@@ -33,7 +33,8 @@ export function Face({
 }
 
 function Portrait({ seed }: { seed: string }) {
-  const [face, setFace] = useState(() => knownFace(seed));
+  const [known] = useState(() => knownFace(seed));
+  const [face, setFace] = useState(known);
   useEffect(() => {
     let isHere = true;
     void drawFace(seed).then((drawn) => isHere && setFace(drawn));
@@ -43,7 +44,7 @@ function Portrait({ seed }: { seed: string }) {
   }, [seed]);
   // Its place is there from the start: nothing moves when it comes.
   return face ? (
-    <img className={styles.portrait} src={face} alt="" />
+    <img className={classes(styles.portrait, !known && 'appears')} src={face} alt="" />
   ) : (
     <i className={styles.portrait} />
   );

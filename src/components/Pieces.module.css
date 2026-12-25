@@ -18,6 +18,13 @@
 .pieces nav section:first-child h2 {
   padding-top: 0;
 }
+.coming > div {
+  padding: 20px 24px 20px 28px;
+}
+.coming > div:last-child {
+  max-width: 700px;
+  padding-left: 32px;
+}
 .piece {
   padding: 20px 32px 32px;
   overflow-y: auto;

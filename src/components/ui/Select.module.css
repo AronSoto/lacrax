@@ -43,6 +43,23 @@
       background: var(--panel);
       color: var(--text);
       box-shadow: var(--shadow-l);
+      opacity: 0;
+      transform: translateY(-4px) scale(var(--small));
+      transition:
+        opacity var(--fast),
+        transform var(--base) var(--ease),
+        overlay var(--base) allow-discrete,
+        display var(--base) allow-discrete;
+    }
+    .select:open::picker(select) {
+      opacity: 1;
+      transform: none;
+    }
+    @starting-style {
+      .select:open::picker(select) {
+        opacity: 0;
+        transform: translateY(-4px) scale(var(--small));
+      }
     }
     .select option {
       display: flex;

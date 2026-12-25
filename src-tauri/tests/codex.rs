@@ -45,7 +45,7 @@ fn turn_of(t: &Task) -> Value {
 
 #[test]
 fn without_a_session_of_codex_the_same_message_goes_again() {
-    let m = bench(4);
+    let m = bench();
     let t = m.wait_for(&create(&m, "expired one").id, Status::Stopped);
     assert_eq!(t.decision["reason"], "codex_signed_out");
     fs::write(Path::new(&t.folder).join("signed-in"), "").unwrap();
@@ -57,7 +57,7 @@ fn without_a_session_of_codex_the_same_message_goes_again() {
 
 #[test]
 fn a_task_from_beginning_to_end_and_then_on() {
-    let m = bench(4);
+    let m = bench();
     let t = m.wait_for(&create(&m, "fix the cart").id, Status::Review);
     assert_eq!((t.ai, t.actual_model.as_str(), t.tokens), (Ai::Codex, "gpt-large", 100));
     assert!(t.session.starts_with("thread-"), "it is Codex who names it: {}", t.session);
@@ -77,7 +77,7 @@ fn a_task_from_beginning_to_end_and_then_on() {
 /// What a person does with a task from the first word to the last, whichever AI has it.
 #[test]
 fn a_whole_task_is_the_same_with_each_ai() {
-    let m = bench(4);
+    let m = bench();
     let shop = m.dir.join("shop");
     let into = git_says(&shop, &["branch", "--show-current"]);
     for ai in Ai::ALL {
@@ -125,7 +125,7 @@ fn a_whole_task_is_the_same_with_each_ai() {
 
 #[test]
 fn an_image_goes_with_the_message() {
-    let m = bench(4);
+    let m = bench();
     let image = ImageAttachment { mime: "image/png".into(), data: "aG9sYQ==".into() };
     let prompt =
         Prompt { ai: Ai::Codex, text: "look".into(), images: vec![image], ..Default::default() };
@@ -138,7 +138,7 @@ fn an_image_goes_with_the_message() {
 
 #[test]
 fn nothing_runs_until_the_person_allows_it() {
-    let m = bench(4);
+    let m = bench();
     let (yes, no) = (create(&m, "permission npm test"), create(&m, "permission rm all"));
     let (yes, no) =
         (m.wait_for(&yes.id, Status::Permission), m.wait_for(&no.id, Status::Permission));
@@ -163,7 +163,7 @@ fn nothing_runs_until_the_person_allows_it() {
 
 #[test]
 fn a_denial_takes_what_to_do_instead() {
-    let m = bench(4);
+    let m = bench();
     let t = m.wait_for(&create(&m, "permission rm all").id, Status::Permission);
     m.engine.answer(&t.id, &Bench::id(&t), false, Some("move it to old"), false).unwrap();
     m.wait_for(&t.id, Status::Review);
@@ -177,7 +177,7 @@ fn a_denial_takes_what_to_do_instead() {
 #[test]
 #[cfg(unix)]
 fn out_of_windows_every_reading_asks() {
-    let m = bench(4);
+    let m = bench();
     for permissions in ["", "acceptEdits"] {
         let text = "permission cat README.md";
         let t = m.wait_for(&ask(&m, text, permissions).id, Status::Permission);
@@ -189,7 +189,7 @@ fn out_of_windows_every_reading_asks() {
 #[test]
 #[cfg(windows)]
 fn only_plain_readings_of_the_copy_do_not_ask() {
-    let m = bench(4);
+    let m = bench();
     let t = m.wait_for(
         &create(&m, "permission Get-Content README.md; git status --short").id,
         Status::Review,
@@ -215,7 +215,7 @@ fn only_plain_readings_of_the_copy_do_not_ask() {
 
 #[test]
 fn a_command_for_another_folder_says_so_and_is_not_remembered() {
-    let m = bench(4);
+    let m = bench();
     let t = m.wait_for(&create(&m, "elsewhere npm test").id, Status::Permission);
     assert_eq!(
         (&t.decision["outside"], &t.decision["command"]),
@@ -233,7 +233,7 @@ fn a_command_for_another_folder_says_so_and_is_not_remembered() {
 
 #[test]
 fn an_edit_is_shown_before_it_is_made() {
-    let m = bench(4);
+    let m = bench();
     let t = m.wait_for(&create(&m, "edit notes.txt").id, Status::Permission);
     let d = &t.decision;
     assert_eq!(
@@ -254,7 +254,7 @@ fn an_edit_is_shown_before_it_is_made() {
 
 #[test]
 fn accepting_edits_is_only_that_and_planning_changes_nothing() {
-    let m = bench(4);
+    let m = bench();
     let t = m.wait_for(&ask(&m, "edit notes.txt", "acceptEdits").id, Status::Review);
     assert!(Path::new(&t.folder).join("notes.txt").exists());
     // What runs by itself, what is out of the copy, and any command.
@@ -274,7 +274,7 @@ fn accepting_edits_is_only_that_and_planning_changes_nothing() {
 
 #[test]
 fn a_tool_that_says_it_only_reads_asks_like_any_other() {
-    let m = bench(4);
+    let m = bench();
     let t = m.wait_for(&create(&m, "tool").id, Status::Permission);
     let d = &t.decision;
     assert_eq!((&d["kind"], &d["detail"]), (&"tool".into(), &"shop js".into()));
@@ -288,7 +288,7 @@ fn a_tool_that_says_it_only_reads_asks_like_any_other() {
 
 #[test]
 fn if_it_would_not_ask_for_everything_it_does_not_start() {
-    let m = bench(4);
+    let m = bench();
     let t = m.wait_for(&create(&m, "surprise").id, Status::Stopped);
     assert_eq!(
         (&t.decision["reason"], &t.decision["detail"]),
@@ -305,7 +305,7 @@ fn if_it_would_not_ask_for_everything_it_does_not_start() {
 
 #[test]
 fn what_it_did_before_being_cut_off_stays_in_the_conversation() {
-    let m = bench(4);
+    let m = bench();
     let t = m.wait_for(&create(&m, "surprise npm test").id, Status::Permission);
     m.engine.answer(&t.id, t.decision["id"].as_str().unwrap(), true, None, false).unwrap();
     let t = m.wait_for(&t.id, Status::Stopped);
@@ -319,14 +319,14 @@ fn what_it_did_before_being_cut_off_stays_in_the_conversation() {
 
 #[test]
 fn what_nobody_can_answer_is_refused() {
-    let m = bench(4);
+    let m = bench();
     let t = m.wait_for(&create(&m, "odd").id, Status::Review);
     assert_eq!(said(&m, &t), r#"["decline",{},{},null]"#);
 }
 
 #[test]
 fn allowed_once_it_is_not_asked_again_to_leave_the_sandbox() {
-    let m = bench(4);
+    let m = bench();
     let t = m.wait_for(&create(&m, "sandbox npm test").id, Status::Permission);
     m.engine.answer(&t.id, &Bench::id(&t), true, None, false).unwrap();
     // Only that same command goes on by itself. What it is answered, or another one, waits.
@@ -341,7 +341,7 @@ fn allowed_once_it_is_not_asked_again_to_leave_the_sandbox() {
 
 #[test]
 fn a_request_that_codex_takes_back_stops_waiting() {
-    let m = bench(4);
+    let m = bench();
     let t = m.wait_for(&create(&m, "both npm test").id, Status::Permission);
     assert_eq!(t.decision["code"], "gone");
     let next = (0..200).find_map(|_| {
@@ -357,7 +357,7 @@ fn a_request_that_codex_takes_back_stops_waiting() {
 
 #[test]
 fn it_outlives_the_window_and_dies_with_the_program_that_stays() {
-    let m = bench(4);
+    let m = bench();
     let t = m.wait_for(&create(&m, "permission npm test").id, Status::Permission);
     // Lacrax closes and opens again.
     let second = open_engine(&m.dir, &m.events);
@@ -377,7 +377,7 @@ fn it_outlives_the_window_and_dies_with_the_program_that_stays() {
 
 #[test]
 fn a_question_a_failure_and_a_crash() {
-    let m = bench(4);
+    let m = bench();
     let (q, e, c) = (create(&m, "question"), create(&m, "error"), create(&m, "crash"));
     assert_eq!(m.wait_for(&q.id, Status::Question).decision["options"][1], "Green");
     let e = m.wait_for(&e.id, Status::Stopped);
@@ -398,7 +398,7 @@ fn a_question_a_failure_and_a_crash() {
 
 #[test]
 fn going_back_to_the_normal_effort_is_said_by_its_name() {
-    let m = bench(4);
+    let m = bench();
     let with = |effort: &str, text: &str| Prompt {
         ai: Ai::Codex,
         text: text.into(),
@@ -420,7 +420,7 @@ fn going_back_to_the_normal_effort_is_said_by_its_name() {
 
 #[test]
 fn each_ai_keeps_its_own_account_and_limits() {
-    let m = bench(4);
+    let m = bench();
     m.engine.refresh_account(Ai::Codex).unwrap();
     let state = m.engine.load_state().unwrap();
     let [claude, codex] = &state.accounts[..] else { panic!("there are two") };
@@ -432,7 +432,7 @@ fn each_ai_keeps_its_own_account_and_limits() {
 
 #[test]
 fn without_plan_left_it_is_one_more_decision_and_it_can_wait_for_it() {
-    let m = bench(4);
+    let m = bench();
     let soon = lacrax_lib::common::now() / 1000 + 3600;
     for ai in Ai::ALL {
         let prompt = Prompt { ai, text: format!("limit {soon}"), ..Default::default() };
@@ -467,7 +467,7 @@ fn without_plan_left_it_is_one_more_decision_and_it_can_wait_for_it() {
 
 #[test]
 fn when_the_plan_is_back_is_known_whoever_reads_it_first() {
-    let m = bench(4);
+    let m = bench();
     m.engine.refresh_account(Ai::Codex).unwrap();
     let soon = lacrax_lib::common::now() / 1000 + 3600;
     let t = create(&m, &format!("limit {soon}"));
@@ -477,12 +477,13 @@ fn when_the_plan_is_back_is_known_whoever_reads_it_first() {
 }
 
 #[test]
-fn a_task_that_waits_for_its_plan_takes_nobody_s_turn() {
-    let m = bench(1);
+fn a_task_waits_for_its_plan_until_the_person_says_otherwise() {
+    let m = bench();
     let soon = lacrax_lib::common::now() / 1000 + 3600;
     let t = m.wait_for(&create(&m, &format!("limit {soon}")).id, Status::Limit);
     m.engine.wait_for_limit(&t.id, Prompt::default(), "go on").unwrap();
-    m.wait_for(&create(&m, "something else").id, Status::Review);
+    m.engine.tick();
+    assert_eq!(m.engine.db().task(&t.id).unwrap().status, Status::Queued, "it is not its hour");
     // Whoever does not want to wait can stop it, or send it something right now.
     m.engine.stop(&t.id).unwrap();
     m.engine.resume(&t.id, Prompt::default(), "now").unwrap();
@@ -491,7 +492,7 @@ fn a_task_that_waits_for_its_plan_takes_nobody_s_turn() {
 
 #[test]
 fn what_was_written_to_wait_is_read_also_if_the_person_stops_waiting() {
-    let m = bench(4);
+    let m = bench();
     let soon = lacrax_lib::common::now() / 1000 + 3600;
     let t = m.wait_for(&create(&m, &format!("limit {soon}")).id, Status::Limit);
     let more = Prompt { text: "use the test database".into(), ..Default::default() };
@@ -501,4 +502,28 @@ fn what_was_written_to_wait_is_read_also_if_the_person_stops_waiting() {
     m.wait_for(&t.id, Status::Review);
     let heard = said(&m, &t);
     assert!(heard.starts_with("Got: use the test database"), "{heard}");
+}
+
+#[test]
+#[cfg(windows)]
+fn codex_reads_the_folder_it_was_given_without_asking_and_nothing_next_to_it() {
+    let m = bench();
+    let brand = m.dir.join("brand");
+    std::fs::create_dir_all(&brand).unwrap();
+    for file in [brand.join("logo.txt"), m.dir.join("secret.txt")] {
+        std::fs::write(file, "x").unwrap();
+    }
+    let attached = lacrax_lib::engine::look_at(std::slice::from_ref(&brand)).unwrap().attached;
+    let read = |file: &str| format!("permission Get-Content '{}'", m.dir.join(file).display());
+    let p = Prompt { ai: Ai::Codex, text: read("brand/logo.txt"), attached, ..Default::default() };
+    let t = m.engine.create(&m.project, p).unwrap();
+    m.wait_for(&t.id, Status::Review);
+    let send = |text: String| {
+        m.engine.send(&t.id, Prompt { ai: Ai::Codex, text, ..Default::default() }).unwrap()
+    };
+    // Also with the next message, that brings nothing.
+    send(read("brand/logo.txt"));
+    m.wait_for(&t.id, Status::Review);
+    send(read("secret.txt"));
+    m.wait_for(&t.id, Status::Permission);
 }

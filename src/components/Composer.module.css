@@ -12,6 +12,13 @@
   resize: none;
   field-sizing: content;
 }
+.over {
+  border-radius: var(--radius-l);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.attached {
+  padding: 14px 18px 0;
+}
 .tall {
   min-height: 110px;
 }

@@ -7,7 +7,6 @@ import { useOneAtATime } from '@lacrax/hooks/useOneAtATime';
 import {
   api,
   type AppState,
-  type ExternalSession,
   type Notice,
   type Project,
   type Settings,
@@ -16,7 +15,7 @@ import {
 import { applyLanguage } from '@lacrax/lib/i18n';
 import { noticeWords } from '@lacrax/utils/notices';
 import { type Problem, toProblem } from '@lacrax/utils/problems';
-import { queue, tasksOf, type ViewName } from '@lacrax/utils/queue';
+import { queue, type ViewName, waitingOf } from '@lacrax/utils/queue';
 import { hasChanges, hasWork, isChat } from '@lacrax/utils/tasks';
 import type { AppValue, DialogName, TabName } from './context';
 import { useAis } from './useAis';
@@ -32,17 +31,10 @@ const NARROW = '(max-width: 1279px)';
 const firstTab = (task?: Task): TabName =>
   task?.status === 'review' && hasChanges(task) ? 'changes' : 'conversation';
 
-// Where a task is found when it is not in the list that is open. A chat has the whole sheet.
-const viewFor = (task?: Task): ViewName => {
-  if (task && isChat(task)) return 'chat';
-  return !task || queue([task], 'inbox').length ? 'inbox' : 'history';
-};
-
 // Everything the window knows: the backend's data, what is on screen and the last notice.
 export function useAppState() {
   const t = useT();
   const [data, setData] = useState<AppState>();
-  const [externalSessions, setExternalSessions] = useState<ExternalSession[]>([]);
   const [view, setView] = useState<ViewName>('home');
   // Going there again leaves its box ready, also when it was already open.
   const [homeKey, setHomeKey] = useState(0);
@@ -53,13 +45,7 @@ export function useAppState() {
   });
   const latest = useRef<Task[]>([]);
   const hasReopened = useRef(false);
-  const where = useRef({ view, place });
-  useEffect(() => {
-    where.current = { view, place };
-  }, [view, place]);
   const [dialog, setDialog] = useState<DialogName>('');
-  const [offered, offerMerge] = useState('');
-  const closeFinished = useCallback(() => offerMerge(''), []);
   const [newVersion, offerVersion] = useState('');
   const [notice, setNotice] = useState('');
   const [error, setError] = useState<Problem | null>(null);
@@ -76,7 +62,7 @@ export function useAppState() {
       hasReopened.current = true;
       const open = state.tasks.find((x) => x.id === before);
       if (open) {
-        setView(viewFor(open));
+        setView('task');
         setOpened((now) => (now.id ? now : { id: open.id, tab: firstTab(open) }));
       }
     } catch (e) {
@@ -93,50 +79,53 @@ export function useAppState() {
   useBackendEvent<Notice>('notice', (n) =>
     api.notify({ task: n.task, project: n.project, ...noticeWords(t, n) }),
   );
-  const showView = useCallback((next: ViewName) => {
-    setView(next);
-    setPlace('');
-  }, []);
+  const [offered, offerMerge] = useState('');
+  // Gone on their own to something else, what was just done is no longer in the way.
+  const closeFinished = useCallback(() => offerMerge(''), []);
+  const showView = useCallback(
+    (next: ViewName) => {
+      setView(next);
+      setPlace('');
+      closeFinished();
+    },
+    [closeFinished],
+  );
   const goHome = useCallback(() => {
     showView('home');
     setHomeKey((n) => n + 1);
   }, [showView]);
-  const openPlace = useCallback((next: 'agent' | 'project', id: string) => {
-    setView(next);
-    setPlace(id);
-    // First, its page: none of its tasks.
-    setOpened({ id: '', tab: 'conversation' });
-  }, []);
-  const openTask = useCallback(
-    (id: string, tab?: TabName) => {
-      const task = latest.current.find((x) => x.id === id);
-      const now = where.current;
-      const isListed = task && now.view !== 'ais' && queue(tasksOf([task], now), now.view).length;
-      // A chat leaves the inbox as soon as it answers: it would go from under who reads it.
-      const isPassing = task && isChat(task) && now.view === 'inbox';
-      if (!isListed || isPassing) showView(viewFor(task));
-      setOpened({ id, tab: tab ?? firstTab(task) });
-      // There, the task says it itself.
-      offerMerge((now) => (now === id ? '' : now));
+  const openPlace = useCallback(
+    (next: 'agent' | 'project', id: string) => {
+      showView(next);
+      setPlace(id);
+      // First, its page: none of its tasks.
+      setOpened({ id: '', tab: 'conversation' });
     },
     [showView],
+  );
+  const isOpen = useRef('');
+  useEffect(() => {
+    isOpen.current = opened.id;
+  }, [opened.id]);
+  const showTask = useCallback(
+    (id: string, tab?: TabName) => {
+      const task = latest.current.find((x) => x.id === id);
+      setOpened({ id, tab: tab ?? firstTab(task) });
+      // Another part of the same one is not leaving it.
+      if (id !== isOpen.current) closeFinished();
+    },
+    [closeFinished],
+  );
+  const openTask = useCallback(
+    (id: string) => {
+      showView('task');
+      showTask(id);
+    },
+    [showView, showTask],
   );
 
   // A click on a Windows notice.
   useBackendEvent<string>('open-task', (id) => openTask(id));
-
-  // Listing external sessions starts a process: only while the window is visible.
-  const hasClaude = !!ais.find((ai) => ai.id === 'claude')?.program?.version;
-  useEffect(() => {
-    if (!hasClaude) return;
-    const refresh = () => {
-      if (!document.hidden)
-        api.externalSessions().then(setExternalSessions, () => setExternalSessions([]));
-    };
-    refresh();
-    const i = setInterval(refresh, 45000);
-    return () => clearInterval(i);
-  }, [hasClaude]);
 
   useEffect(() => {
     if (!notice) return;
@@ -170,31 +159,30 @@ export function useAppState() {
     }
   }, []);
 
+  // Those of an agent or of a project, in its page. In any other place there is no list.
+  const own = view === 'agent' || view === 'project' ? view : undefined;
   const groups = useMemo(
-    () => queue(tasksOf(data?.tasks ?? [], { view, place }), view, data?.settings.cleared),
-    [data, place, view],
+    () => (own && data ? queue(data.tasks.filter((x) => x[own] === place)) : []),
+    [data, own, place],
   );
-  const listed = groups.flatMap((group) => group.tasks);
-  const isPlace = view === 'agent' || view === 'project';
-  const chat = data?.tasks.find((x) => x.id === opened.id && isChat(x));
-  const stays = view === 'chat' || view === 'inbox' ? chat : undefined;
-  const selected =
-    listed.find((x) => x.id === opened.id) ?? stays ?? (isPlace ? undefined : listed[0]);
+  const found = data?.tasks.find((x) => x.id === opened.id);
+  const selected = view === 'task' || (own && found?.[own] === place) ? found : undefined;
   // The person has just deleted it.
-  if (view === 'chat' && data && !selected) goHome();
+  if (view === 'task' && data && !selected) goHome();
   // Its page left with it: a proposal that was discarded, or an agent that was deleted.
   const isGone =
     view === 'agent' && !!data && !data.agents.some((a) => a.id === place && !a.is_gone);
-  if (isGone) showView('inbox');
-  // It stays the same one while the list changes around it.
-  if (selected && selected.id !== opened.id)
-    setOpened({ id: selected.id, tab: firstTab(selected) });
+  if (isGone) goHome();
 
+  // Where the person is: in a page, only the tasks of its list come one after the other.
   const waiting = useRef<Task[]>([]);
   useEffect(() => {
-    waiting.current = groups.find((group) => group.id === 'waiting')?.tasks ?? [];
-  }, [groups]);
+    const all = data?.tasks ?? [];
+    waiting.current = waitingOf(own ? all.filter((x) => x[own] === place) : all);
+  }, [data, own, place]);
   const goOn = useCallback((from: string) => {
+    // A conversation goes on: nobody leaves it for a task.
+    if (latest.current.some((x) => x.id === from && isChat(x))) return;
     setTimeout(() => {
       const next = waiting.current.find((x) => x.id !== from);
       if (next) setOpened((now) => (now.id === from ? { id: next.id, tab: firstTab(next) } : now));
@@ -219,7 +207,6 @@ export function useAppState() {
       ...data,
       ais,
       github,
-      externalSessions,
       theme,
       folded: isNarrow ? !shownAnyway : folded.includes('sidebar'),
       toggleSidebar: () => (isNarrow ? setShownAnyway(!shownAnyway) : toggle('sidebar')),
@@ -233,6 +220,7 @@ export function useAppState() {
       run,
       openPlace,
       openTask,
+      showTask,
       goOn,
       offerMerge,
       newVersion,
@@ -257,7 +245,6 @@ export function useAppState() {
     data,
     ais,
     github,
-    externalSessions,
     theme,
     isNarrow,
     shownAnyway,
@@ -272,6 +259,7 @@ export function useAppState() {
     goHome,
     openPlace,
     openTask,
+    showTask,
     goOn,
     newVersion,
   ]);

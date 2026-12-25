@@ -1,0 +1,28 @@
+.pull {
+  gap: 14px;
+}
+.route {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  overflow-wrap: anywhere;
+}
+.route b {
+  font-weight: 600;
+}
+.route code {
+  font: 12.5px var(--font-code);
+}
+.about,
+.about ul {
+  display: grid;
+  gap: 8px;
+}
+.about li {
+  display: flex;
+  gap: 8px;
+}
+.about li svg {
+  margin-top: 2px;
+}

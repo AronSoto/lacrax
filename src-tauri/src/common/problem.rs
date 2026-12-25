@@ -28,6 +28,7 @@ pub enum Reason {
     PromptNotSaved,
     ImageType,
     ImageDamaged,
+    AttachedTooBig,
     PermissionMode,
     RequestGone,
     FileNotSaved,

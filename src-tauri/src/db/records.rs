@@ -111,6 +111,9 @@ pub struct Agent {
     /// In a word or two, what it is for.
     pub job: String,
     pub about: String,
+    /// The person chose its name and its job: no AI changes them.
+    #[serde(skip)]
+    pub is_named: bool,
     /// What its face is drawn from.
     pub face: String,
     /// The one that does its tasks.
@@ -135,6 +138,17 @@ pub struct Agent {
     pub proposal: Option<Proposal>,
     #[serde(skip)]
     pub problem: Option<Problem>,
+}
+
+impl Agent {
+    /// Its name, its job and what is said of it, once this is applied.
+    pub fn after<'a>(&'a self, p: &'a Proposal) -> [&'a str; 3] {
+        let or = |new: &'a str, old: &'a str| if new.trim().is_empty() { old } else { new.trim() };
+        // What the person left blank is still up to its AI.
+        let own =
+            |new: &'a str, old: &'a str| if self.is_named { or(old, new) } else { or(new, old) };
+        [own(&p.name, &self.name), own(&p.job, &self.job), or(&p.about, &self.about)]
+    }
 }
 
 /// What an AI would change in an agent. Nothing of it is there until the person applies it.
@@ -175,11 +189,22 @@ pub struct SavedTask {
     pub agent: String,
 }
 
+/// A file or a folder that the person gave with a message.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct Attached {
+    pub name: String,
+    /// Where it was. What is read of a file is the copy that went with its message.
+    pub path: String,
+    pub is_folder: bool,
+}
+
 #[derive(Clone, Debug)]
 pub struct Turn {
     pub id: String,
     pub instruction: String,
     pub images: u32,
+    pub attached: Vec<Attached>,
     pub pid: u32,
     pub started_at: u64,
     pub closed: bool,
@@ -197,7 +222,6 @@ pub struct Settings {
     pub model: String,
     pub effort: String,
     pub permissions: String,
-    pub max_running: usize,
     pub permission_hours: u64,
     pub editor: String,
     pub claude: String,
@@ -212,8 +236,6 @@ pub struct Settings {
     pub stay_open: bool,
     pub sidebar_width: u32,
     pub queue_width: u32,
-    /// The tasks closed before this moment are only in the history.
-    pub cleared: i64,
     /// The parts of the window that are folded. Not an enum: a new one would reset every setting.
     pub folded: Vec<String>,
     /// What was explained already, or put away for good. Not an enum either.
@@ -230,7 +252,6 @@ impl Default for Settings {
             model: "opus".into(),
             effort: String::new(),
             permissions: "default".into(),
-            max_running: 4,
             permission_hours: 24,
             editor: "code".into(),
             claude: String::new(),
@@ -243,8 +264,7 @@ impl Default for Settings {
             stay_open: true,
             sidebar_width: 236,
             queue_width: 340,
-            cleared: 0,
-            folded: vec!["elsewhere".into()],
+            folded: Vec::new(),
             seen: Vec::new(),
         }
     }

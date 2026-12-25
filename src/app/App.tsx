@@ -6,13 +6,13 @@ import { EmptyState } from '@lacrax/components/ui/EmptyState';
 import { IconButton } from '@lacrax/components/ui/IconButton';
 import { ResizeHandle } from '@lacrax/components/ui/ResizeHandle';
 import { Tips } from '@lacrax/components/ui/Tips';
-import { AgentView } from '@lacrax/features/agents/AgentView';
-import { NewAgentDialog } from '@lacrax/features/agents/NewAgentDialog';
+import { AgentView } from '@lacrax/features/agents/page/AgentView';
+import { NewAgentDialog } from '@lacrax/features/agents/create/NewAgentDialog';
 import { AiView } from '@lacrax/features/ais/AiView';
+import { Chats } from '@lacrax/features/chats/Chats';
 import { Home } from '@lacrax/features/home/Home';
-import { NothingHere } from '@lacrax/features/inbox/NothingHere';
-import { Queue } from '@lacrax/features/inbox/Queue';
 import { ProjectView } from '@lacrax/features/projects/ProjectView';
+import { Queue } from '@lacrax/features/queue/Queue';
 import { DiagnosisDialog } from '@lacrax/features/settings/DiagnosisDialog';
 import { SettingsDialog } from '@lacrax/features/settings/SettingsDialog';
 import { CommandPalette } from '@lacrax/features/shell/CommandPalette';
@@ -20,7 +20,7 @@ import { LeaveDialog } from '@lacrax/features/shell/LeaveDialog';
 import { NewsCard } from '@lacrax/features/shell/NewsCard';
 import { Sidebar } from '@lacrax/features/shell/Sidebar';
 import { TitleBar } from '@lacrax/features/shell/TitleBar';
-import { FinishedCard } from '@lacrax/features/task/FinishedCard';
+import { FinishedCard } from '@lacrax/features/task/finish/FinishedCard';
 import { TaskView } from '@lacrax/features/task/TaskView';
 import { api } from '@lacrax/lib/api';
 import { RELEASES } from '@lacrax/utils/links';
@@ -93,13 +93,13 @@ export function App() {
               </div>
             )}
             <NewsCard />
-            {value.view === 'home' ? (
-              <Home key={homeKey} />
+            {value.view === 'chats' ? (
+              <Chats />
             ) : value.view === 'ais' ? (
               <AiView />
-            ) : value.view === 'chat' && selected ? (
+            ) : value.view === 'task' && selected ? (
               <TaskView key={selected.id} task={selected} />
-            ) : agent || project || selected ? (
+            ) : agent || project ? (
               <div className={styles.body}>
                 <Queue width={settings.queue_width} />
                 <ResizeHandle
@@ -118,13 +118,17 @@ export function App() {
                 )}
               </div>
             ) : (
-              <NothingHere />
+              <Home key={homeKey} />
             )}
             {finished && <FinishedCard key={finished.id} task={finished} onClose={closeFinished} />}
           </div>
         </div>
         <div className={styles.toast} role="status">
-          {notice}
+          {notice && (
+            <p key={notice} className="arrives">
+              {notice}
+            </p>
+          )}
         </div>
       </div>
       <Tips />
