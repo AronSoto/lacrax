@@ -495,8 +495,10 @@ mod tests {
         ] {
             assert!(reads(s, &copy, &copy), "{s}");
         }
-        let whole = format!("Get-Content {}", copy.join("src/cart.ts").display());
+        // Quoted: the folder of the tests can be a short name of Windows, as "RUNNER~1".
+        let whole = format!("Get-Content '{}'", copy.join("src/cart.ts").display());
         assert!(reads(&whole, &copy, &copy));
+        assert!(tokens(r"Get-Content C:\shop\src\cart.ts").is_some());
         assert!(reads("Get-Content ../README.md", &copy.join("src"), &copy));
         // An edit names its file as it is: there, a bracket is only a letter.
         assert!(is_inside(&copy, &copy, "app/[id]/page.tsx"));
