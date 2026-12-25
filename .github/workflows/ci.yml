@@ -4,6 +4,8 @@ on:
   push:
     branches: [develop]
   pull_request:
+  # by hand, on any branch: to see a change on a Mac or on Linux before opening a pull request
+  workflow_dispatch:
   # the release runs this same file, and publishes the installer that comes out of it
   workflow_call:
     inputs:
@@ -31,25 +33,38 @@ jobs:
       contents: read
       actions: read # which commit was the last one in green
     outputs:
-      build: ${{ steps.look.outputs.build }}
+      build: ${{ steps.release.outputs.release != 'true' && steps.look.outputs.build }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 0
 
-      # not the push before: that one may have failed, or been stopped by this one
+      # Release only starts with a new changelog or version: without them, nobody else would say it.
+      # A whole one is checked there, compiled from nothing, and not here too
+      - name: A release commit comes whole
+        id: release
+        if: github.event_name == 'push'
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: node scripts/release-plan.mjs --commit
+
+      # not the push before: that one may have failed, or been stopped by this one. Nor a release,
+      # which compiled nothing here
       - id: look
+        if: github.event_name != 'workflow_dispatch' # whoever asks for it by hand wants all of it
         env:
           GH_TOKEN: ${{ github.token }}
           BASE: ${{ github.event.pull_request.base.sha }}
         run: |
           green=${BASE:-$(gh run list --workflow ci.yml --branch develop --event push \
-            --status success --limit 1 --json headSha --jq '.[0].headSha // ""' || true)}
+            --status success --limit 20 --json headSha,displayTitle --jq \
+            'map(select(.displayTitle | startswith("release:") | not))[0].headSha // ""' || true)}
           node scripts/needs-build.mjs "$green" | tee -a "$GITHUB_OUTPUT"
 
   interface:
     name: Interface
+    if: ${{ inputs.clean || !startsWith(github.event.head_commit.message, 'release:') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -60,11 +75,13 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           cache: 'false' # nothing of Rust is compiled here
+          libraries: 'false'
 
       - run: pnpm check --fast
 
   packages:
     name: Packages and workflows
+    if: ${{ inputs.clean || !startsWith(github.event.head_commit.message, 'release:') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -97,12 +114,22 @@ jobs:
           advanced-security: false # its page of results is only for public repositories
 
   rust:
-    name: Rust (Windows)
+    name: Rust (${{ matrix.system }})
     needs: changes
-    # in doubt it compiles: only a clear "no" stops it
-    if: ${{ !cancelled() && needs.changes.outputs.build != 'false' }}
-    runs-on: windows-latest
+    # Always, and its steps are the ones that end early: skipped whole, a matrix never gets its
+    # names, and develop would wait for "Rust (Windows)" forever
+    if: ${{ !cancelled() }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # a release is only for Windows, and nothing else can stop it
+        system: ${{ fromJSON(inputs.clean && '["Windows"]' || '["Windows", "Linux", "macOS"]') }}
+    # not the newest Ubuntu: it is the same one of scripts/linux
+    runs-on: ${{ matrix.system == 'Windows' && 'windows-latest' || matrix.system == 'macOS' && 'macos-latest' || 'ubuntu-24.04' }}
     timeout-minutes: 45
+    env:
+      # in doubt it compiles: only a clear "no" stops it
+      BUILD: ${{ needs.changes.outputs.build != 'false' }}
     # with PowerShell, pnpm 12 returns without waiting and every step passes empty
     defaults:
       run:
@@ -113,10 +140,12 @@ jobs:
           persist-credentials: false
 
       - uses: ./.github/actions/setup
+        if: env.BUILD == 'true'
         with:
           cache: ${{ !inputs.clean }}
 
       - run: pnpm check --rust
+        if: env.BUILD == 'true'
 
   installer:
     name: Installer (Windows)
@@ -183,6 +212,72 @@ jobs:
         if: github.event_name != 'pull_request'
         with:
           name: installer
+          path: out/
+          if-no-files-found: error
+          retention-days: 14
+
+  # To try Lacrax where it is not published yet. A release only takes the artifact "installer"
+  trial:
+    name: Installer (${{ matrix.system }})
+    needs: changes
+    if: ${{ !cancelled() && !inputs.clean && needs.changes.outputs.build != 'false' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # what is built here opens on this Ubuntu and on newer ones, never on older ones
+          - system: Linux
+            runner: ubuntu-24.04
+          - system: macOS
+            runner: macos-latest
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup
+
+      - run: pnpm tauri build
+
+      - name: Install it
+        run: |
+          mkdir out
+          if [ "$RUNNER_OS" = Linux ]; then
+            cp src-tauri/target/release/bundle/deb/*.deb out/
+            sudo apt-get install --yes xvfb x11-utils imagemagick ./out/*.deb
+            echo "PROGRAM=/usr/bin/lacrax" >> "$GITHUB_ENV"
+          else
+            cp src-tauri/target/release/bundle/dmg/*.dmg out/
+            hdiutil attach -nobrowse -mountpoint /tmp/lacrax out/*.dmg
+            cp -R /tmp/lacrax/Lacrax.app /Applications/
+            codesign --verify --strict --verbose=2 /Applications/Lacrax.app
+            echo "PROGRAM=/Applications/Lacrax.app/Contents/MacOS/lacrax" >> "$GITHUB_ENV"
+          fi
+
+      - name: It opens, and its window is there
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then
+            xvfb-run --auto-servernum --server-args='-screen 0 1400x900x24' \
+              dbus-run-session -- node scripts/try-app.mjs "$PROGRAM" screen
+          else
+            node scripts/try-app.mjs "$PROGRAM" screen
+          fi
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: screen-${{ matrix.system }}
+          path: screen/
+          if-no-files-found: ignore
+          retention-days: 7
+
+      # a pull request only proves that it builds: its code is not ours to hand out
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.event_name != 'pull_request'
+        with:
+          name: trial-${{ matrix.system }}
           path: out/
           if-no-files-found: error
           retention-days: 14

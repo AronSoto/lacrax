@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -11,6 +11,8 @@ import {
   keyProblem,
   planRelease,
   sourceProblem,
+  startProblem,
+  STARTS,
   tagsOf,
 } from './release-plan.mjs';
 
@@ -63,6 +65,17 @@ test('a release commit without its version or its entry fails, and does not pass
   // The same one again, already out, or any other commit
   assert.equal(plan('release: Implement v0.1.0', '0.1.0', ['0.1.0']).problem, undefined);
   assert.equal(plan('feat: The tray', '0.1.0', ['0.1.0']).problem, undefined);
+});
+
+test('a push that does not start Release says so, and only those files start it', () => {
+  assert.equal(startProblem(['README.md', 'changelog/CHANGELOG.md']), undefined);
+  assert.equal(startProblem(['package.json']), undefined);
+  assert.match(startProblem(['src/app/App.tsx']), /run it by hand/);
+  assert.match(startProblem([]), /run it by hand/);
+  assert.equal(startProblem(null), undefined);
+  const workflow = new URL('../.github/workflows/release.yml', import.meta.url);
+  const [, paths] = readFileSync(workflow, 'utf8').match(/^ {4}paths: \[(.+)\]$/m);
+  assert.deepEqual(paths.split(', '), STARTS);
 });
 
 test('by hand, a release that failed goes again after its fix', () => {
@@ -131,24 +144,23 @@ test('the notes are the theme and the Highlights, and nothing below', () => {
   assert.match(releaseNotes('0.3.0', changelog).problem, /no entry/);
 });
 
-// Its origin answers nobody, like that of a private repository to a job without credentials
-test('it knows what is already out from the copy it has, without asking GitHub', () => {
+const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+
+// Runs the script in a repository of its own, where each commit is a title and the files it brings
+function inRepository(use) {
   const folder = mkdtempSync(join(tmpdir(), 'lacrax-plan-'));
-  const git = (...args) => execFileSync('git', args, { cwd: folder, stdio: 'pipe' });
+  const git = (...args) => execFileSync('git', args, { cwd: folder, encoding: 'utf8' }).trim();
   const script = fileURLToPath(new URL('./release-plan.mjs', import.meta.url));
-  const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
-  const plan = () => {
-    const env = { ...process.env, GITHUB_REF: 'refs/heads/develop', GITHUB_OUTPUT: '' };
-    const { status, stdout } = spawnSync('node', [script], {
-      cwd: folder,
-      env,
-      encoding: 'utf8',
-    });
-    return { status, stdout };
+  const plan = (args = [], more = {}) => {
+    const env = { ...process.env, GITHUB_REF: 'refs/heads/develop', GITHUB_OUTPUT: '', ...more };
+    return spawnSync('node', [script, ...args], { cwd: folder, env, encoding: 'utf8' });
   };
-  try {
-    git('init', '--quiet');
-    git('remote', 'add', 'origin', 'https://nobody.invalid/private');
+  const commit = (title, ...files) => {
+    for (const file of files) {
+      mkdirSync(join(folder, file, '..'), { recursive: true });
+      writeFileSync(join(folder, file), title);
+    }
+    git('add', '.');
     const who = [
       '-c',
       'user.name=a',
@@ -157,13 +169,41 @@ test('it knows what is already out from the copy it has, without asking GitHub',
       '-c',
       'commit.gpgsign=false',
     ];
-    git(...who, 'commit', '--quiet', '--allow-empty', '-m', 'feat: The tray');
+    git(...who, 'commit', '--quiet', '--allow-empty', '-m', title);
+    return git('rev-parse', 'HEAD');
+  };
+  try {
+    git('init', '--quiet');
+    use({ git, plan, commit });
+  } finally {
+    rmSync(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  }
+}
+
+test('CI fails when a release commit comes without what it takes, and only then', () => {
+  inRepository(({ plan, commit }) => {
+    const before = commit('[Feat]: The tray', 'a.txt');
+    const ci = (since = before) => plan(['--commit'], { BEFORE: since });
+    assert.equal(ci().status, 0);
+    assert.match(ci().stdout, /not a release/);
+    commit('release: Implement v99.0.0', 'changelog/CHANGELOG.md');
+    assert.equal(ci().status, 1);
+    assert.match(ci().stdout, new RegExp(`but the version is ${version.replaceAll('.', '\\.')}`));
+    // The fix that goes on top of a release that failed does not fail with it
+    commit('[Fix]: The installer', 'b.txt');
+    assert.equal(ci().status, 0);
+  });
+});
+
+// Its origin answers nobody, like that of a private repository to a job without credentials
+test('it knows what is already out from the copy it has, without asking GitHub', () => {
+  inRepository(({ git, plan, commit }) => {
+    git('remote', 'add', 'origin', 'https://nobody.invalid/private');
+    commit('feat: The tray');
     assert.equal(plan().status, 0);
     assert.doesNotMatch(plan().stdout, /already released/);
     git('-c', 'tag.gpgsign=false', 'tag', `v${version}`);
     assert.match(plan().stdout, new RegExp(`v${version} is already released`));
     assert.equal(plan().status, 0);
-  } finally {
-    rmSync(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
-  }
+  });
 });

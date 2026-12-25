@@ -1,7 +1,8 @@
-// Is this commit a release? node scripts/release-plan.mjs
+// Is this a release? node scripts/release-plan.mjs, or --commit to only see if a commit comes whole
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
+import { changedSince } from './needs-build.mjs';
 import { releaseNotes } from './release-notes.mjs';
 import { publicKey } from './update-manifest.mjs';
 
@@ -37,6 +38,15 @@ export function incompleteRelease(title, version, notesProblem) {
   return `the commit is titled "${title}", but the version is ${version}`;
 }
 
+// Release starts by itself only when one of these changes: they are the paths of release.yml
+export const STARTS = ['changelog/CHANGELOG.md', 'package.json'];
+
+// Without knowing what the push brought, GitHub starts it too
+export const startProblem = (files) =>
+  !files || files.some((file) => STARTS.includes(file))
+    ? undefined
+    : 'this push changes neither the changelog nor the version, so Release did not start: run it by hand';
+
 export function planRelease({ version, tags, notesProblem, incomplete, wrongSource, missingKey }) {
   if (incomplete) return { problem: incomplete };
   if (tags.includes(version)) return { publish: false, says: `v${version} is already released` };
@@ -64,6 +74,21 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     titles: git('log', '--format=%s').split('\n'),
   };
   const notesProblem = releaseNotes(version).problem;
+  const incomplete = incompleteRelease(source.titles[0], version, notesProblem);
+  const tell = (problem, says, output) => {
+    console.log(problem ? `::error::nothing was released: ${problem}` : `::notice::${says}`);
+    if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, output);
+    process.exit(problem ? 1 : 0);
+  };
+  // CI asks it on every push. What else can go wrong is said by Release
+  if (process.argv.includes('--commit')) {
+    const isRelease = source.titles[0].startsWith('release:');
+    const problem = isRelease
+      ? (incomplete ?? startProblem(changedSince(process.env.BEFORE ?? '')))
+      : undefined;
+    const says = isRelease ? `Release takes v${version} from here` : 'this commit is not a release';
+    tell(problem, says, `release=${isRelease}\n`);
+  }
   const {
     publish = false,
     says,
@@ -72,13 +97,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     version,
     tags: tagsOf(git('tag')),
     notesProblem,
-    incomplete: incompleteRelease(source.titles[0], version, notesProblem),
+    incomplete,
     wrongSource: sourceProblem(version, source),
     missingKey: keyProblem(publicKey(), HAS_SIGNING_KEY === 'true'),
   });
-  console.log(problem ? `::error::nothing was released: ${problem}` : `::notice::${says}`);
-  if (process.env.GITHUB_OUTPUT) {
-    appendFileSync(process.env.GITHUB_OUTPUT, `version=${version}\nnew=${publish}\n`);
-  }
-  process.exit(problem ? 1 : 0);
+  tell(problem, says, `version=${version}\nnew=${publish}\n`);
 }
