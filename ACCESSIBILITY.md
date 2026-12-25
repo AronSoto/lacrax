@@ -7,7 +7,7 @@ Lacrax asks people to read, decide and answer, so it has to work for whoever use
 Checked in the interface of Lacrax with sample data, in both themes and both languages.
 
 - **The keyboard is enough** to go through the queue, read a task, decide and write. Tab goes through every control, and the one you are on has a visible outline.
-  - The arrow keys walk the queue, the tabs of a task or an agent, the menu of models and the edges that resize a panel.
+  - The arrow keys walk the queue, the tabs of a task or an agent, the menu of models, the menu next to the clock and the edges that resize a panel.
   - Ctrl+K searches, Ctrl+N asks for a new task, Ctrl+B folds the sidebar and Ctrl+, opens the settings. Escape closes a dialog or a menu, and the focus goes back to what opened it.
 - **No single key allows or denies.** Letting an agent act takes reaching its button and pressing it. After a decision, Lacrax ignores the next press for a moment, so that a double one never decides what comes after.
 - **Text has a contrast of at least 4.5:1**, in the light and the dark theme.
