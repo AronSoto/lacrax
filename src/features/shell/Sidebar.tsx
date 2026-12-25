@@ -5,6 +5,7 @@ import { Button } from '@lacrax/components/ui/Button';
 import { IconButton } from '@lacrax/components/ui/IconButton';
 import { Option } from '@lacrax/components/ui/Option';
 import { AiRow } from '@lacrax/features/ais/AiRow';
+import { isHere } from '@lacrax/utils/ais';
 import { classes } from '@lacrax/utils/classes';
 import { needsYou } from '@lacrax/utils/tasks';
 import { Section } from './Section';
@@ -28,6 +29,9 @@ export function Sidebar({ width }: { width: number }) {
     idle: t`Idle`,
   };
   const waiting = app.tasks.filter(needsYou);
+  // With none, the first one says what is missing.
+  const here = app.ais.filter(isHere);
+  const ais = here.length ? here : app.ais.slice(0, 1);
   return (
     <aside
       className={styles.sidebar}
@@ -119,7 +123,9 @@ export function Sidebar({ width }: { width: number }) {
       <div className={styles.space} />
       <section aria-labelledby="sidebar-ais">
         <h2 id="sidebar-ais" className={classes(styles.aisTitle, 'label')}>{t`Your AIs`}</h2>
-        <AiRow />
+        {ais.map((ai) => (
+          <AiRow key={ai.id} ai={ai} />
+        ))}
       </section>
       <Option title={`${settings} (Ctrl ,)`} onClick={() => app.openDialog('settings')}>
         <SlidersHorizontal size={16} aria-hidden />

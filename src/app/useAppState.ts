@@ -7,7 +7,6 @@ import { useOneAtATime } from '@lacrax/hooks/useOneAtATime';
 import {
   api,
   type AppState,
-  type ClaudeInfo,
   type ExternalSession,
   type Notice,
   type Settings,
@@ -19,6 +18,7 @@ import { type Problem, toProblem } from '@lacrax/utils/problems';
 import { queue, type ViewName } from '@lacrax/utils/queue';
 import { hasChanges, hasWork } from '@lacrax/utils/tasks';
 import type { AppValue, DialogName, TabName } from './context';
+import { useAis } from './useAis';
 import { useGithub } from './useGithub';
 import { useTray } from './useTray';
 
@@ -35,11 +35,6 @@ const firstTab = (task?: Task): TabName =>
 export function useAppState() {
   const t = useT();
   const [data, setData] = useState<AppState>();
-  const [claude, setClaude] = useState<ClaudeInfo | null>(null);
-  const [accountCheck, setAccountCheck] = useState<{ running: boolean; error: Problem | null }>({
-    running: false,
-    error: null,
-  });
   const [externalSessions, setExternalSessions] = useState<ExternalSession[]>([]);
   const [view, setView] = useState<ViewName>('inbox');
   const [projectFilter, filterByProject] = useState('');
@@ -70,27 +65,8 @@ export function useAppState() {
       setError(toProblem(e));
     }
   });
-  const reloadClaude = useCallback(() => void api.claude().then(setClaude, () => undefined), []);
-  useEffect(() => {
-    void reload();
-    reloadClaude();
-  }, [reload, reloadClaude]);
-  const refreshAccount = useOneAtATime(async () => {
-    setAccountCheck((now) => ({ ...now, running: true }));
-    const error = await api.refreshAccount().then(() => null, toProblem);
-    setAccountCheck({ running: false, error });
-  });
-  // On opening, with another Claude Code, and on coming back from signing in.
-  const signedOut = data?.account?.signed_in === false;
-  useEffect(() => {
-    if (claude?.version) void refreshAccount();
-  }, [claude, refreshAccount]);
-  useEffect(() => {
-    if (!signedOut) return;
-    const check = () => void refreshAccount();
-    addEventListener('focus', check);
-    return () => removeEventListener('focus', check);
-  }, [signedOut, refreshAccount]);
+  useEffect(() => void reload(), [reload]);
+  const ais = useAis(data?.accounts);
   const github = useGithub();
   useBackendEvent('tasks', reload);
   useBackendEvent('account', reload);
@@ -116,8 +92,9 @@ export function useAppState() {
   useBackendEvent<string>('open-task', (id) => openTask(id));
 
   // Listing external sessions starts a process: only while the window is visible.
+  const hasClaude = !!ais.find((ai) => ai.id === 'claude')?.program?.version;
   useEffect(() => {
-    if (!claude?.version) return;
+    if (!hasClaude) return;
     const refresh = () => {
       if (!document.hidden)
         api.externalSessions().then(setExternalSessions, () => setExternalSessions([]));
@@ -125,7 +102,7 @@ export function useAppState() {
     refresh();
     const i = setInterval(refresh, 45000);
     return () => clearInterval(i);
-  }, [claude?.version]);
+  }, [hasClaude]);
 
   useEffect(() => {
     if (!notice) return;
@@ -196,10 +173,7 @@ export function useAppState() {
       });
     return {
       ...data,
-      claude,
-      checkingAccount: accountCheck.running,
-      accountError: accountCheck.error,
-      refreshAccount,
+      ais,
       github,
       externalSessions,
       theme,
@@ -212,7 +186,6 @@ export function useAppState() {
       selected,
       tab: opened.tab,
       reload,
-      reloadClaude,
       run,
       filterByProject,
       openTask,
@@ -232,9 +205,7 @@ export function useAppState() {
   }, [
     t,
     data,
-    claude,
-    accountCheck,
-    refreshAccount,
+    ais,
     github,
     externalSessions,
     theme,
@@ -246,7 +217,6 @@ export function useAppState() {
     selected,
     opened.tab,
     reload,
-    reloadClaude,
     run,
     openTask,
     goOn,

@@ -1,29 +1,38 @@
 import { render, screen } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
 import { AppContext, type AppValue } from '@lacrax/app/context';
+import type { Task } from '@lacrax/lib/api';
 import { showOrb } from '@lacrax/lib/orbs';
-import { account, state, task } from '@lacrax/test/backend';
+import { account, aiInfo, task } from '@lacrax/test/backend';
+import type { AiInfo } from '@lacrax/utils/ais';
 import { AiRow } from './AiRow';
 
 vi.mock('../../lib/orbs', () => ({ showOrb: vi.fn(() => () => {}) }));
 
-const row = (change: Partial<AppValue>) => (
-  <AppContext value={{ ...state(), account: account(), claude: null, ...change } as AppValue}>
-    <AiRow />
+const row = (change: Partial<AiInfo> = {}, tasks: Task[] = []) => (
+  <AppContext value={{ tasks } as unknown as AppValue}>
+    <AiRow ai={aiInfo(change)} />
   </AppContext>
 );
-const shown = () => vi.mocked(showOrb).mock.lastCall![0].state;
+const shown = () => vi.mocked(showOrb).mock.lastCall![0];
 
-test('the sphere of Claude follows its agents and its limit', () => {
-  const { rerender } = render(row({}));
-  expect(shown()).toBe('rest');
-  rerender(row({ tasks: [task('running')] }));
-  expect(shown()).toBe('working');
+test('the sphere of each AI follows its agents and its limit', () => {
+  const { rerender } = render(row());
+  expect(shown()).toMatchObject({ ai: 'claude', state: 'rest' });
+  rerender(row({}, [task('running')]));
+  expect(shown().state).toBe('working');
   const resets_at = Date.now() + 3600000;
-  rerender(row({ limits: [{ kind: 'session', scope: '', used: 100, resets_at }] }));
-  expect(shown()).toBe('spent');
+  const limit = { kind: 'session', scope: '', used: 100, resets_at, days: 0 };
+  rerender(row({ limits: [limit] }));
+  expect(shown().state).toBe('spent');
   expect(screen.getByRole('button').textContent).toContain('Back');
+  // Nobody knows when it is back: it is not told as a date.
+  rerender(row({ limits: [{ ...limit, resets_at: 0 }] }));
+  expect(screen.getByRole('button').textContent).toContain('Limit reached');
   rerender(row({ account: account({ signed_in: false }) }));
-  expect(shown()).toBe('off');
+  expect(shown().state).toBe('off');
   expect(screen.getByRole('button').textContent).toContain('Sign in');
+  rerender(row({ id: 'codex', account: account({ plan: 'free' }) }));
+  expect(shown().ai).toBe('codex');
+  expect(screen.getByRole('button').textContent).toBe('CodexFree account');
 });

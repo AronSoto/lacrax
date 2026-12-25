@@ -67,6 +67,13 @@ pub enum Reason {
     ClaudeNotOpened,
     ClaudeSilent,
     ClaudeError,
+    CodexMissing,
+    CodexMoved,
+    CodexNotOpened,
+    CodexSilent,
+    CodexError,
+    /// It would not ask for every permission: nothing was started.
+    CodexUnguarded,
     ProcessClosed,
     StoppedByPerson,
     EditorMissing,
@@ -84,7 +91,7 @@ pub enum Reason {
 #[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Problem {
     pub reason: Reason,
-    /// What the system or Claude Code answered, as it came.
+    /// What the system or an AI answered, as it came.
     pub detail: String,
 }
 

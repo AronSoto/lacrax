@@ -1,5 +1,6 @@
 import type { Decision, Notice } from '@lacrax/lib/api';
 import type { T } from '@lacrax/lib/i18n';
+import { limitTitle } from './ais';
 import { shorten } from './format';
 import { explain, toProblem } from './problems';
 
@@ -37,6 +38,10 @@ function request(t: T, d: Decision) {
       return t`Asks for permission to edit ${changed}`;
     case 'write':
       return t`Asks for permission to create ${changed}`;
+    case 'delete':
+      return t`Asks for permission to delete ${changed}`;
+    case 'changes':
+      return t`Asks for permission to change several files`;
     case 'read':
       return t`Asks for permission to read ${read}`;
     case 'web_page':
@@ -52,11 +57,15 @@ function request(t: T, d: Decision) {
   }
 }
 
-function sentence(t: T, { status, decision }: Notice) {
+function sentence(t: T, { ai, status, decision }: Notice) {
   const d = decision ?? {};
   const [question, reason, summary] = [d.question, explain(t, toProblem(d)), d.summary ?? ''];
   if (status === 'permission') return request(t, d);
   if (status === 'question') return t`Asks: ${question}`;
+  if (status === 'limit') {
+    const title = limitTitle(t, ai, d.limit);
+    return t`${title}. It waits for what you decide`;
+  }
   if (status === 'stopped') return t`Stopped. ${reason}`;
   const said = firstParagraph(summary);
   return said ? t`Finished. ${said}` : t`Finished and waits for your review`;

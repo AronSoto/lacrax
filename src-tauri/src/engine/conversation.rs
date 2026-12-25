@@ -2,7 +2,7 @@
 
 use super::Engine;
 use crate::{
-    claude::{self, Doing, EventReader, Message, MessageKind},
+    ai::{self, Doing, EventReader, Message, MessageKind},
     common::{Res, lock},
     db::Task,
 };
@@ -40,7 +40,7 @@ impl Engine {
                 l.read(&self.run(&turn.id).join("events.jsonl"));
                 v.extend(l.messages.iter().cloned().filter_map(|mut m| {
                     if m.kind == MessageKind::Text {
-                        m.text = claude::split_question(&m.text).0;
+                        m.text = ai::split_question(&m.text).0;
                     }
                     // Stopped, or never allowed: nobody can say that it was done.
                     m.unfinished = m.live && turn.closed;
@@ -70,7 +70,7 @@ impl Engine {
     ) -> T {
         let mut r = self.readers();
         let turns = r.tasks.entry(t.id.clone()).or_default();
-        f(turns.entry(turn.into()).or_insert_with(|| EventReader::new(&t.folder)))
+        f(turns.entry(turn.into()).or_insert_with(|| EventReader::new(t.ai, &t.folder)))
     }
 
     /// The window moves to another task: the one it leaves is forgotten if it had ended.
@@ -110,6 +110,7 @@ mod tests {
                 base: String::new(),
                 session: String::new(),
                 session_started: false,
+                ai: Default::default(),
                 model: String::new(),
                 actual_model: String::new(),
                 effort: String::new(),
@@ -120,6 +121,7 @@ mod tests {
                 removed: 0,
                 created_at: 0,
                 since: 0,
+                starts_at: 0,
                 started_from: String::new(),
                 merged_into: String::new(),
                 discarded: false,

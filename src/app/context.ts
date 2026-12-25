@@ -1,13 +1,6 @@
 import { createContext, useContext } from 'react';
-import type {
-  AppState,
-  ClaudeInfo,
-  ExternalSession,
-  Github,
-  Project,
-  Settings,
-  Task,
-} from '@lacrax/lib/api';
+import type { AppState, ExternalSession, Github, Project, Settings, Task } from '@lacrax/lib/api';
+import type { AiInfo } from '@lacrax/utils/ais';
 import type { Problem } from '@lacrax/utils/problems';
 import type { Group, ViewName } from '@lacrax/utils/queue';
 
@@ -24,11 +17,7 @@ export interface GithubCheck {
 }
 
 export interface AppValue extends AppState {
-  claude: ClaudeInfo | null;
-  // Asking Claude for its account: it takes a few seconds.
-  checkingAccount: boolean;
-  accountError: Problem | null;
-  refreshAccount: () => Promise<void>;
+  ais: AiInfo[];
   github: GithubCheck;
   externalSessions: ExternalSession[];
   theme: 'dark' | 'light';
@@ -60,7 +49,6 @@ export interface AppValue extends AppState {
   addProject: () => Promise<void>;
   openDialog: (dialog: DialogName) => void;
   reload: () => Promise<void>;
-  reloadClaude: () => void;
 }
 
 // "connections" is the settings, open in that section, and "leaving", what quitting asks.

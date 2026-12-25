@@ -1,5 +1,6 @@
 import { useT } from '@verbaly/react';
 import { type ReactNode, useEffect, useRef } from 'react';
+import { useApp } from '@lacrax/app/context';
 import { Face } from '@lacrax/components/Face';
 import { classes } from '@lacrax/utils/classes';
 import styles from './DecisionCard.module.css';
@@ -21,6 +22,7 @@ export function DecisionCard({
   settled: boolean;
   children?: ReactNode;
 }) {
+  const { selected } = useApp();
   const t = useT();
   const card = useRef<HTMLElement>(null);
   // The button that settled the last one took the focus with it. On the card, no key approves.
@@ -42,7 +44,7 @@ export function DecisionCard({
         <div className={styles.about}>
           {title && (
             <h3 className={styles.title}>
-              <Face size={24} />
+              <Face ai={selected?.ai ?? 'claude'} size={24} />
               <span className="selectable">{title}</span>
             </h3>
           )}

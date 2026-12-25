@@ -1,8 +1,20 @@
 import type { AiState } from '@lacrax/utils/ais';
+import type { Ai } from './backend';
 import fragment from './orb.frag?raw';
 
+interface Look {
+  seed: number;
+  // Which way it turns.
+  turn: 1 | -1;
+  deep: string;
+  body: string;
+  light: string;
+  glow: string;
+  second: string;
+}
+
 // How each AI looks. Another one is five colors, and a seed that folds its films differently.
-const looks = {
+const looks: Record<Ai, Look> = {
   claude: {
     seed: 0.4,
     turn: 1,
@@ -12,8 +24,16 @@ const looks = {
     glow: '#fff1e8',
     second: '#ff4d6d',
   },
+  codex: {
+    seed: 2.3,
+    turn: -1,
+    deep: '#04043a',
+    body: '#1f22ff',
+    light: '#4fc4ff',
+    glow: '#f2f4ff',
+    second: '#c65cff',
+  },
 };
-export type Ai = keyof typeof looks;
 
 interface Orb {
   canvas: HTMLCanvasElement;

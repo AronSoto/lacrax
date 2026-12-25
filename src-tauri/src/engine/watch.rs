@@ -1,9 +1,9 @@
 //! The watcher: looks at the agents, rebuilds every status from disk and starts what waits.
 
-use super::{Engine, Event, Notice, Review};
+use super::{Engine, Event, Notice, Review, SpentLimit, kept};
 use crate::{
-    claude::{self, Launch, Limit, permissions},
-    common::{Problem, Reason, Res},
+    ai::{self, Ai, Launch, Limit, permissions},
+    common::{Reason, Res, now},
     db::{Status, Task, Turn},
     git::{self, Work},
 };
@@ -36,12 +36,14 @@ impl Engine {
         let turn = self.last_turn(&t.id)?;
         let run = self.run(&turn.id);
         // Checked before reading: otherwise an ending written in between is lost.
-        let live = claude::is_alive(turn.pid, turn.started_at);
-        let (fresh, moved_on, model, initialized, limits, finish) =
+        let live = ai::is_alive(turn.pid, turn.started_at);
+        let (fresh, moved_on, model, session, initialized, limits, finish) =
             self.with_reader(t, &turn.id, |l| {
                 let fresh = l.read(&run.join("events.jsonl"));
                 let moved_on = fresh && l.moved_on();
-                (fresh, moved_on, l.model.clone(), l.initialized, l.new_limits(), l.finish.clone())
+                let (model, session) = (l.model.clone(), l.session.clone());
+                let limits = l.new_limits();
+                (fresh, moved_on, model, session, l.initialized, limits, l.finish.clone())
             });
         if fresh {
             (self.notify)(Event::Conversation(t.id.clone()));
@@ -49,26 +51,26 @@ impl Engine {
         if moved_on {
             (self.notify)(Event::Tasks);
         }
-        if initialized && self.db().mark_session_started(&t.id, &model)? {
+        if initialized && self.db().mark_session_started(&t.id, &model, &session)? {
             (self.notify)(Event::Tasks);
         }
-        if fresh && !limits.is_empty() {
-            let db = self.db();
-            let known: Vec<Limit> = db.data("limits").unwrap_or_default();
-            let limits = claude::merge_limits(known.clone(), limits);
-            if limits != known {
-                db.set_data("limits", &limits)?;
-                drop(db);
-                (self.notify)(Event::Account);
-            }
+        // Not only when fresh: the window could have read them first, and each one comes once.
+        if !limits.is_empty() {
+            self.learn_limits(t.ai, limits)?;
         }
         if !live {
             let (status, decision) = match finish {
-                Some(f) if f.error => (Status::Stopped, json!(claude_said(&f.text))),
-                Some(f) => match claude::split_question(&f.text) {
+                Some(f) if f.error => match (f.limit, f.reason) {
+                    (Some(limit), _) => {
+                        (Status::Limit, json!(SpentLimit { limit: self.spent(t.ai, limit)? }))
+                    }
+                    (_, Some(reason)) => (Status::Stopped, json!(reason.with(&f.text))),
+                    _ => (Status::Stopped, json!(t.ai.said(&f.text))),
+                },
+                Some(f) => match ai::split_question(&f.text) {
                     (_, Some(p)) => (Status::Question, json!(p)),
                     (text, None) => {
-                        let summary = claude::truncate_text(&text, 600);
+                        let summary = ai::truncate_text(&text, 600);
                         (Status::Review, json!(Review { summary }))
                     }
                 },
@@ -77,14 +79,14 @@ impl Engine {
                     let problem = if initialized || err.trim().is_empty() {
                         Reason::ProcessClosed.into()
                     } else {
-                        claude_said(&err)
+                        t.ai.said(&err)
                     };
                     (Status::Stopped, json!(problem))
                 }
             };
             return self.finish_turn(t, &turn, status, decision);
         }
-        match permissions::pending(&run, Path::new(&t.folder)) {
+        match t.ai.pending(&run, Path::new(&t.folder)) {
             Some(s) => {
                 let is_allowed = s.command.as_ref().is_some_and(|c| {
                     self.db()
@@ -102,6 +104,33 @@ impl Engine {
             }
             None => self.change_status(t, Status::Running, Value::Null),
         }
+    }
+
+    fn learn_limits(&self, ai: Ai, fresh: Vec<Limit>) -> Res<()> {
+        let db = self.db();
+        let known: Vec<Limit> = db.data(kept(ai, "limits")).unwrap_or_default();
+        let limits = ai::merge_limits(known.clone(), fresh);
+        if limits != known {
+            db.set_data(kept(ai, "limits"), &limits)?;
+            drop(db);
+            (self.notify)(Event::Account);
+        }
+        Ok(())
+    }
+
+    /// The window that ran out. If its AI only says that there is no more, its figures know.
+    fn spent(&self, ai: Ai, said: Limit) -> Res<Limit> {
+        let known: Vec<Limit> = self.db().data(kept(ai, "limits")).unwrap_or_default();
+        let fullest = known.into_iter().filter(|l| l.used >= 99.0 && l.resets_at > now());
+        let limit = match said.resets_at {
+            // Until all of them are back, there is nothing to work with.
+            0 => fullest.max_by_key(|l| l.resets_at).unwrap_or(said),
+            _ => said,
+        };
+        if !limit.kind.is_empty() {
+            self.learn_limits(ai, vec![Limit { used: 100.0, ..limit.clone() }])?;
+        }
+        Ok(limit)
     }
 
     pub(super) fn finish_turn(
@@ -167,7 +196,7 @@ impl Engine {
         // Before the new one: with the window in front, that one does not come out.
         (self.notify)(Event::Settled(t.id.clone()));
         let wanted = match status {
-            Status::Permission | Status::Question => a.notify_decision,
+            Status::Permission | Status::Question | Status::Limit => a.notify_decision,
             Status::Review => a.notify_done,
             Status::Stopped => a.notify_error,
             _ => false,
@@ -175,7 +204,14 @@ impl Engine {
         if wanted && !self.is_leaving() {
             let (task, title) = (t.id.clone(), t.title.clone());
             let project = self.db().project(&t.project).map(|p| p.name).unwrap_or_default();
-            (self.notify)(Event::Notice(Notice { task, title, project, status, decision }));
+            (self.notify)(Event::Notice(Notice {
+                task,
+                title,
+                project,
+                ai: t.ai,
+                status,
+                decision,
+            }));
         }
         Ok(())
     }
@@ -191,7 +227,8 @@ impl Engine {
                 (db.open_tasks()?, db.settings().max_running.max(1))
             };
             let running = tasks.iter().filter(|t| t.status == Status::Running).count();
-            let queue = tasks.iter().filter(|t| t.status == Status::Queued);
+            let is_time = |t: &&Task| t.status == Status::Queued && t.starts_at <= now();
+            let queue = tasks.iter().filter(is_time);
             for t in queue.take(max_running.saturating_sub(running)) {
                 if let Err(e) = self.start(t) {
                     self.change_status(t, Status::Stopped, json!(e))?;
@@ -205,8 +242,8 @@ impl Engine {
         let turn = self.last_turn(&t.id)?;
         self.db().set_status(&t.id, Status::Running, &Value::Null)?;
         let seconds = self.db().settings().permission_hours.clamp(1, 168) * 3600;
-        let (pid, started_at) = claude::launch(
-            &self.claude()?,
+        let (pid, started_at) = t.ai.launch(
+            &self.program(t.ai)?,
             &self.program,
             &Launch {
                 run: &self.run(&turn.id),
@@ -222,14 +259,10 @@ impl Engine {
         let saved = self.db().set_process(&turn.id, pid, started_at);
         if saved.is_err() {
             // Nobody could watch it nor stop it later.
-            claude::stop(pid, started_at);
+            ai::stop(pid, started_at);
         }
         saved?;
         (self.notify)(Event::Tasks);
         Ok(())
     }
-}
-
-fn claude_said(text: &str) -> Problem {
-    Reason::ClaudeError.with(claude::truncate_text(text.trim(), 400))
 }

@@ -3,6 +3,7 @@ import {
   CircleQuestionMark,
   CircleSlash,
   Clock,
+  Hourglass,
   ListChecks,
   LoaderCircle,
   Lock,
@@ -17,6 +18,7 @@ const ICONS = {
   question: [CircleQuestionMark, 'blue'],
   review: [ListChecks, 'green'],
   stopped: [TriangleAlert, 'red'],
+  limit: [Hourglass, 'amber'],
   done: [Check, 'muted'],
   cancelled: [CircleSlash, 'muted'],
 } as const;

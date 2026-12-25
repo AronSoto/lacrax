@@ -1,0 +1,147 @@
+//! A Lacrax of its own for each test, with real processes and false AIs. Nothing of it stays.
+#![allow(dead_code)]
+
+use lacrax_lib::{
+    db::{Settings, Status, Task},
+    engine::{Engine, Event, Prompt},
+};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    process::Command,
+    sync::{Arc, Mutex},
+    thread::sleep,
+    time::{Duration, Instant},
+};
+
+pub struct TempFolder(pub PathBuf);
+
+impl std::ops::Deref for TempFolder {
+    type Target = Path;
+    fn deref(&self) -> &Path {
+        &self.0
+    }
+}
+
+impl Drop for TempFolder {
+    fn drop(&mut self) {
+        // Windows takes a moment to let go of the files of a stopped process.
+        let removed_dir = (0..50).any(|_| {
+            sleep(Duration::from_millis(100));
+            fs::remove_dir_all(&self.0).is_ok() || !self.0.exists()
+        });
+        assert!(
+            removed_dir || std::thread::panicking(),
+            "the test left {} behind",
+            self.0.display()
+        );
+    }
+}
+
+pub struct Bench {
+    pub engine: Engine,
+    pub project: String,
+    pub events: Arc<Mutex<Vec<Event>>>,
+    // Last: the folder is removed once the database is closed.
+    pub dir: TempFolder,
+}
+
+pub fn git_in(d: &Path, args: &[&str]) {
+    let s = Command::new("git")
+        .args(["-c", "user.name=p", "-c", "user.email=p@example.invalid"])
+        // A person who signs would be asked for the password of their key
+        .args(["-c", "commit.gpgsign=false"])
+        .args(args)
+        .current_dir(d)
+        .output()
+        .unwrap();
+    assert!(s.status.success(), "{}", String::from_utf8_lossy(&s.stderr));
+}
+
+pub fn git_says(d: &Path, args: &[&str]) -> String {
+    let s = Command::new("git").args(args).current_dir(d).output().unwrap();
+    assert!(s.status.success(), "{}", String::from_utf8_lossy(&s.stderr));
+    String::from_utf8_lossy(&s.stdout).trim().to_owned()
+}
+
+pub fn open_engine(dir: &Path, events: &Arc<Mutex<Vec<Event>>>) -> Engine {
+    let e = events.clone();
+    Engine::new(dir.join("home"), env!("CARGO_BIN_EXE_lacrax").into(), move |x| {
+        e.lock().unwrap().push(x)
+    })
+    .unwrap()
+}
+
+pub fn bench(max_running: usize) -> Bench {
+    let dir = std::env::temp_dir().join(format!("lacrax-{}", uuid::Uuid::new_v4()));
+    let repo = dir.join("shop");
+    fs::create_dir_all(&repo).unwrap();
+    git_in(&repo, &["init", "-q"]);
+    fs::write(repo.join("README.md"), "# Shop\n").unwrap();
+    git_in(&repo, &["add", "."]);
+    git_in(&repo, &["commit", "-qm", "start"]);
+    let events = Arc::default();
+    let engine = open_engine(&dir, &events);
+    engine
+        .db()
+        .set_data(
+            "settings",
+            &Settings {
+                claude: env!("CARGO_BIN_EXE_fake-claude").into(),
+                codex: env!("CARGO_BIN_EXE_fake-claude").into(),
+                max_running,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    let project = engine.add_project(&repo).unwrap().id;
+    Bench { engine, project, events, dir: TempFolder(dir) }
+}
+
+impl Drop for Bench {
+    fn drop(&mut self) {
+        let tasks = self.engine.db().tasks().unwrap_or_default();
+        for t in tasks {
+            let turns = self.engine.db().turns(&t.id).unwrap_or_default();
+            turns.iter().for_each(|x| lacrax_lib::ai::stop(x.pid, x.started_at));
+        }
+    }
+}
+
+impl Bench {
+    pub fn create(&self, text: &str) -> Task {
+        self.engine
+            .create(&self.project, Prompt { text: text.into(), ..Default::default() })
+            .unwrap()
+    }
+    pub fn wait_for(&self, id: &str, e: Status) -> Task {
+        let t0 = Instant::now();
+        loop {
+            self.engine.tick();
+            let t = self.engine.db().task(id).unwrap();
+            if t.status == e {
+                return t;
+            }
+            assert!(
+                t0.elapsed() < Duration::from_secs(20),
+                "expected {e:?}, got {:?}: {}",
+                t.status,
+                t.decision
+            );
+            sleep(Duration::from_millis(50));
+        }
+    }
+    /// Its conversation is open: what it says to the end, the window reads before the watcher.
+    pub fn read_to_the_end(&self, id: &str) {
+        let turn = self.engine.db().turns(id).unwrap().pop().unwrap();
+        let t0 = Instant::now();
+        while lacrax_lib::ai::is_alive(turn.pid, turn.started_at) {
+            assert!(t0.elapsed() < Duration::from_secs(20), "it never ended");
+            sleep(Duration::from_millis(50));
+        }
+        self.engine.conversation(id).unwrap();
+    }
+    pub fn id(t: &Task) -> String {
+        t.decision["id"].as_str().unwrap().into()
+    }
+}

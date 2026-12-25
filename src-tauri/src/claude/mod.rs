@@ -7,4 +7,4 @@ pub mod permissions;
 
 pub use account::*;
 pub use cli::*;
-pub use events::*;
+pub(crate) use events::on_event;

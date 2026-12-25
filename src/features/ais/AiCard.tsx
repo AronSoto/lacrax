@@ -1,0 +1,95 @@
+import { useT } from '@verbaly/react';
+import { LoaderCircle } from 'lucide-react';
+import { useApp } from '@lacrax/app/context';
+import { AiOrb } from '@lacrax/components/AiOrb';
+import { Button } from '@lacrax/components/ui/Button';
+import { useNow } from '@lacrax/hooks/useNow';
+import { api } from '@lacrax/lib/api';
+import { type AiInfo, aiNames, aiState, planName, programNames } from '@lacrax/utils/ais';
+import { INSTALL_AI } from '@lacrax/utils/links';
+import { explain } from '@lacrax/utils/problems';
+import { LimitMeter } from './LimitMeter';
+import styles from './AiCard.module.css';
+
+// One account: whose it is, what is left of it and what it takes to connect it.
+export function AiCard({ ai }: { ai: AiInfo }) {
+  const app = useApp();
+  const t = useT();
+  const now = useNow(60000);
+  const { id, account, program } = ai;
+  const [name, company, programName] = [
+    aiNames[id],
+    { claude: 'Anthropic', codex: 'OpenAI' }[id],
+    programNames[id],
+  ];
+  const missing = program?.error;
+  const signedOut = !missing && account && !account.signed_in;
+  // One that was never here is not a failure: it can be added.
+  const isNew = missing?.reason === 'codex_missing';
+  const problem = missing ?? ai.error;
+  const note = isNew
+    ? t`Not connected`
+    : signedOut
+      ? t`${programName} is installed, without a session.`
+      : account?.email || (account ? t`It pays by use, with a key.` : programName);
+  return (
+    <article className={styles.card} aria-label={name}>
+      <header>
+        <AiOrb ai={id} state={aiState(ai, app.tasks, now)} size={38} />
+        <div className="grow">
+          <h3>{name}</h3>
+          <p className="muted truncate selectable">{note}</p>
+        </div>
+        {account?.plan && !signedOut && !missing && (
+          <span className={styles.plan}>{planName(t, account.plan)}</span>
+        )}
+      </header>
+      {!missing &&
+        !signedOut &&
+        ai.limits.map((x) => <LimitMeter key={x.kind + x.scope} limit={x} />)}
+      {isNew ? (
+        <p>{t`Install ${programName} to give it tasks too. If it is already on this PC, say where in Settings.`}</p>
+      ) : (
+        problem && (
+          <p className="red selectable" role="alert">
+            {explain(t, problem)}
+          </p>
+        )
+      )}
+      {signedOut && (
+        <p>{t`You sign in with ${programName}, in its own window and on the page of ${company}. Lacrax does not see your password.`}</p>
+      )}
+      <footer>
+        {isNew && (
+          <Button onClick={() => void app.run(() => api.openLink(INSTALL_AI[id]))}>
+            {t`How to install ${programName}`}
+          </Button>
+        )}
+        {missing && (
+          <Button
+            variant={isNew ? undefined : 'primary'}
+            onClick={() => app.openDialog('settings')}
+          >
+            {t`Open settings`}
+          </Button>
+        )}
+        {signedOut && (
+          <Button variant="primary" onClick={() => void app.run(() => api.signIn(id))}>
+            {t`Sign in`}
+          </Button>
+        )}
+        {missing ? (
+          <Button onClick={ai.find}>{t`Look for it again`}</Button>
+        ) : (
+          <Button disabled={ai.checking} onClick={() => void ai.refresh()}>
+            {ai.checking && <LoaderCircle size={14} className="spin" aria-hidden />}
+            {ai.checking ? t`Checking…` : t`Check now`}
+          </Button>
+        )}
+        {!missing && !signedOut && (
+          <span className="muted">{t`Checking spends nothing of your plan.`}</span>
+        )}
+      </footer>
+    </article>
+  );
+}
