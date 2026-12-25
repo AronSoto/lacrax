@@ -6,7 +6,7 @@
 <h3 align="center">The agent does the work. You place the last piece.</h3>
 
 <p align="center">
-  A desktop app that gathers in one inbox what your Claude Code agents need from you:<br />
+  A desktop app that gathers in one inbox what your Claude Code and Codex agents need from you:<br />
   permissions, questions and reviews. Meanwhile, get on with your own work.
 </p>
 
@@ -23,7 +23,7 @@
 
 ## How it works
 
-1. **You ask.** Write what you need or paste a screenshot. Pick a project and a model.
+1. **You ask.** Write what you need or paste a screenshot. Pick a project, an AI and a model.
 2. **It works on its own copy.** Each agent gets its own worktree and branch, so several at once never collide. When you close the task, its work stays in the branch and the copy is deleted.
 3. **It waits for you.** When it needs something, it shows up in your inbox. The others keep going.
 4. **You decide.** Approve, answer or correct, and the next one that waits opens on its own.
@@ -33,14 +33,14 @@
 
 - **No answer, no permission.** If you don't reply in time or something fails, the permission is denied.
 - **Your folder changes only when you say so.** Agents work on copies, with your last commit and your `.env` files. Merging is yours to press: it never mixes with changes you have not committed, nor makes the commit for you.
-- **It uses the Claude Code you already have**, with your own session and your own plan. Lacrax never reads or stores your Claude credentials.
+- **It uses the Claude Code and the Codex you already have**, each with your own session and your own plan, and one of them is enough. Lacrax never reads or stores their credentials.
 - **You can close the window.** Lacrax stays next to the clock, your agents keep working and it lets you know when one needs you. Quitting stops them, after asking you, and you can resume them later.
 - **It updates without getting in your way.** A new version comes while you work and goes in when you close the window or press Restart. Your agents keep working.
-- **Your data stays on your machine.** No accounts, no telemetry. Claude Code still sends Anthropic what it needs to answer, as always, and a PR goes to GitHub only when you create it, after showing you where and with what words.
+- **Your data stays on your machine.** No accounts, no telemetry. Each AI still sends its own company what it needs to answer, as always: Claude Code to Anthropic, and Codex to OpenAI. A PR goes to GitHub only when you create it, after showing you where and with what words.
 
 ## Install
 
-You need Windows 11, [Git](https://git-scm.com/downloads/win) and [Claude Code](https://code.claude.com/docs/en/overview), signed in. To create PRs, also [GitHub CLI](https://cli.github.com).
+You need Windows 11, [Git](https://git-scm.com/downloads/win) and, signed in, [Claude Code](https://code.claude.com/docs/en/overview) or [Codex](https://developers.openai.com/codex). To create PRs, also [GitHub CLI](https://cli.github.com).
 
 Download the installer from the [latest release](https://github.com/Lacraxx/lacrax/releases) and open it. It asks for no administrator rights. It is not signed for Windows yet, so you will see an unknown publisher warning: [SECURITY.md](SECURITY.md) says how to check that the file came from this repository.
 
@@ -55,7 +55,7 @@ Lacrax is just getting started. It speaks English and Spanish, and Mac and Linux
   <img src="https://img.shields.io/badge/telemetry-none-3fb950" alt="No telemetry" />
 </p>
 
-Measured on a Windows 11 laptop with an Intel Core 7 240H, by `node scripts/measure-app.mjs`. The memory includes the Windows web view that draws the interface, but not the agents: each one is a Claude Code of its own and takes what Claude Code takes.
+Measured on a Windows 11 laptop with an Intel Core 7 240H, by `node scripts/measure-app.mjs`. The memory includes the Windows web view that draws the interface, but not the agents: each one is a Claude Code or a Codex of its own, and takes what they take.
 
 ## Development
 
@@ -79,4 +79,4 @@ What to install and how to propose a change is in [CONTRIBUTING.md](CONTRIBUTING
 
 The code is [GPL-3.0](LICENSE): use it, change it and share it, and if you distribute a modified version, publish its code under the same license. The name Lacrax and its logo are not part of it: a modified version needs its own. [What you can do with them](TRADEMARK.md).
 
-Lacrax is an independent project. Claude and Claude Code are trademarks of Anthropic, which neither takes part in it nor endorses it.
+Lacrax is an independent project. Claude and Claude Code are trademarks of Anthropic, and Codex is a product of OpenAI: neither company takes part in it nor endorses it.

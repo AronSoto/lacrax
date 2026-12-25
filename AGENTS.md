@@ -36,7 +36,7 @@ node scripts/version.mjs       # the version, and whether every file agrees
   - `app/`: the shell of the window, the cover it opens with (`cover.ts`), its state (`useAppState`) and the context every screen reads (`useApp`).
   - `features/`: one folder per part of the product (`inbox`, `task`, `ais`, `settings`, `shell`). A piece starts here, and moves to `components/` when a second feature uses it.
   - `components/`: the pieces of Lacrax that more than one feature uses. `components/ui/`: the primitives (`Button`, `Dialog`, `Select`), which know nothing of Lacrax.
-  - `hooks/`: one per file. `utils/`: what only calculates, without React: how the queue, tasks, notices, AIs, problems and dates read.
+  - `hooks/`: one per file. `utils/`: what only calculates, without React: how the queue, tasks, the turns of a conversation, notices, AIs, problems and dates read.
   - `lib/`: `api.ts` (the only door to the backend), `backend.ts` (what crosses it, written by `pnpm types`), the language (`i18n.ts`) and the glass sphere of each AI (`orbs.ts` and its shader, `orb.frag`). `test/`: what the tests share.
   - Styles live next to their component, in `Name.module.css`. `styles/` is what belongs to everybody: `tokens.css` (every color, size and duration), `base.css` (elements, never a class), `utils.css` (the few classes many files write) and `cover.css`.
 - `src-tauri/src/`: the backend, one folder per job. `lib.rs` starts it and lists its commands.
@@ -64,7 +64,7 @@ node scripts/version.mjs       # the version, and whether every file agrees
 - **A change to a table is a new step at the end of `MIGRATIONS`** (`db/history.rs`), with its test. A published step is never edited: someone already ran it.
 - **One path per job.** All git goes through `git/`, every AI through `ai/` and its own folder, every call to GitHub through `github.rs`, every call from the window through `api.ts`. Extend the path; never add a second one.
 - **A component dresses only what it writes itself.** The primitives take a `variant`, and the gap with a neighbor is set by whoever holds both. ESLint keeps who can use whom, and `scripts/check-styles.mjs` finds a style nobody wears.
-- **What an agent sends is untrusted**: texts, paths and commands are shown, never rendered as HTML nor run.
+- **What an agent sends is untrusted**: texts, paths and commands are shown, never rendered as HTML nor run. The one piece that writes HTML is `components/CodeText.tsx`, the colors of code, and highlight.js escapes what goes in.
 - **What crosses between the window and Rust has its type in Rust**, listed in `contract.rs`. After changing one, `pnpm types`; a kind the window has no words for does not compile.
 - **Every behavior change has a test, and a test that guards a fix was seen failing** without it before it is trusted.
 
