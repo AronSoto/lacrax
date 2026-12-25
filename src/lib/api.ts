@@ -1,5 +1,6 @@
 import { invoke } from '@tauri-apps/api/core';
 import type {
+  AgentPage,
   Ai,
   AllowedCommand,
   AppState,
@@ -13,6 +14,7 @@ import type {
   ModelRecord,
   ProgramInfo,
   Project,
+  ProjectPage,
   ProjectRepo,
   Prompt,
   PullCheck,
@@ -33,6 +35,25 @@ export const api = {
   signIn: (ai: Ai) => invoke<void>('sign_in', { ai }),
   modelRecords: () => invoke<ModelRecord[]>('model_records'),
   addProject: (path: string) => invoke<Project>('add_project', { path }),
+  projectPage: (project: string) => invoke<ProjectPage>('project_page', { project }),
+  openProjectFile: (project: string, file: string) =>
+    invoke<void>('open_project_file', { project, file }),
+  buildAgent: (prompt: Prompt) => invoke<string>('build_agent', { prompt }),
+  bringAgent: (path: string) => invoke<string>('bring_agent', { path }),
+  agentPage: (agent: string) => invoke<AgentPage>('agent_page', { agent }),
+  tellAgent: (agent: string, prompt: Prompt) => invoke<void>('tell_agent', { agent, prompt }),
+  stopAgent: (agent: string) => invoke<void>('stop_agent', { agent }),
+  approveAgent: (agent: string, proposal: string, seen: string) =>
+    invoke<void>('approve_agent', { agent, proposal, seen }),
+  discardProposal: (agent: string) => invoke<void>('discard_proposal', { agent }),
+  deleteAgent: (agent: string) => invoke<void>('delete_agent', { agent }),
+  setAgentOptions: (agent: string, model: string, effort: string, permissions: string) =>
+    invoke<void>('set_agent_options', { agent, model, effort, permissions }),
+  turnHook: (agent: string, hook: string, on: boolean) =>
+    invoke<void>('turn_hook', { agent, hook, on }),
+  openAgentFile: (agent: string, file: string) => invoke<void>('open_agent_file', { agent, file }),
+  saveTask: (project: string, prompt: Prompt) => invoke<void>('save_task', { project, prompt }),
+  forgetSaved: (saved: string) => invoke<void>('forget_saved', { saved }),
   create: (project: string, prompt: Prompt) => invoke<Task>('create_task', { project, prompt }),
   send: (task: string, prompt: Prompt) => invoke<void>('send_message', { task, prompt }),
   answer: (task: string, request: string, allow: boolean, message = '', always = false) =>

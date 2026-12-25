@@ -1,12 +1,11 @@
 import { useT } from '@verbaly/react';
 import { type ReactNode, useEffect, useRef } from 'react';
-import { useApp } from '@lacrax/app/context';
-import { Face } from '@lacrax/components/Face';
 import { classes } from '@lacrax/utils/classes';
 import styles from './DecisionCard.module.css';
 
-// The one place where the person acts on a task. With a piece in its corner, it waits for them.
+// The one place where the person acts. With a piece in its corner, it waits for them.
 export function DecisionCard({
+  face,
   title,
   about,
   waits = true,
@@ -14,6 +13,8 @@ export function DecisionCard({
   settled,
   children,
 }: {
+  // Who asks, next to what is asked.
+  face?: ReactNode;
   title?: ReactNode;
   // What it takes to decide.
   about?: ReactNode;
@@ -22,7 +23,6 @@ export function DecisionCard({
   settled: boolean;
   children?: ReactNode;
 }) {
-  const { selected } = useApp();
   const t = useT();
   const card = useRef<HTMLElement>(null);
   // The button that settled the last one took the focus with it. On the card, no key approves.
@@ -44,7 +44,7 @@ export function DecisionCard({
         <div className={styles.about}>
           {title && (
             <h3 className={styles.title}>
-              <Face ai={selected?.ai ?? 'claude'} size={24} />
+              {face}
               <span className="selectable">{title}</span>
             </h3>
           )}

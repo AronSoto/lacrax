@@ -7,6 +7,12 @@
   background: var(--soft);
   box-shadow: inset 0 0 0 1px var(--border);
 }
+.portrait {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--face);
+}
 .corner {
   position: absolute;
   top: -3px;

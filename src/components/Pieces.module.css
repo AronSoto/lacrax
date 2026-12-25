@@ -1,0 +1,107 @@
+.pieces {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 232px minmax(0, 1fr);
+}
+.pieces nav {
+  padding: 12px 10px 20px 18px;
+  border-right: 1px solid var(--border);
+  overflow-y: auto;
+}
+.pieces nav h2 {
+  padding: 12px 10px 4px;
+  font-size: var(--text-s);
+  font-weight: 500;
+  color: var(--muted);
+}
+.pieces nav section:first-child h2 {
+  padding-top: 0;
+}
+.piece {
+  padding: 20px 32px 32px;
+  overflow-y: auto;
+}
+.piece:focus-visible {
+  outline-offset: -2px;
+}
+.piece > div {
+  max-width: 640px;
+}
+.piece header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.piece header h2 {
+  font-size: var(--text-xl);
+  font-weight: 600;
+}
+.piece h3 {
+  margin: 22px 0 6px;
+  font-size: var(--text-s);
+  font-weight: 500;
+  color: var(--muted);
+}
+.facts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px 16px;
+  margin-top: 16px;
+  font-size: var(--text-l);
+}
+.facts:empty {
+  display: none;
+}
+.facts dt {
+  color: var(--muted);
+}
+.facts dd {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.text {
+  margin-top: 16px;
+  font-size: var(--text-l);
+  line-height: 1.6;
+}
+.doc {
+  margin-top: 6px;
+  border-radius: var(--radius);
+  background: var(--soft);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.doc summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--control);
+  padding: 0 12px;
+  list-style: none;
+}
+.doc pre {
+  max-height: 320px;
+  padding: 4px 12px 12px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.note {
+  margin-top: 20px;
+  padding: 11px 14px;
+  border-radius: 10px;
+  background: var(--soft);
+  color: var(--muted);
+}
+/* The sheet tells its own width, whatever the window and the queue take. */
+@container (max-width: 640px) {
+  .pieces {
+    grid-template-columns: 180px minmax(0, 1fr);
+  }
+  .pieces nav {
+    padding-left: 8px;
+  }
+  .piece {
+    padding-inline: 18px;
+  }
+}

@@ -1,0 +1,70 @@
+.agent {
+  container-type: inline-size;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.about {
+  max-width: 68ch;
+  margin-top: 12px;
+  font-size: var(--text-l);
+  line-height: 1.55;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin: 8px 0 0 -12px;
+}
+.tabs {
+  display: flex;
+  gap: 22px;
+  margin: 8px -20px 0 -28px;
+  padding: 0 28px;
+  border-bottom: 1px solid var(--border);
+}
+.tabs button {
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--muted);
+}
+.tabs button:hover {
+  color: var(--text);
+}
+.tabs button[aria-selected='true'] {
+  border-color: var(--text);
+  color: var(--text);
+  font-weight: 500;
+}
+.part {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.more {
+  anchor-name: --agent-menu;
+}
+.panel {
+  inset: auto;
+  top: anchor(bottom);
+  right: anchor(right);
+  width: 240px;
+  margin: 4px 0 0;
+  padding: 6px;
+  border: 0;
+  border-radius: var(--radius-l);
+  background: var(--panel);
+  color: inherit;
+  box-shadow: var(--shadow-l);
+  position-anchor: --agent-menu;
+}
+@media (max-height: 720px) {
+  .about {
+    display: none;
+  }
+}

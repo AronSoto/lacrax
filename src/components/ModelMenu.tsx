@@ -37,7 +37,8 @@ export function ModelMenu({
   const id = useId();
   const panel = useRef<HTMLDivElement>(null);
   const own = ais.find((ai) => ai.id === prompt.ai) ?? ais[0]!;
-  const offered = note ? [own] : ais.filter((ai) => ai === own || canWork(ai));
+  // One that is of an agent is of Claude: with another AI, it would not be that agent.
+  const offered = note || prompt.agent ? [own] : ais.filter((ai) => ai === own || canWork(ai));
   const chosen = modelsOf(t, own).find((m) => m.id === prompt.model);
   const name = chosen?.name ?? (prompt.model || aiNames[own.id]);
   const about = t`Model, effort and permissions`;

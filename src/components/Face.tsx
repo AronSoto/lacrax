@@ -1,24 +1,50 @@
+import { useEffect, useState } from 'react';
 import type { Ai } from '@lacrax/lib/api';
+import { drawFace, knownFace } from '@lacrax/lib/faces';
 import { classes } from '@lacrax/utils/classes';
 import { AiOrb } from './AiOrb';
 import styles from './Face.module.css';
 
-// Who does a task: its AI. With a piece in its corner it is the logo, and waits for the person.
+// Who does a task: an agent or, without one, its AI. With a piece, it waits for the person.
 export function Face({
   ai,
+  seed,
   size = 32,
   works,
   waits,
 }: {
   ai: Ai;
+  // What the face of an agent is drawn from.
+  seed?: string;
   size?: number;
   works?: boolean;
   waits?: boolean;
 }) {
   return (
     <span className={styles.face} style={{ width: size, height: size }} aria-hidden>
-      <AiOrb ai={ai} state={works ? 'working' : 'rest'} size={Math.round(size * 0.64)} />
+      {seed ? (
+        <Portrait key={seed} seed={seed} />
+      ) : (
+        <AiOrb ai={ai} state={works ? 'working' : 'rest'} size={Math.round(size * 0.64)} />
+      )}
       {waits && <i className={classes('piece', styles.corner)} />}
     </span>
+  );
+}
+
+function Portrait({ seed }: { seed: string }) {
+  const [face, setFace] = useState(() => knownFace(seed));
+  useEffect(() => {
+    let isHere = true;
+    void drawFace(seed).then((drawn) => isHere && setFace(drawn));
+    return () => {
+      isHere = false;
+    };
+  }, [seed]);
+  // Its place is there from the start: nothing moves when it comes.
+  return face ? (
+    <img className={styles.portrait} src={face} alt="" />
+  ) : (
+    <i className={styles.portrait} />
   );
 }

@@ -7,13 +7,13 @@ Lacrax asks people to read, decide and answer, so it has to work for whoever use
 Checked in the interface of Lacrax with sample data, in both themes and both languages.
 
 - **The keyboard is enough** to go through the queue, read a task, decide and write. Tab goes through every control, and the one you are on has a visible outline.
-  - The arrow keys walk the queue, the tabs of a task, the menu of models and the edges that resize a panel.
+  - The arrow keys walk the queue, the tabs of a task or an agent, the menu of models and the edges that resize a panel.
   - Ctrl+K searches, Ctrl+N asks for a new task, Ctrl+B folds the sidebar and Ctrl+, opens the settings. Escape closes a dialog or a menu, and the focus goes back to what opened it.
 - **No single key allows or denies.** Letting an agent act takes reaching its button and pressing it. After a decision, Lacrax ignores the next press for a moment, so that a double one never decides what comes after.
 - **Text has a contrast of at least 4.5:1**, in the light and the dark theme.
 - **A color never says something on its own.** The state of a task is always written next to it.
 - **Every control has a name** for assistive technology, and the page says which language it is in, so that a screen reader can choose its voice.
-- **Each part of a conversation starts with a heading** that says whose it is: yours, or of the AI that does the task.
+- **Each part of a conversation starts with a heading** that says whose it is: yours, or of the agent or the AI that does the task.
 - **With animations turned off in Windows**, nothing slides and the spheres of the AIs stay still. The cover fades when Lacrax opens, and the circle that says something is loading keeps turning, slower.
 
 ## Known limitations

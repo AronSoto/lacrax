@@ -29,6 +29,8 @@ export type Task = {
   session_started: boolean;
   // Who does it, from its first instruction to the last.
   ai: Ai;
+  // The agent of the person that does it, if it is not the AI as it comes.
+  agent: string;
   model: string;
   actual_model: string;
   effort: string;
@@ -55,6 +57,37 @@ export type Task = {
   doing: Doing | null;
 };
 
+export type Agent = {
+  id: string;
+  name: string;
+  // In a word or two, what it is for.
+  job: string;
+  about: string;
+  // What its face is drawn from.
+  face: string;
+  model: string;
+  effort: string;
+  permissions: string;
+  // Nobody has created it yet: it takes no tasks.
+  is_draft: boolean;
+  // It was deleted. Its name and its face stay in the tasks it did.
+  is_gone: boolean;
+  // It has something for the person to look at.
+  is_waiting: boolean;
+  // The AI that is putting it together, or changing it, right now.
+  builder: Ai | null;
+};
+
+export type SavedTask = {
+  id: string;
+  name: string;
+  instruction: string;
+  project: string;
+  ai: Ai;
+  // Empty: that AI, as it comes.
+  agent: string;
+};
+
 export type Settings = {
   theme: string;
   language: string;
@@ -79,7 +112,7 @@ export type Settings = {
   stay_open: boolean;
   sidebar_width: number;
   queue_width: number;
-  // "sidebar", "projects", "elsewhere". Not an enum: an unknown one would reset every setting.
+  // The parts of the window that are folded. Not an enum: a new one would reset every setting.
   folded: Array<string>;
 };
 
@@ -88,6 +121,9 @@ export type AllowedCommand = { project: string; command: string };
 export type AppState = {
   projects: Array<Project>;
   tasks: Array<Task>;
+  agents: Array<Agent>;
+  // What the person keeps to ask for it again.
+  saved: Array<SavedTask>;
   settings: Settings;
   allowed: Array<AllowedCommand>;
   accounts: Array<AiAccount>;
@@ -109,6 +145,8 @@ export type Prompt = {
   images: Array<ImageAttachment>;
   // Only for a new task: one that goes on keeps its own.
   ai: Ai;
+  // The same: who does it, if it is not the AI as it comes.
+  agent: string;
   model: string;
   effort: string;
   permissions: string;
@@ -364,6 +402,14 @@ export type Reason =
   | 'codex_silent'
   | 'codex_error'
   | 'codex_unguarded'
+  | 'agent_missing'
+  | 'agent_busy'
+  | 'agent_draft'
+  | 'agent_unclear'
+  | 'agent_invalid'
+  | 'agent_unsafe'
+  | 'agent_changed'
+  | 'agent_needs_claude'
   | 'process_closed'
   | 'stopped_by_person'
   | 'editor_missing'
@@ -383,6 +429,58 @@ export type Problem = {
 };
 
 export type ProgramInfo = { path: string; version: string; error: Problem | null };
+
+export type PieceKind = 'instructions' | 'rule' | 'skill' | 'helper' | 'hook' | 'server';
+
+export type Doc = { path: string; text: string };
+
+export type Piece = {
+  kind: PieceKind;
+  // As its file calls it. Empty for the instructions, which need no name.
+  name: string;
+  file: string;
+  // When it is read, the files that a rule is for, or the event of a hook.
+  when: string;
+  // Only for a hook: the tools it looks at. Empty: all of them.
+  tools: string;
+  // What it says or, if it acts by itself, what it runs.
+  text: string;
+  // What it brings to be read when it is needed.
+  docs: Array<Doc>;
+  // Only a hook of an agent can be off, and by this it is known.
+  hook: string;
+  is_on: boolean;
+};
+
+export type FileEdit = {
+  // Empty when what changes is its name, or what is said of it.
+  file: string;
+  // Each line behind its sign, as in the changes of a task.
+  lines: string;
+};
+
+export type Suggestion = { id: string; edits: Array<FileEdit> };
+
+export type Talk = { asked: string; answer: string; by: Ai };
+
+export type AgentPage = {
+  pieces: Array<Piece>;
+  suggestion: Suggestion | null;
+  problem: Problem | null;
+  // Somebody changed by hand what acts by itself: until it is approved, it takes no tasks.
+  is_changed: boolean;
+  // All that would act by itself after saying yes, if it is not what was approved already.
+  to_approve: Array<Piece>;
+  // The same, word by word: a yes is only for this.
+  seen: string;
+  talk: Array<Talk>;
+};
+
+export type ProjectPage = {
+  pieces: Array<Piece>;
+  // The branch that the person has open.
+  branch: string;
+};
 
 export type TrayTask = { id: string; text: string };
 

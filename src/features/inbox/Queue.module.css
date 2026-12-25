@@ -20,6 +20,9 @@
 .queue h2 span {
   font-weight: 400;
 }
+.none {
+  padding: 12px 8px;
+}
 .task {
   display: grid;
   grid-template-columns: 32px minmax(0, 1fr);

@@ -1,12 +1,22 @@
 .choice {
   margin-top: 14px;
+}
+.name {
+  display: block;
+  margin-top: 12px;
   font-weight: 500;
+}
+.name:first-child {
+  margin-top: 0;
 }
 .all {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
   gap: 8px;
+  max-height: 176px;
   margin-top: 6px;
+  padding: 1px;
+  overflow-y: auto;
 }
 .one {
   padding: 8px 10px;
@@ -14,6 +24,9 @@
 }
 .one[aria-pressed='true'] {
   box-shadow: inset 0 0 0 1px var(--field);
+}
+.one > span:last-child {
+  min-width: 0;
 }
 .one b,
 .one small {
@@ -23,4 +36,7 @@
 .one small {
   font-size: var(--text-s);
   font-weight: 400;
+}
+.choice p {
+  margin-top: 8px;
 }

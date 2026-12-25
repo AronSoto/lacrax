@@ -1,42 +1,10 @@
-.asked {
-  display: flex;
-  justify-content: flex-end;
-  margin: 26px 0 18px;
-}
-.asked:first-child {
-  margin-top: 0;
-}
-/* The corner that the logo is missing is the one of the person. */
-.bubble {
-  max-width: 78%;
-  padding: 10px 16px;
-  border-radius: 14px 3px 14px 14px;
-  background: var(--yours);
-}
-.words {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-.cut {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 8;
-  overflow: hidden;
-}
-.more {
-  margin: 4px 0 0 -8px;
-}
-.images {
-  margin-top: 6px;
-  font-size: var(--text-s);
-}
 .agent {
   display: grid;
   grid-template-columns: 24px minmax(0, 1fr);
   gap: 12px;
 }
-.agent > canvas {
-  margin-top: 8px;
+.agent > span {
+  margin-top: 6px;
 }
 .agent + .agent {
   margin-top: 18px;

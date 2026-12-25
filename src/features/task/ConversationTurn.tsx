@@ -1,22 +1,15 @@
 import { useT } from '@verbaly/react';
-import { ChevronRight, Copy, FileDiff, Image, LoaderCircle } from 'lucide-react';
+import { ChevronRight, Copy, FileDiff, LoaderCircle } from 'lucide-react';
 import { useState } from 'react';
 import { useApp } from '@lacrax/app/context';
 import { AgentText } from '@lacrax/components/AgentText';
-import { AiOrb } from '@lacrax/components/AiOrb';
+import { Asked } from '@lacrax/components/Asked';
+import { TaskFace } from '@lacrax/components/TaskFace';
 import { Button } from '@lacrax/components/ui/Button';
-import type { Ai, FileChange, Status } from '@lacrax/lib/api';
-import { aiNames } from '@lacrax/utils/ais';
+import type { FileChange, Status, Task } from '@lacrax/lib/api';
+import { whoDoes } from '@lacrax/utils/agents';
 import { classes } from '@lacrax/utils/classes';
-import {
-  blocksOf,
-  hasColumns,
-  isChange,
-  marksOf,
-  type Step,
-  summaryOf,
-  type Turn,
-} from '@lacrax/utils/turns';
+import { blocksOf, isChange, marksOf, type Step, summaryOf, type Turn } from '@lacrax/utils/turns';
 import { ConversationAction, LookedAt, Summary } from './ConversationAction';
 import styles from './ConversationTurn.module.css';
 
@@ -28,7 +21,7 @@ interface Around {
 }
 
 // What the person asked, what the agent did about it, and what it said at the end.
-export function ConversationTurn({ turn, ai, ...around }: { turn: Turn; ai: Ai } & Around) {
+export function ConversationTurn({ turn, task, ...around }: { turn: Turn; task: Task } & Around) {
   const app = useApp();
   const t = useT();
   const { asked, work, answer, isLast } = turn;
@@ -36,12 +29,12 @@ export function ConversationTurn({ turn, ai, ...around }: { turn: Turn; ai: Ai }
   const isThinking = isLast && around.status === 'running' && !work.at(-1)?.live;
   return (
     <>
-      {asked && <Asked message={asked} />}
+      {asked && <Asked text={asked.text} images={asked.images} />}
       {(work.length > 0 || answer || isThinking) && (
         <div className={styles.agent}>
-          <AiOrb ai={ai} size={22} />
+          <TaskFace task={task} size={24} />
           <div>
-            <h2 className="visually-hidden">{aiNames[ai]}</h2>
+            <h2 className="visually-hidden">{whoDoes(app, task)}</h2>
             {hasActions ? (
               <Work turn={turn} {...around} />
             ) : (
@@ -79,49 +72,6 @@ export function ConversationTurn({ turn, ai, ...around }: { turn: Turn; ai: Ai }
         </div>
       )}
     </>
-  );
-}
-
-const LINES = 10;
-const LETTERS = 700;
-
-function Asked({ message: { text, images } }: { message: Step }) {
-  const t = useT();
-  const [isWhole, setWhole] = useState(false);
-  const isLong = text.split('\n').length > LINES || text.length > LETTERS;
-  return (
-    <div className={styles.asked}>
-      <h2 className="visually-hidden">{t`You`}</h2>
-      <div className={styles.bubble}>
-        <div className={classes(styles.words, 'selectable', isLong && !isWhole && styles.cut)}>
-          {text.split(/(\n{2,})/).map((part, i) =>
-            hasColumns(part) ? (
-              <span key={i} className="code">
-                {part}
-              </span>
-            ) : (
-              part
-            ),
-          )}
-        </div>
-        {isLong && (
-          <Button
-            variant="faint"
-            className={styles.more}
-            aria-expanded={isWhole}
-            onClick={() => setWhole(!isWhole)}
-          >
-            {isWhole ? t`See less` : t`See the whole message`}
-          </Button>
-        )}
-        {images > 0 && (
-          <small className={classes(styles.images, 'row muted')}>
-            <Image size={14} aria-hidden />
-            {t`{${images} | one: # image attached | other: # images attached}`}
-          </small>
-        )}
-      </div>
-    </div>
   );
 }
 

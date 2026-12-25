@@ -1,7 +1,9 @@
 import { useT } from '@verbaly/react';
 import { useMemo, useState } from 'react';
 import { useApp } from '@lacrax/app/context';
+import { useNewTask } from '@lacrax/app/useNewTask';
 import { Dialog } from '@lacrax/components/ui/Dialog';
+import { agentName, askedOf } from '@lacrax/utils/agents';
 import { classes } from '@lacrax/utils/classes';
 import { statusLabels } from '@lacrax/utils/tasks';
 import styles from './CommandPalette.module.css';
@@ -12,12 +14,14 @@ const fold = (s: string) => s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, 
 export function CommandPalette({ onClose }: { onClose: () => void }) {
   const app = useApp();
   const t = useT();
+  const startTask = useNewTask();
   const [query, setQuery] = useState('');
   const [index, setIndex] = useState(0);
   const entries = useMemo(
     () => [
       { name: t`New task`, kind: 'Ctrl N', f: () => app.openDialog('new-task') },
       { name: t`Settings`, kind: 'Ctrl ,', f: () => app.openDialog('settings') },
+      { name: t`Create an agent`, kind: t`Action`, f: () => app.openDialog('new-agent') },
       { name: t`Add project`, kind: t`Action`, f: () => void app.addProject() },
       {
         name: app.folded ? t`Show the sidebar` : t`Fold the sidebar`,
@@ -35,10 +39,27 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
       ...app.projects.map((p) => ({
         name: p.name,
         kind: t`Project`,
-        f: () => {
-          app.filterByProject(p.id);
-          app.showView('inbox');
-        },
+        f: () => app.openPlace('project', p.id),
+      })),
+      ...app.agents
+        .filter((agent) => !agent.is_gone)
+        .map((agent) => ({
+          name: agentName(t, agent),
+          kind: agent.job || t`Agent`,
+          f: () => app.openPlace('agent', agent.id),
+        })),
+      ...app.saved.map((s) => ({
+        name: s.name,
+        kind: t`Saved task`,
+        f: () =>
+          startTask((draft) => {
+            const next = {
+              project: s.project,
+              prompt: { ...draft.prompt, text: s.instruction, agent: '' },
+            };
+            const agent = app.agent(s.agent);
+            return agent && !agent.is_gone ? askedOf(next, agent) : next;
+          }),
       })),
       ...app.tasks.map((x) => ({
         name: x.title,
@@ -46,7 +67,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
         f: () => app.openTask(x.id),
       })),
     ],
-    [app, t],
+    [app, t, startTask],
   );
   const words = fold(query).split(/\s+/).filter(Boolean);
   const results = entries

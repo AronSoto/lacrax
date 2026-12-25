@@ -1,0 +1,39 @@
+.guide {
+  anchor-scope: --guide;
+}
+.button {
+  anchor-name: --guide;
+}
+.panel {
+  inset: auto;
+  width: 330px;
+  margin: 4px 0;
+  padding: 16px 18px;
+  border: 0;
+  border-radius: var(--radius-l);
+  background: var(--panel);
+  color: inherit;
+  box-shadow: var(--shadow-l);
+  position-anchor: --guide;
+  position-area: bottom span-right;
+  position-try-fallbacks: flip-inline;
+}
+.panel h3 {
+  font-size: var(--text-l);
+  font-weight: 600;
+}
+.panel ul {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0 12px;
+  padding: 0;
+  list-style: none;
+}
+.panel li {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr);
+  gap: 9px;
+}
+.panel li svg {
+  margin-top: 3px;
+}

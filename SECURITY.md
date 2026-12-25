@@ -17,16 +17,20 @@ Lacrax's promise in one line: **an agent does nothing that asks for permission u
 - Text from an agent that manages to run code in the Lacrax window.
 - Another program that can answer a permission from outside your Windows account.
 - A git hook written by an agent that runs because of Lacrax, which turns hooks off in every git command of its own.
+- A hook or a server of one of your agents that runs without you having approved it, or that changed after you did.
+- A file of an agent that lets it act without asking, and that Lacrax does not refuse.
 - Work of an agent that reaches your folder without you pressing Merge, or that writes over something of yours there.
 - Something of a task that reaches GitHub without you pressing Create PR or Upload, or that is not what the window showed before you pressed it.
 
 What Claude Code or Codex allows through its own settings, without asking, does not go through Lacrax. Codex is told to ask every time, and Lacrax answers in your place only the commands that plainly read files of the copy. The plugins and apps of Codex are off in the tasks of Lacrax, because some run code without asking.
 
+The agents you put together are plugins of Claude Code. The AI that builds one has no tools: it answers with a proposal, and Lacrax writes its files only after you press Create it or Apply. Their skills cannot carry anything that grants tools or runs commands. Hooks and servers do run on their own, so you see what they run before saying yes, and if a file of theirs changes, that agent takes no more tasks until you approve it again. Approve one as you would a program: a hook that runs the tests of a project also runs what an agent wrote in them.
+
 ## Your data
 
 - Lacrax never asks for, reads or stores your Claude or Codex credentials. It uses the Claude Code and the Codex you already have installed, each with its own session.
 - What an agent reads goes to the company of its AI, through its own program and as always: Anthropic with Claude Code, OpenAI with Codex.
-- Tasks, conversations and images stay on your machine, in `~/.lacrax`. There are no accounts, no telemetry and no server of ours.
+- Tasks, conversations, images and your agents stay on your machine, in `~/.lacrax`. Asking for a change in an agent sends its files, and what was said about it, to the AI you choose to build it. There are no accounts, no telemetry and no server of ours.
 - The copy of each task gets the `.env` files of your project, only where git ignores them. They stay in `~/.lacrax/worktrees` until the task is closed, and the agent reads them without asking, as Claude Code does in your folder.
 - Your code leaves your machine through Lacrax in one case: when you create a PR for a task, or upload new work to it. The window says before which branch goes, to which repository, with what words and whether anyone can read it. It uploads only that branch, never over what is already there, and stops if a commit holds a `.env` file that git ignores.
 - For that it uses [GitHub CLI](https://cli.github.com), with the session you opened in it: git asks it for the password by itself, and Lacrax never sees it. When you open a closed task of a project that is on GitHub, or Settings, Connections, it asks GitHub CLI whose session it has and, if the task has a PR, whether it is still open. Without GitHub CLI, everything else works the same.

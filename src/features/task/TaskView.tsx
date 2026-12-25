@@ -2,7 +2,7 @@ import { useT } from '@verbaly/react';
 import { CodeXml } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { type TabName, useApp } from '@lacrax/app/context';
-import { Face } from '@lacrax/components/Face';
+import { TaskFace } from '@lacrax/components/TaskFace';
 import { Button } from '@lacrax/components/ui/Button';
 import { useBackendEvent } from '@lacrax/hooks/useBackendEvent';
 import { useLoad } from '@lacrax/hooks/useLoad';
@@ -29,6 +29,7 @@ export function TaskView({ task }: { task: Task }) {
   const openIn = t`Open in ${editor}`;
   const model = modelName(t, task);
   const project = app.project(task.project)?.name ?? '';
+  const agent = app.agent(task.agent);
   // Its prefix is the same in every task: it is whole in the menu.
   const branch = task.branch.replace(/^lacrax\//, '');
   // The one that is open in the changes. On coming back to them, the first one again.
@@ -53,7 +54,7 @@ export function TaskView({ task }: { task: Task }) {
   return (
     <main className={styles.task}>
       <header className={styles.header}>
-        <Face ai={task.ai} size={32} works={task.status === 'running'} />
+        <TaskFace task={task} works={task.status === 'running'} />
         <div className="grow">
           <h1 className="truncate selectable" title={task.title}>
             {task.title}
@@ -63,7 +64,11 @@ export function TaskView({ task }: { task: Task }) {
               <StatusIcon status={task.status} />
               {statusLabels(t)[task.status]}
             </span>
-            <span className="truncate muted">{t`${model} in ${project}, branch ${branch}`}</span>
+            <span className="truncate muted">
+              {agent
+                ? t`${agent.name} with ${model}, in ${project}, branch ${branch}`
+                : t`${model} in ${project}, branch ${branch}`}
+            </span>
           </p>
         </div>
         {hasCopy && (

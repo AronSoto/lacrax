@@ -111,6 +111,7 @@ mod tests {
                 session: String::new(),
                 session_started: false,
                 ai: Default::default(),
+                agent: String::new(),
                 model: String::new(),
                 actual_model: String::new(),
                 effort: String::new(),

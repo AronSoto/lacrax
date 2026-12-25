@@ -58,6 +58,7 @@ export const emptyPrompt = (
   text: '',
   images: [],
   ai: o.ai,
+  agent: '',
   model: o.model,
   effort: o.effort,
   permissions: o.permissions,
@@ -85,19 +86,19 @@ export function modelName(t: T, { model, actual_model }: Task) {
   );
 }
 
-const requests = (t: T): Record<RequestKind, string> => ({
-  command: t`Wants to run a command`,
-  edit: t`Wants to edit a file`,
-  write: t`Wants to write a file`,
-  delete: t`Wants to delete a file`,
-  changes: t`Wants to change several files`,
-  read: t`Wants to read a file`,
-  web_page: t`Wants to open a web page`,
-  web_search: t`Wants to search the web`,
-  plan: t`Proposes a plan and asks to start`,
-  tool: t`Wants to use a tool`,
+const requests = (t: T, who: string): Record<RequestKind, string> => ({
+  command: t`${who} wants to run a command`,
+  edit: t`${who} wants to edit a file`,
+  write: t`${who} wants to write a file`,
+  delete: t`${who} wants to delete a file`,
+  changes: t`${who} wants to change several files`,
+  read: t`${who} wants to read a file`,
+  web_page: t`${who} wants to open a web page`,
+  web_search: t`${who} wants to search the web`,
+  plan: t`${who} proposes a plan and asks to start`,
+  tool: t`${who} wants to use a tool`,
 });
-export const requestTitle = (t: T, d: Decision) => requests(t)[d.kind ?? 'tool'];
+export const requestTitle = (t: T, d: Decision, who: string) => requests(t, who)[d.kind ?? 'tool'];
 
 const EDITS: (RequestKind | undefined)[] = ['edit', 'write', 'delete', 'changes'];
 export const isEdit = (d: Decision) => EDITS.includes(d.kind);
