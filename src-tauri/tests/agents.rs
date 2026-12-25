@@ -155,6 +155,9 @@ fn a_task_keeps_its_agent_as_it_was_when_it_was_asked() {
     let told = who(&m, &t);
     let rules = told["rules"].as_str().unwrap();
     assert!(rules.starts_with("You are Mara,") && rules.contains("One idea per text."), "{rules}");
+    // Its instructions can name a document of a skill: nobody looks for it in the project.
+    let own = told["can_open"].as_str().unwrap().replace('\\', "/");
+    assert!(rules.contains(&own) && rules.contains("mara:post"), "{rules}");
     assert!(told["manifest"].as_str().unwrap().contains(r#""name":"mara""#));
     assert!(told["hooks"].as_str().unwrap().contains("cspell"));
     // Its documents, and not what acts by itself.

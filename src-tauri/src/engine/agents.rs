@@ -17,9 +17,6 @@ use std::{
 };
 use uuid::Uuid;
 
-/// Where its proposal starts, in what the AI that builds it answers.
-const MARK: &str = "PROPOSAL:";
-
 /// The AI only writes a proposal: it has no tools, and Lacrax is who writes the files.
 const BUILDING: &str = include_str!("building.md");
 
@@ -74,9 +71,8 @@ pub struct ProjectPage {
     pub branch: String,
 }
 
-/// What an AI writes behind the mark.
-#[derive(Deserialize, Default)]
-#[serde(default)]
+/// What an AI proposes. A file without a text goes away.
+#[derive(Default)]
 struct Draft {
     name: String,
     job: String,
@@ -87,27 +83,62 @@ struct Draft {
 /// What it says, and its proposal if it brought one. A broken one is not taken for words.
 fn split_draft(text: &str) -> (String, Option<Res<Draft>>) {
     // Models dress it up now and then, in bold or inside a block of code.
-    let is_dressing = |s: &str| s.chars().all(|c| c.is_whitespace() || "*`".contains(c));
-    let starts_a_line = |at: &usize| {
-        let line = text[..*at].rfind('\n').map_or(0, |i| i + 1);
-        is_dressing(&text[line..*at])
-    };
-    // What it writes for the agent can have the mark in it too: that one is not read as JSON.
-    let marks = text.match_indices(MARK).map(|(at, _)| at).filter(starts_a_line);
-    let marks: Vec<_> = marks.collect();
-    let Some(&first) = marks.first() else { return (text.trim().to_owned(), None) };
-    let read = |at: usize| -> Option<Draft> {
-        let rest = &text[at + MARK.len()..];
-        serde_json::from_str(rest.get(rest.find('{')?..=rest.rfind('}')?)?).ok()
-    };
-    let found = marks.iter().find_map(|&at| Some((at, read(at)?)));
-    let (at, draft) = match found {
-        Some((at, draft)) => (at, Ok(draft)),
-        None => (first, Err(Reason::AgentUnclear.into())),
-    };
-    let said = text[..at].trim_end_matches(|c: char| c.is_whitespace() || c == '*');
-    let said = said.trim_end_matches("json").trim_end_matches('`');
+    let is_mark = |line: &&str| undressed(line) == "<proposal>";
+    let Some(line) = text.lines().find(is_mark) else { return (text.trim().to_owned(), None) };
+    let at = line.as_ptr() as usize - text.as_ptr() as usize;
+    let said = text[..at].trim_end();
+    let said = said.strip_suffix("```xml").or(said.strip_suffix("```")).unwrap_or(said);
+    let draft = read_draft(text[at + line.len()..].lines()).ok_or(Reason::AgentUnclear.into());
     (said.trim().to_owned(), Some(draft))
+}
+
+fn undressed(line: &str) -> &str {
+    line.trim_matches(|c: char| c.is_whitespace() || "*`".contains(c))
+}
+
+/// Nothing is guessed: with a line out of place, or cut before its end, there is no proposal.
+fn read_draft<'a>(mut lines: impl Iterator<Item = &'a str>) -> Option<Draft> {
+    let mut draft = Draft::default();
+    loop {
+        let line = undressed(lines.next()?);
+        let path = |open: &str| line.strip_prefix(open)?.split_once('"').map(|(path, _)| path);
+        if line == "</proposal>" {
+            return Some(draft);
+        } else if let Some(path) = path("<remove path=\"") {
+            draft.files.insert(path.into(), None);
+        } else if let Some(path) = path("<file path=\"") {
+            let mut text = Vec::new();
+            loop {
+                let line = lines.next()?;
+                match line.trim_end() {
+                    "</file>" => break,
+                    // The one before was left open: what follows would end up inside it.
+                    "</proposal>" => return None,
+                    end if end.starts_with("<file path=") => return None,
+                    _ => text.push(line),
+                }
+            }
+            draft.files.insert(path.into(), Some(text.join("\n")));
+        } else if !line.is_empty() {
+            let (key, value) = line.split_once(':')?;
+            let place = match undressed(key) {
+                "name" => &mut draft.name,
+                "job" => &mut draft.job,
+                "about" => &mut draft.about,
+                _ => return None,
+            };
+            *place = undressed(value).into();
+        }
+    }
+}
+
+/// The same, for the AI to see how the agent is now.
+fn write_draft(name: &str, job: &str, about: &str, files: &Files) -> String {
+    let mut all = format!("<proposal>\nname: {name}\njob: {job}\nabout: {about}\n");
+    for (path, text) in files {
+        all.push_str(&format!("<file path=\"{path}\">\n{text}\n</file>\n"));
+    }
+    all + "</proposal>\n"
 }
 
 /// The files that would be there with a proposal applied.
@@ -585,9 +616,23 @@ impl Engine {
         plugin::save(&folder, &crew.files, &turns::slug(&crew.name), &crew.about)?;
         let how = crew.files.get(plugin::INSTRUCTIONS).map(String::as_str).unwrap_or_default();
         let name = &crew.name;
+        let plugin = turns::slug(name);
+        let own =
+            crew.files.keys().filter_map(|p| p.strip_prefix("skills/")?.strip_suffix("/SKILL.md"));
+        let own: Vec<_> = own.map(|skill| format!("{plugin}:{skill}")).collect();
+        let skills = if own.is_empty() {
+            String::new()
+        } else {
+            let place = folder.join("skills").to_string_lossy().replace('\\', "/");
+            format!(
+                " Your own skills are {}: when one fits what is asked, use it before you begin. \
+                 Their documents are in {place}, also those named below without saying where.",
+                own.join(", ")
+            )
+        };
         let rules = format!(
-            "{RULES}\n\nYou are {name}, an agent that this person put together. This is how you work, \
-             unless it goes against what is said above:\n\n{how}"
+            "{RULES}\n\nYou are {name}, an agent that this person put together.{skills} This is how \
+             you work, unless it goes against what is said above:\n\n{how}"
         );
         Ok(Some((rules, folder)))
     }
@@ -608,13 +653,9 @@ fn request(a: &Agent, files: &Files, told: &[AgentTurn], text: &str) -> String {
         all.push_str("The agent does not exist yet: propose it whole.\n");
     } else {
         let p = a.proposal.clone().unwrap_or_default();
-        let who = json!({
-            "name": or(&p.name, &a.name),
-            "job": or(&p.job, &a.job),
-            "about": or(&p.about, &a.about),
-            "files": files,
-        });
-        all.push_str(&format!("The agent as it is now:\n{who}\n"));
+        let (name, job, about) = (or(&p.name, &a.name), or(&p.job, &a.job), or(&p.about, &a.about));
+        let now = write_draft(name, job, about, files);
+        all.push_str(&format!("The agent as it is now:\n{now}"));
     }
     if !told.is_empty() {
         all.push_str("\nWhat was said before:\n");
@@ -632,19 +673,48 @@ mod tests {
 
     #[test]
     fn a_proposal_is_told_from_what_it_says_however_it_is_dressed() {
-        let json = r#"{"name": "Mara", "files": {"instructions.md": "Say PROPOSAL: {x}"}}"#;
+        let whole = "<proposal>\nname: Mara\n**job:** Texts: all\n\n\
+             <file path=\"instructions.md\">\n\n  Say <proposal>\n\n</file>\n\
+             <remove path=\"hooks/hooks.json\"/>\n</proposal>";
         for text in [
-            format!("Here she is.\nPROPOSAL: {json}"),
-            format!("Here she is.\n\n**PROPOSAL:** {json}\n"),
-            format!("Here she is.\n\n```json\nPROPOSAL: {json}\n```"),
+            format!("Here she is.\n{whole}"),
+            format!("Here she is.\r\n\r\n{}\r\n", whole.replace('\n', "\r\n")),
+            format!("Here she is.\n\n```xml\n{whole}\n```"),
         ] {
             let (said, draft) = split_draft(&text);
             let draft = draft.unwrap().unwrap_or_else(|_| panic!("not read in {text:?}"));
-            assert_eq!((said.as_str(), draft.name.as_str()), ("Here she is.", "Mara"), "{text:?}");
+            let who = (said.as_str(), draft.name.as_str(), draft.job.as_str());
+            assert_eq!(who, ("Here she is.", "Mara", "Texts: all"), "{text:?}");
+            let how = Some("\n  Say <proposal>\n".to_owned());
+            let files = [("hooks/hooks.json".into(), None), ("instructions.md".into(), how)];
+            assert_eq!(draft.files, BTreeMap::from(files), "{text:?}");
         }
-        assert!(split_draft("Which shop is it for?").1.is_none());
-        let broken = split_draft("Here.\nPROPOSAL: {\"name\": ").1.unwrap();
-        assert_eq!(broken.err().unwrap().reason, Reason::AgentUnclear);
+        assert!(split_draft("Which shop is it for? Tell me before a <proposal>.").1.is_none());
+    }
+
+    #[test]
+    fn a_proposal_that_is_cut_or_out_of_place_is_not_half_read() {
+        let file = |path: &str| format!("<file path=\"{path}\">\nx\n");
+        for body in [
+            "name: Mara\n".to_owned(),
+            file("instructions.md"),
+            format!("{}</proposal>", file("instructions.md")),
+            format!("{}{}</file>\n</proposal>", file("instructions.md"), file("agents/a.md")),
+            "Here are its files\n</proposal>".into(),
+        ] {
+            let broken = split_draft(&format!("Here.\n<proposal>\n{body}")).1.unwrap();
+            assert_eq!(broken.err().map(|p| p.reason), Some(Reason::AgentUnclear), "{body:?}");
+        }
+    }
+
+    #[test]
+    fn what_an_ai_is_shown_reads_back_the_same() {
+        let texts = [("instructions.md", "One.\n"), ("skills/a/SKILL.md", "---\nname: a\n---")];
+        let files: Files = texts.map(|(path, text)| (path.into(), text.into())).into();
+        let draft = split_draft(&write_draft("Mara", "Texts", "Writes.", &files)).1.unwrap();
+        let Ok(draft) = draft else { panic!("not read") };
+        assert_eq!((draft.name.as_str(), draft.about.as_str()), ("Mara", "Writes."));
+        assert_eq!(draft.files, files.into_iter().map(|(path, text)| (path, Some(text))).collect());
     }
 
     #[test]

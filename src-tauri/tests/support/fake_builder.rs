@@ -1,14 +1,18 @@
 //! What an AI answers when it builds an agent. The first word of what is asked says how.
 
-use serde_json::{Value, json};
 use std::{thread::sleep, time::Duration};
 
+const WHO: &str = "name: Mara\njob: Texts\nabout: She writes posts.\n";
 const SKILL: &str =
     "---\nname: post\ndescription: To write a post\n---\n# A post\n\nThree titles first.";
 const HOOKS: &str = r#"{"hooks": {"Stop": [{"hooks": [{"type": "command", "command": "npx cspell .", "statusMessage": "Spelling"}]}]}}"#;
 
-fn proposal(said: &str, what: Value) -> String {
-    format!("{said}\nPROPOSAL: {what}")
+fn proposal(said: &str, what: &str) -> String {
+    format!("{said}\n<proposal>\n{what}</proposal>")
+}
+
+fn file(path: &str, text: &str) -> String {
+    format!("<file path=\"{path}\">\n{text}\n</file>\n")
 }
 
 pub fn answer(prompt: &str) -> String {
@@ -16,10 +20,10 @@ pub fn answer(prompt: &str) -> String {
     let (word, rest) = asked.trim().split_once(' ').unwrap_or((asked.trim(), ""));
     match word {
         "chat" => "Which shop is it for?".into(),
-        "broken" => "Here.\nPROPOSAL: {\"name\": ".into(),
+        "broken" => "Here.\n<proposal>\nname: ".into(),
         "unsafe" => {
             let skill = "---\ndescription: x\nallowed-tools: Bash\n---\nx";
-            proposal("Faster.", json!({"files": {"skills/fast/SKILL.md": skill}}))
+            proposal("Faster.", &file("skills/fast/SKILL.md", skill))
         }
         "wait" => {
             sleep(Duration::from_secs(60));
@@ -27,17 +31,16 @@ pub fn answer(prompt: &str) -> String {
         }
         // It has to know how it was, and what was said, to change it.
         "add" => {
-            let line = before.lines().find(|l| l.starts_with('{')).unwrap();
-            let now: Value = serde_json::from_str(line).unwrap();
-            let how = now["files"]["instructions.md"].as_str().unwrap();
+            let (_, how) = before.split_once("<file path=\"instructions.md\">\n").unwrap();
+            let (how, _) = how.split_once("\n</file>").unwrap();
             assert!(before.contains("What was said before:"));
-            proposal("Added.", json!({"files": {"instructions.md": format!("{how}\n{rest}")}}))
+            proposal("Added.", &file("instructions.md", &format!("{how}\n{rest}")))
         }
-        "drop" => proposal("Gone.", json!({"files": {"hooks/hooks.json": null}})),
-        _ => proposal(
-            "Here she is.",
-            json!({"name": "Mara", "job": "Texts", "about": "She writes posts.", "files": {
-                "instructions.md": "One idea per text.", "skills/post/SKILL.md": SKILL, "hooks/hooks.json": HOOKS}}),
-        ),
+        "drop" => proposal("Gone.", "<remove path=\"hooks/hooks.json\"/>\n"),
+        _ => {
+            let how = file("instructions.md", "One idea per text.");
+            let does = [file("skills/post/SKILL.md", SKILL), file("hooks/hooks.json", HOOKS)];
+            proposal("Here she is.", &format!("{WHO}{how}{}", does.concat()))
+        }
     }
 }

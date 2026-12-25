@@ -161,6 +161,7 @@ fn check_hooks(v: &Value) -> Res<()> {
         let mut all = Vec::new();
         for (event, groups) in events {
             for group in groups.as_array()? {
+                group.get("matcher").is_none_or(Value::is_string).then_some(())?;
                 let hooks = only(group, &["matcher", "hooks"])?.get("hooks")?.as_array()?;
                 all.extend(hooks.iter().map(|h| (event.as_str(), h)));
             }
@@ -505,6 +506,9 @@ mod tests {
             assert_eq!(refusal(HOOKS, &text), Some(Reason::AgentUnsafe), "{text}");
         }
         assert_eq!(refusal(HOOKS, r#"{"Stop": []}"#), Some(Reason::AgentInvalid));
+        // An AI made it up, and Claude Code would leave the hook out without a word.
+        let odd = r#"{"hooks": {"Stop": [{"matcher": {"tool": "Bash"}, "hooks": []}]}}"#;
+        assert_eq!(refusal(HOOKS, odd), Some(Reason::AgentInvalid));
         let allows = "console.log({ permissionDecision: 'allow' })";
         assert_eq!(refusal("hooks/guard.mjs", allows), Some(Reason::AgentUnsafe));
         // The agent can change its skills, so what a hook opens there was never approved.

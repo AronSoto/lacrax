@@ -5,6 +5,7 @@ use crate::ai::{
     truncate_text,
 };
 use serde_json::Value;
+use std::path::Path;
 
 pub fn on_event(r: &mut EventReader, e: &Value) {
     // What subagents do stays out of the conversation.
@@ -107,9 +108,20 @@ pub fn on_event(r: &mut EventReader, e: &Value) {
     }
 }
 
+/// In its copy, or in the skills of its own agent, which is next to the copies.
+fn place(folder: &str, path: &str) -> String {
+    let home = Path::new(folder).ancestors().nth(3).unwrap_or(Path::new(""));
+    let own = relative_path(&home.join("crew").to_string_lossy(), path);
+    let is_own = own != relative_path("", path);
+    match own.split_once('/').filter(|_| is_own) {
+        Some((_, skill)) if skill.starts_with("skills/") => skill.to_owned(),
+        _ => relative_path(folder, path),
+    }
+}
+
 fn describe_action(folder: &str, name: &str, e: &Value) -> (Verb, String) {
     let t = |k: &str| e[k].as_str().unwrap_or_default().to_owned();
-    let path = |k: &str| relative_path(folder, &t(k));
+    let path = |k: &str| place(folder, &t(k));
     match name {
         "Read" => (Verb::Read, path("file_path")),
         "Edit" | "MultiEdit" => (Verb::Edit, path("file_path")),
@@ -167,6 +179,20 @@ mod tests {
         for (tool, key) in [("Edit", "file_path"), ("NotebookEdit", "notebook_path")] {
             let action = describe_action("C:/copy", tool, &serde_json::json!({key: "C:/copy/a.x"}));
             assert_eq!(action, (Verb::Edit, "a.x".to_owned()), "{tool}");
+        }
+    }
+
+    #[test]
+    fn a_document_of_its_own_agent_is_named_as_in_the_agent() {
+        let folder = "C:/home/worktrees/1/a-task";
+        for (path, told) in [
+            ("C:\\home\\crew\\1\\skills\\post\\how.md", "skills/post/how.md"),
+            ("C:/home/crew/1/hooks/a.mjs", "C:/home/crew/1/hooks/a.mjs"),
+            ("C:/home/worktrees/1/a-task/skills/a.md", "skills/a.md"),
+            ("C:/skills/a.md", "C:/skills/a.md"),
+        ] {
+            let action = describe_action(folder, "Read", &json!({"file_path": path}));
+            assert_eq!(action, (Verb::Read, told.to_owned()));
         }
     }
 
