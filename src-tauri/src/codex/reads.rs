@@ -459,6 +459,18 @@ mod tests {
     }
 
     #[test]
+    #[cfg(unix)]
+    fn out_of_windows_its_shell_is_one_more_file_and_is_shown_as_it_is() {
+        let (_place, copy) = copy();
+        let shell = "C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe";
+        for shell in [shell, SHELL, "/bin/bash"] {
+            let line = format!("{shell} -Command 'rg --files'");
+            assert_eq!(script(&line), None, "{shell}");
+            assert!(!only_reads(&line, &copy, &copy, true), "{shell}");
+        }
+    }
+
+    #[test]
     #[cfg(windows)]
     fn the_person_reads_what_runs_and_not_the_shell() {
         let of = |rest: &str| script(&format!("{SHELL} {rest}"));
@@ -612,22 +624,10 @@ mod tests {
     }
 
     #[test]
-    #[cfg(unix)]
-    fn out_of_windows_its_shell_is_one_more_file_and_is_shown_as_it_is() {
-        let (_place, copy) = copy();
-        let shell = "C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe";
-        for shell in [shell, SHELL, "/bin/bash"] {
-            let line = format!("{shell} -Command 'rg --files'");
-            assert_eq!(script(&line), None, "{shell}");
-            assert!(!only_reads(&line, &copy, &copy, true), "{shell}");
-        }
-    }
-
-    #[test]
-    #[cfg(windows)]
     fn a_shell_that_comes_from_the_copy_is_not_trusted() {
         let (_place, copy) = copy();
-        assert!(only_reads(&format!("{SHELL} -Command 'rg --files'"), &copy, &copy, true));
+        let of_the_system = format!("{SHELL} -Command 'rg --files'");
+        assert_eq!(only_reads(&of_the_system, &copy, &copy, true), cfg!(windows));
         let own = copy.join("powershell.exe").display().to_string().replace('\\', "/");
         assert!(!only_reads(&format!("{own} -Command 'rg --files'"), &copy, &copy, true));
         assert!(!only_reads("powershell.exe -Command 'rg --files'", &copy, &copy, true));

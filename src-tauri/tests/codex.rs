@@ -13,9 +13,6 @@ use lacrax_lib::{
 use serde_json::Value;
 use std::{fs, path::Path, thread::sleep, time::Duration};
 
-/// How a plain reading ends: only those of the PowerShell of Windows are known not to do more.
-const READING: Status = if cfg!(windows) { Status::Review } else { Status::Permission };
-
 /// A command as the person reads it. That shell is the only one that is left out.
 fn shown(command: &str) -> String {
     if cfg!(windows) { command.into() } else { format!("/bin/bash -lc '{command}'") }
@@ -117,11 +114,26 @@ fn a_denial_takes_what_to_do_instead() {
 }
 
 #[test]
+#[cfg(unix)]
+fn out_of_windows_every_reading_asks() {
+    let m = bench(4);
+    for permissions in ["", "acceptEdits"] {
+        let text = "permission cat README.md";
+        let t = m.wait_for(&ask(&m, text, permissions).id, Status::Permission);
+        assert!(!has_run(&t));
+        assert_eq!(t.decision["code"], shown("cat README.md"));
+    }
+}
+
+#[test]
+#[cfg(windows)]
 fn only_plain_readings_of_the_copy_do_not_ask() {
     let m = bench(4);
-    let t =
-        m.wait_for(&create(&m, "permission Get-Content README.md; git status --short").id, READING);
-    assert_eq!(has_run(&t), READING == Status::Review);
+    let t = m.wait_for(
+        &create(&m, "permission Get-Content README.md; git status --short").id,
+        Status::Review,
+    );
+    assert!(has_run(&t));
     for text in [
         "permission Get-Content ../../lacrax.db",
         "elsewhere Get-Content win.ini",
@@ -184,7 +196,8 @@ fn accepting_edits_is_only_that_and_planning_changes_nothing() {
         let t = m.wait_for(&ask(&m, text, "acceptEdits").id, Status::Permission);
         assert!(!has_run(&t) && !outside.exists(), "{text}");
     }
-    m.wait_for(&ask(&m, "permission Get-Content README.md", "acceptEdits").id, READING);
+    #[cfg(windows)]
+    m.wait_for(&ask(&m, "permission Get-Content README.md", "acceptEdits").id, Status::Review);
     let plan = m.wait_for(&ask(&m, "edit notes.txt", "plan").id, Status::Review);
     assert_eq!(said(&m, &plan), "Edited: false");
     assert!(!Path::new(&plan.folder).join("notes.txt").exists());
