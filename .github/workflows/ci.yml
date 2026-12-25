@@ -124,8 +124,9 @@ jobs:
       matrix:
         # a release is only for Windows, and nothing else can stop it
         system: ${{ fromJSON(inputs.clean && '["Windows"]' || '["Windows", "Linux", "macOS"]') }}
-    # not the newest Ubuntu: it is the same one of scripts/linux
-    runs-on: ${{ matrix.system == 'Windows' && 'windows-latest' || matrix.system == 'macOS' && 'macos-latest' || 'ubuntu-24.04' }}
+    # not the newest Ubuntu: it is the same one of scripts/linux. And a Mac with Intel: the installer
+    # is made for Apple Silicon, and that way both are tried
+    runs-on: ${{ matrix.system == 'Windows' && 'windows-latest' || matrix.system == 'macOS' && 'macos-26-intel' || 'ubuntu-24.04' }}
     timeout-minutes: 45
     env:
       # in doubt it compiles: only a clear "no" stops it
