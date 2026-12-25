@@ -21,6 +21,7 @@ pub enum Verb {
     Read,
     Edit,
     Write,
+    Delete,
     Run,
     Search,
     Open,

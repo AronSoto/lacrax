@@ -12,11 +12,12 @@ import {
   Pencil,
   Search,
   SquareTerminal,
+  Trash2,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { Verb } from '@lacrax/lib/api';
 import { classes } from '@lacrax/utils/classes';
-import { verbFor } from '@lacrax/utils/tasks';
+import { OF_A_FILE, verbFor } from '@lacrax/utils/tasks';
 import { fileName, isChange, lastLine, type Step, summaryOf } from '@lacrax/utils/turns';
 import styles from './ConversationAction.module.css';
 
@@ -24,6 +25,7 @@ const ICONS: Record<Verb, typeof Eye> = {
   read: Eye,
   edit: Pencil,
   write: FilePlus,
+  delete: Trash2,
   run: SquareTerminal,
   search: Search,
   open: Globe,
@@ -31,7 +33,6 @@ const ICONS: Record<Verb, typeof Eye> = {
   use: Blocks,
   propose: ListTodo,
 };
-const OF_A_FILE: Verb[] = ['read', 'edit', 'write'];
 
 // What the agent did, on what and how it ended. It opens to tell the whole of it.
 export function ConversationAction({

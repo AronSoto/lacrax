@@ -198,7 +198,7 @@ export type ModelRecord = {
 export type MessageKind = 'user' | 'text' | 'action';
 
 export type Verb =
-  'read' | 'edit' | 'write' | 'run' | 'search' | 'open' | 'delegate' | 'use' | 'propose';
+  'read' | 'edit' | 'write' | 'delete' | 'run' | 'search' | 'open' | 'delegate' | 'use' | 'propose';
 
 export type Doing = { verb: Verb; text: string };
 

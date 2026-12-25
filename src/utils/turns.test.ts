@@ -70,13 +70,16 @@ test('the summary names the files it changed and the commands it ran', async () 
     did('write', 'src/new.ts'),
     did('edit', 'src/new.ts'),
     did('edit', 'src/cart.ts'),
+    did('delete', 'src/old.ts'),
     did('run', 'npm test'),
     did('run', 'npm test'),
   ];
-  expect(summary(...work)).toBe('Wrote new.ts, edited cart.ts, ran npm test, and read 2 files');
+  expect(summary(...work)).toBe(
+    'Wrote new.ts, edited cart.ts, deleted old.ts, ran npm test, and read 2 files',
+  );
   await applyLanguage('es');
   expect(summary(...work)).toBe(
-    'Escribió new.ts, editó cart.ts, ejecutó npm test y leyó 2 archivos',
+    'Escribió new.ts, editó cart.ts, borró old.ts, ejecutó npm test y leyó 2 archivos',
   );
 });
 

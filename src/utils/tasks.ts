@@ -107,6 +107,7 @@ export const verbs = (t: T): Record<Verb, [now: string, done: string]> => ({
   read: [t`Reads`, t`Read`],
   edit: [t`Edits`, t`Edited`],
   write: [t`Writes`, t`Wrote`],
+  delete: [t`Deletes`, t`Deleted`],
   run: [t`Runs`, t`Ran`],
   search: [t`Searches`, t`Searched`],
   open: [t`Opens`, t`Opened`],
@@ -119,7 +120,7 @@ export const verbs = (t: T): Record<Verb, [now: string, done: string]> => ({
 export const verbFor = (t: T, x: Message) =>
   x.denied ? t`Asked` : verbs(t)[x.verb ?? 'use'][x.live || x.unfinished ? 0 : 1];
 
-const OF_A_FILE: Verb[] = ['read', 'edit', 'write'];
+export const OF_A_FILE: Verb[] = ['read', 'edit', 'write', 'delete'];
 
 function doingLine(t: T, { verb, text }: NonNullable<Task['doing']>) {
   const what = OF_A_FILE.includes(verb) ? text.split(/[\\/]/).pop() : text;

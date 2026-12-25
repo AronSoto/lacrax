@@ -37,7 +37,8 @@ export function turnsOf(messages: Message[], status: Status): Turn[] {
 // It happened. A command that failed did run; a file that could not be edited is as it was.
 const isDone = (m: Message) => m.kind === 'action' && !m.denied && (!m.error || m.verb === 'run');
 const isLook = (m: Message) => isDone(m) && (m.verb === 'read' || m.verb === 'search');
-export const isChange = (m: Message) => isDone(m) && (m.verb === 'edit' || m.verb === 'write');
+const CHANGES: (Verb | null)[] = ['edit', 'write', 'delete'];
+export const isChange = (m: Message) => isDone(m) && CHANGES.includes(m.verb);
 
 // What it looks at in a row goes together. What it changes or runs is never put away.
 export function blocksOf(work: Step[]): Step[][] {
@@ -59,7 +60,7 @@ export interface Words {
 }
 
 const inOrder = () => new Intl.ListFormat(currentLocale());
-const ORDER: Verb[] = ['write', 'edit', 'run', 'delegate', 'use', 'open', 'propose'];
+const ORDER: Verb[] = ['write', 'edit', 'delete', 'run', 'delegate', 'use', 'open', 'propose'];
 const NAMED = 3;
 const LONGEST = 40;
 
@@ -77,9 +78,7 @@ export function summaryOf(t: T, work: Message[]): Words[] {
   const parts: { verb: Verb; what: string; isName: boolean }[] = [];
   for (const verb of ORDER) {
     const all = verb === 'edit' ? of(verb).filter((path) => !written.has(path)) : of(verb);
-    const names = all.map((x) =>
-      verb === 'edit' || verb === 'write' ? fileName(x) : shorten(x, LONGEST),
-    );
+    const names = all.map((x) => (CHANGES.includes(verb) ? fileName(x) : shorten(x, LONGEST)));
     if (all.length) parts.push({ verb, what: named(t, names), isName: true });
   }
   const read = new Set(of('read'));

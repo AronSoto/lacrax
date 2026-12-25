@@ -1,5 +1,6 @@
 //! Codex reads with commands: those that plainly read the copy do not wait, and any doubt does.
 
+use crate::ai::{Verb, relative_path};
 use std::path::{Component, Path, PathBuf};
 
 /// The words of a command line, as Codex writes them: quoted for a shell of Unix.
@@ -308,6 +309,37 @@ const FILTERS: &[Reader] = &[
 ];
 
 impl Reader {
+    /// Each value, with what it has to be. Nothing if there is something that it does not know.
+    fn asked<'a>(&self, words: &'a [Token]) -> Option<Vec<(Takes, &'a str)>> {
+        // PowerShell takes a flag in any case, and `rg` and `git` do not: there, -C and -c differ.
+        let exact = matches!(self.names, ["rg"] | ["status", ..]);
+        let same = |a: &str, b: &str| a == b || (!exact && a.eq_ignore_ascii_case(b));
+        // With the pattern behind its flag, what goes loose is a place from the first one.
+        let is_pattern =
+            |w: &Token| matches!(w, Token::Word { text, quoted: false } if same(text, "-pattern"));
+        let mut is_first = !words.iter().any(is_pattern);
+        let (mut all, mut words) = (Vec::new(), words.iter());
+        while let Some(Token::Word { text, quoted }) = words.next() {
+            // PowerShell takes a quoted "-x" as a value. For a program, it is one more flag.
+            if text.starts_with('-') && (exact || !quoted) {
+                if self.switches.iter().any(|s| same(text, s)) {
+                    continue;
+                }
+                let (_, takes) = self.flags.iter().find(|(name, _)| same(text, name))?;
+                let Some(Token::Word { text: value, .. }) = words.next() else { return None };
+                if value.starts_with('-') {
+                    return None;
+                }
+                all.push((*takes, value.as_str()));
+            } else {
+                let (first, rest) = self.values?;
+                all.push((if is_first { first } else { rest }, text.as_str()));
+                is_first = false;
+            }
+        }
+        Some(all)
+    }
+
     fn reads(&self, words: &[Token], place: &dyn Fn(&str) -> bool) -> bool {
         let fits = |takes: Takes, text: &str| match takes {
             Text => true,
@@ -320,37 +352,7 @@ impl Reader {
             Number => text.chars().all(|c| c.is_ascii_digit()),
             Name => text.chars().all(|c| c.is_ascii_alphanumeric()),
         };
-        // PowerShell takes a flag in any case, and `rg` and `git` do not: there, -C and -c differ.
-        let exact = matches!(self.names, ["rg"] | ["status", ..]);
-        let same = |a: &str, b: &str| a == b || (!exact && a.eq_ignore_ascii_case(b));
-        // With the pattern behind its flag, what goes loose is a place from the first one.
-        let is_pattern =
-            |w: &Token| matches!(w, Token::Word { text, quoted: false } if same(text, "-pattern"));
-        let (mut loose, mut words) = (words.iter().any(is_pattern) as usize, words.iter());
-        while let Some(Token::Word { text, quoted }) = words.next() {
-            // PowerShell takes a quoted "-x" as a value. For a program, it is one more flag.
-            if text.starts_with('-') && (exact || !quoted) {
-                if self.switches.iter().any(|s| same(text, s)) {
-                    continue;
-                }
-                let flag = self.flags.iter().find(|(name, _)| same(text, name));
-                let (Some((_, takes)), Some(Token::Word { text: value, .. })) =
-                    (flag, words.next())
-                else {
-                    return false;
-                };
-                if value.starts_with('-') || !fits(*takes, value) {
-                    return false;
-                }
-            } else {
-                let Some((first, rest)) = self.values else { return false };
-                if !fits(if loose == 0 { first } else { rest }, text) {
-                    return false;
-                }
-                loose += 1;
-            }
-        }
-        true
+        self.asked(words).is_some_and(|all| all.into_iter().all(|(takes, text)| fits(takes, text)))
     }
 }
 
@@ -359,16 +361,19 @@ fn is_network(path: &str) -> bool {
     path.len() > 1 && path.bytes().take(2).all(|b| matches!(b, b'\\' | b'/'))
 }
 
-/// Whether a path stays in the copy, also when a link on its way leads somewhere else.
-pub fn is_inside(copy: &Path, from: &Path, path: &str) -> bool {
+/// Another computer, `env:` or `cert:`, or the folder of the person, that PowerShell opens.
+fn is_odd(path: &str) -> bool {
     let bytes = path.as_bytes();
     let has_drive = bytes.len() > 2 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':';
     let rest = if has_drive { &path[2..] } else { path };
-    // Another computer, `env:` or `cert:`, or the folder of the person, that PowerShell opens.
-    let is_odd = rest.contains(':') || path.starts_with('~') || is_network(path);
+    let is_other = rest.contains(':') || path.starts_with('~') || is_network(path);
+    path.is_empty() || is_other || (has_drive && !rest.starts_with(['\\', '/']))
+}
+
+/// Whether a path stays in the copy, also when a link on its way leads somewhere else.
+pub fn is_inside(copy: &Path, from: &Path, path: &str) -> bool {
     // Before the disk is touched: only looking for another computer already says who asks.
-    let is_far = is_network(&from.to_string_lossy());
-    if path.is_empty() || is_far || is_odd || (has_drive && !rest.starts_with(['\\', '/'])) {
+    if is_odd(path) || is_network(&from.to_string_lossy()) {
         return false;
     }
     let mut whole = PathBuf::new();
@@ -407,29 +412,93 @@ fn is_plain_read(script: &str, from: &Path, copy: &Path, with_git: bool) -> bool
     // PowerShell takes "[" as a pattern, which could be hiding a link.
     let place = |path: &str| !path.contains('[') && is_inside(copy, from, path);
     all.split(|t| *t == Token::End).all(|statement| {
-        statement.split(|t| *t == Token::Pipe).enumerate().all(|(i, command)| {
-            let [Token::Word { text: name, quoted: false }, rest @ ..] = command else {
-                return false;
-            };
-            let name = name.to_lowercase();
-            let says = |flags: &[&str]| {
-                rest.iter()
-                    .any(|t| matches!(t, Token::Word { text, .. } if flags.contains(&&**text)))
-            };
-            match (name.as_str(), rest) {
-                ("git", [Token::Word { text, quoted: false }, rest @ ..]) if i == 0 && with_git => {
-                    GIT.names.contains(&text.as_str()) && GIT.reads(rest, &place)
-                }
-                ("rg", rest) if i == 0 && says(&["--files", "-e", "--regexp"]) => {
-                    RG_FILES.reads(rest, &place)
-                }
-                (name, rest) => {
-                    let known = if i == 0 { SOURCES } else { FILTERS };
-                    known.iter().any(|r| r.names.contains(&name) && r.reads(rest, &place))
-                }
-            }
+        let mut commands = statement.split(|t| *t == Token::Pipe).enumerate();
+        commands.all(|(i, command)| {
+            reader_of(command, i == 0, with_git).is_some_and(|(r, rest)| r.reads(rest, &place))
         })
     })
+}
+
+/// Who would run a command, and what it is given. The first of a line opens what the rest get.
+fn reader_of(
+    command: &[Token],
+    is_first: bool,
+    with_git: bool,
+) -> Option<(&'static Reader, &[Token])> {
+    let [Token::Word { text: name, quoted: false }, rest @ ..] = command else { return None };
+    let name = name.to_lowercase();
+    let says = |flags: &[&str]| {
+        rest.iter().any(|t| matches!(t, Token::Word { text, .. } if flags.contains(&&**text)))
+    };
+    match (name.as_str(), rest) {
+        ("git", [Token::Word { text, quoted: false }, rest @ ..]) if is_first && with_git => {
+            GIT.names.contains(&text.as_str()).then_some((&GIT, rest))
+        }
+        ("rg", rest) if is_first && says(&["--files", "-e", "--regexp"]) => Some((&RG_FILES, rest)),
+        (name, rest) => {
+            let known = if is_first { SOURCES } else { FILTERS };
+            Some((known.iter().find(|r| r.names.contains(&name))?, rest))
+        }
+    }
+}
+
+/// What it only looks at, by its words alone: its copy may be gone. Empty when it is a command.
+pub fn looked_at(line: &str, from: &str, copy: &str) -> Vec<(Verb, String)> {
+    let all = script(line).and_then(|s| tokens(&s)).unwrap_or_default();
+    let name = |path: &str| name_inside(copy, from, path);
+    let place = |path: &str| name(path).is_some();
+    let look = |statement: &[Token]| {
+        let mut commands = statement.split(|t| *t == Token::Pipe);
+        let (reader, rest) = reader_of(commands.next()?, true, false)?;
+        let given = reader.asked(rest).filter(|_| reader.reads(rest, &place))?;
+        let is_plain = commands
+            .all(|c| reader_of(c, false, false).is_some_and(|(r, rest)| r.reads(rest, &place)));
+        let places = || given.iter().filter(|(takes, _)| *takes == Place).map(|(_, path)| *path);
+        Some(match reader.names[0] {
+            _ if !is_plain => return None,
+            // Between two files, it only says which one comes next.
+            "write-output" => Vec::new(),
+            "get-content" if !places().any(|path| path.contains(['*', '?'])) => {
+                places().filter_map(name).map(|name| (Verb::Read, name)).collect()
+            }
+            "get-location" => return None,
+            _ => vec![(Verb::Search, words(statement))],
+        })
+    };
+    let looks: Option<Vec<_>> = all.split(|t| *t == Token::End).map(look).collect();
+    looks.unwrap_or_default().concat()
+}
+
+/// The words of a command, one after another.
+fn words(command: &[Token]) -> String {
+    let word = |t: &Token| match t {
+        Token::Word { text, quoted: true } => format!("'{text}'"),
+        Token::Word { text, .. } => text.clone(),
+        Token::Pipe => "|".into(),
+        Token::End => ";".into(),
+    };
+    command.iter().map(word).collect::<Vec<_>>().join(" ")
+}
+
+/// How a file of the copy is called in it. Nothing for one that is not of it.
+fn name_inside(copy: &str, from: &str, path: &str) -> Option<String> {
+    if path.contains('[') || is_odd(path) {
+        return None;
+    }
+    let plain = |p: &str| p.replace('\\', "/");
+    let path = plain(path);
+    let is_whole = path.starts_with('/') || path.contains(':');
+    let whole = if is_whole { path } else { format!("{}/{path}", plain(from)) };
+    let mut parts = Vec::new();
+    for (i, part) in whole.split('/').enumerate() {
+        match part {
+            ".." => drop(parts.pop()),
+            "" | "." if i > 0 => {}
+            part => parts.push(part),
+        }
+    }
+    let whole = parts.join("/");
+    Some(relative_path(copy, &whole)).filter(|name| *name != whole)
 }
 
 #[cfg(test)]
@@ -602,6 +671,39 @@ mod tests {
         let made = link.output().unwrap();
         assert!(made.status.success());
         assert!(!reads("Get-Content link/secret.txt", &copy, &copy));
+    }
+
+    #[test]
+    fn a_reading_is_told_by_its_files_also_when_its_copy_is_gone() {
+        let told = |script: &str| {
+            looked_at(&format!("{SHELL} -Command \"{script}\""), r"C:\gone\src", r"C:\gone")
+        };
+        let read = |name: &str| (Verb::Read, name.to_owned());
+        let searched = |text: &str| (Verb::Search, text.to_owned());
+        for (script, expected) in [
+            (r"Get-Content cart.ts; gc ..\README.md", vec![read("src/cart.ts"), read("README.md")]),
+            (r"Get-Content -Raw 'c:\Gone\src\cart.ts'", vec![read("src/cart.ts")]),
+            ("cat a.ts, b.ts | Select-Object -First 5", vec![read("src/a.ts"), read("src/b.ts")]),
+            ("Write-Output '--- cart'; Get-Content cart.ts", vec![read("src/cart.ts")]),
+            ("Get-Content app/[id].ts", vec![]),
+            ("Get-Content *.ts", vec![searched("Get-Content *.ts")]),
+            ("rg -n 'total|sum' .", vec![searched("rg -n 'total|sum' .")]),
+            (
+                "gci -File | sort Name; Get-Content cart.ts",
+                vec![searched("gci -File | sort Name"), read("src/cart.ts")],
+            ),
+            // What it says is a command, or is not of its copy, is shown as it came.
+            ("git status --short; Get-Content cart.ts", vec![]),
+            ("Get-Content cart.ts | Set-Content b.ts", vec![]),
+            ("Get-Content ../../secret.txt", vec![]),
+            ("Get-Content C:/Users/ana/.ssh/id_rsa", vec![]),
+            ("Get-Content ~/.ssh/id_rsa", vec![]),
+            ("Get-Location", vec![]),
+            ("node --test", vec![]),
+        ] {
+            assert_eq!(told(script), expected, "{script}");
+        }
+        assert_eq!(looked_at("./powershell.exe -Command 'rg x'", r"C:\gone", r"C:\gone"), []);
     }
 
     #[test]
