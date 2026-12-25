@@ -2,7 +2,7 @@
 
 use super::{Engine, Event, ImageAttachment, Prompt};
 use crate::{
-    claude,
+    ai::{self, Ai},
     common::{Reason, Res, lock, now},
     db::{Status, Task, Turn},
     git,
@@ -12,9 +12,12 @@ use serde_json::Value;
 use std::{fs, path::Path};
 use uuid::Uuid;
 
-/// What Claude can look at, and how each kind is kept.
+/// What an AI can look at, and how each kind is kept.
 const IMAGES: [(&str, &str); 4] =
     [("image/png", "png"), ("image/jpeg", "jpg"), ("image/gif", "gif"), ("image/webp", "webp")];
+
+/// A window is not back at the very second: asking too early would only end the same way.
+const MARGIN: i64 = 60_000;
 
 impl Engine {
     pub fn create(&self, project: &str, p: Prompt) -> Res<Task> {
@@ -24,10 +27,10 @@ impl Engine {
         }
         let proj = self.db().project(project)?;
         let repo = Path::new(&proj.path);
-        let turn = self.prepare_turn(text, &p.images)?;
+        let turn = self.prepare_turn(p.ai, text, &p.images)?;
         let copies = self.home.join("worktrees").join(&proj.id[..8]);
         let creating = lock(&self.creating);
-        let title = claude::truncate_text(text.lines().next().unwrap_or(text).trim(), 90);
+        let title = ai::truncate_text(text.lines().next().unwrap_or(text).trim(), 90);
         let (id, short) = (Uuid::new_v4().to_string(), slug(&title));
         // A closed task keeps its place, also when the person has merged and deleted its branch.
         let taken: Vec<String> = self.db().tasks()?.into_iter().map(|t| t.folder).collect();
@@ -53,6 +56,7 @@ impl Engine {
             base,
             session: Uuid::new_v4().to_string(),
             session_started: false,
+            ai: p.ai,
             model: p.model.clone(),
             actual_model: String::new(),
             effort: p.effort.clone(),
@@ -63,6 +67,7 @@ impl Engine {
             removed: 0,
             created_at: now(),
             since: now(),
+            starts_at: 0,
             started_from: git::current_branch(repo).unwrap_or_default(),
             merged_into: String::new(),
             discarded: false,
@@ -84,6 +89,11 @@ impl Engine {
 
     /// Continues a task that waits for the person or has already ended.
     pub fn send(&self, id: &str, p: Prompt) -> Res<()> {
+        self.send_at(id, p, 0)
+    }
+
+    /// The same, but in the queue until that moment.
+    fn send_at(&self, id: &str, p: Prompt, starts_at: i64) -> Res<()> {
         let _copies = self.lock_copies();
         let t = self.db().task(id)?;
         if t.status.is_open() {
@@ -93,9 +103,8 @@ impl Engine {
             return Err(Reason::WorkDiscarded.into());
         }
         let (mut text, mut images) = (p.text.trim().to_owned(), p.images);
-        if !t.session_started {
+        if let Some(before) = self.unread(&t)? {
             // Its agent never got to read what it was asked for: both go together.
-            let before = self.last_turn(id)?;
             text = format!("{}\n\n{text}", before.instruction).trim().to_owned();
             images.splice(0..0, self.images_of(&before));
         }
@@ -105,11 +114,12 @@ impl Engine {
         // Before `step`: in a large project it takes a while, and the watcher goes on.
         self.restore_copy(&t)?;
         let _step = self.lock_step();
-        let turn = self.prepare_turn(&text, &images)?;
+        let turn = self.prepare_turn(t.ai, &text, &images)?;
         {
             let db = self.db();
             db.set_options(id, &p.model, &p.effort, valid_mode(&p.permissions)?)?;
             db.create_turn(id, &turn)?;
+            db.set_start(id, starts_at)?;
             db.set_status(id, Status::Queued, &Value::Null)?;
             // Whatever it does now is not there yet.
             db.set_merged(id, "")?;
@@ -123,13 +133,33 @@ impl Engine {
 
     /// If the person wrote nothing the agent reads `otherwise`, which comes in their language.
     pub fn resume(&self, id: &str, mut p: Prompt, otherwise: &str) -> Res<()> {
-        if p.text.trim().is_empty() && self.db().task(id)?.session_started {
+        let t = self.db().task(id)?;
+        if p.text.trim().is_empty() && self.unread(&t)?.is_none() {
             p.text = otherwise.into();
         }
         self.send(id, p)
     }
 
-    /// Those of a turn, as they were kept for Claude. One that is gone is not worth stopping for.
+    /// The last message, if its agent never opened: it was in the queue, or it could not start.
+    fn unread(&self, t: &Task) -> Res<Option<Turn>> {
+        let last = self.last_turn(&t.id)?;
+        Ok((!t.session_started || last.pid == 0).then_some(last))
+    }
+
+    /// Goes on by itself when the window of the plan that ran out is back, at the time it says.
+    pub fn wait_for_limit(&self, id: &str, mut p: Prompt, otherwise: &str) -> Res<()> {
+        let t = self.db().task(id)?;
+        let resets_at = t.decision["limit"]["resets_at"].as_i64().unwrap_or(0);
+        if t.status != Status::Limit || resets_at == 0 {
+            return Err(Reason::RequestGone.into());
+        }
+        if p.text.trim().is_empty() && self.unread(&t)?.is_none() {
+            p.text = otherwise.into();
+        }
+        self.send_at(id, p, resets_at + MARGIN)
+    }
+
+    /// Those of a turn, as they were kept for its AI. One that is gone is not worth stopping for.
     fn images_of(&self, turn: &Turn) -> Vec<ImageAttachment> {
         let folder = self.run(&turn.id).join("attachments");
         let read = |n: u32| {
@@ -141,8 +171,8 @@ impl Engine {
         (1..=turn.images).filter_map(read).collect()
     }
 
-    /// Writes to disk what Claude will receive.
-    fn prepare_turn(&self, text: &str, images: &[ImageAttachment]) -> Res<Turn> {
+    /// Writes to disk what its AI will receive.
+    fn prepare_turn(&self, ai: Ai, text: &str, images: &[ImageAttachment]) -> Res<Turn> {
         let id = Uuid::new_v4().to_string();
         let run = self.run(&id);
         let failed = |e: std::io::Error| Reason::PromptNotSaved.with(e);
@@ -151,14 +181,20 @@ impl Engine {
         if !images.is_empty() {
             let dir = run.join("attachments");
             fs::create_dir_all(&dir).map_err(failed)?;
-            full.push_str("\n\nAttached images (open them to see them):");
+            // Codex gets them with the message, and Claude has to open them.
+            let is_told = ai == Ai::Claude;
+            if is_told {
+                full.push_str("\n\nAttached images (open them to see them):");
+            }
             for (i, image) in images.iter().enumerate() {
                 let known = IMAGES.iter().find(|(mime, _)| *mime == image.mime);
                 let (_, ext) = known.ok_or(Reason::ImageType)?;
                 let path = dir.join(format!("{}.{ext}", i + 1));
                 let data = BASE64_STANDARD.decode(&image.data).map_err(|_| Reason::ImageDamaged)?;
                 fs::write(&path, data).map_err(failed)?;
-                full.push_str(&format!("\n- {}", path.display()));
+                if is_told {
+                    full.push_str(&format!("\n- {}", path.display()));
+                }
             }
         }
         fs::write(run.join("instruction.txt"), full).map_err(failed)?;

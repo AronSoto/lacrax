@@ -12,6 +12,7 @@ const STATUSES: Status[] = [
   'question',
   'review',
   'stopped',
+  'limit',
   'done',
   'cancelled',
 ];
@@ -19,7 +20,7 @@ const STATUSES: Status[] = [
 test('every status needs the person, works or is closed', () => {
   const those = (is: (x: ReturnType<typeof task>) => boolean) =>
     STATUSES.filter((status) => is(task(status)));
-  expect(those(needsYou)).toEqual(['permission', 'question', 'review', 'stopped']);
+  expect(those(needsYou)).toEqual(['permission', 'question', 'review', 'stopped', 'limit']);
   expect(those(isActive)).toEqual(['queued', 'running', 'permission']);
   expect(those(isClosed)).toEqual(['done', 'cancelled']);
 });
@@ -30,6 +31,8 @@ test('a model is named as people know it', () => {
   expect(name('claude-opus-5-6')).toBe('Opus 5.6');
   expect(name('claude-haiku-4-5-20251001')).toBe('Haiku 4.5');
   expect(name('claude-sonnet-6-20270101')).toBe('Sonnet 6');
+  expect(name('gpt-5.6-luna')).toBe('GPT-5.6-Luna');
+  expect(name('', 'gpt-6-luna')).toBe('GPT-6-Luna');
   expect(name('')).toBe('Opus');
   expect(name('some-other-model')).toBe('some-other-model');
   expect(name('', '')).toBe('Default');

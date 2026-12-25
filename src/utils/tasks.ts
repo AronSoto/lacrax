@@ -1,5 +1,7 @@
 import type { Decision, Message, Prompt, RequestKind, Status, Task, Verb } from '@lacrax/lib/api';
 import type { T } from '@lacrax/lib/i18n';
+import { aiNames } from './ais';
+import { formatMoment } from './format';
 
 export const permissionModes = (t: T) =>
   [
@@ -15,14 +17,18 @@ export const statusLabels = (t: T): Record<Status, string> => ({
   question: t`Question`,
   review: t`Review`,
   stopped: t`Stopped`,
+  limit: t`Limit reached`,
   done: t`Done`,
   cancelled: t`Cancelled`,
 });
 
 export const needsYou = (t: Task) =>
-  ['permission', 'question', 'review', 'stopped'].includes(t.status);
+  ['permission', 'question', 'review', 'stopped', 'limit'].includes(t.status);
 
 export const isActive = (t: Task) => ['queued', 'running', 'permission'].includes(t.status);
+
+// In the queue until its AI has plan left again.
+export const waitsForLimit = (t: Task) => t.status === 'queued' && t.starts_at > 0;
 
 // Its agent is alive: at work, or waiting for a permission.
 export const hasAgent = (t: Task) => t.status === 'running' || t.status === 'permission';
@@ -46,9 +52,12 @@ export function fileList(t: T, files: string[]) {
   return more > 0 ? t`${named} and ${more} more` : named;
 }
 
-export const emptyPrompt = (o: Pick<Prompt, 'model' | 'effort' | 'permissions'>): Prompt => ({
+export const emptyPrompt = (
+  o: Pick<Prompt, 'ai' | 'model' | 'effort' | 'permissions'>,
+): Prompt => ({
   text: '',
   images: [],
+  ai: o.ai,
   model: o.model,
   effort: o.effort,
   permissions: o.permissions,
@@ -60,20 +69,28 @@ export const joinPrompts = (before: Prompt, after: Prompt): Prompt => ({
   images: [...before.images, ...after.images],
 });
 
-// "claude-haiku-4-5-20251001" becomes "Haiku 4.5".
+// "claude-haiku-4-5-20251001" becomes "Haiku 4.5", and "gpt-6-luna", "GPT-6-Luna".
 export function modelLabel(model: string) {
+  if (model.startsWith('gpt-'))
+    return `GPT${model.slice(3).replace(/-[a-z]/g, (x) => x.toUpperCase())}`;
   const p = /^claude-([a-z]+)-(\d+)(?:-(\d{1,2}))?(?!\d)/.exec(model);
   return p ? `${p[1]![0]!.toUpperCase()}${p[1]!.slice(1)} ${p[2]}${p[3] ? '.' + p[3] : ''}` : model;
 }
 
 // What answered or, before it does, what it was asked for: "opus" becomes "Opus".
-export const modelName = (t: T, { model, actual_model }: Task) =>
-  modelLabel(actual_model) || `${model.slice(0, 1).toUpperCase()}${model.slice(1)}` || t`Default`;
+export function modelName(t: T, { model, actual_model }: Task) {
+  const asked = modelLabel(model);
+  return (
+    modelLabel(actual_model) || `${asked.slice(0, 1).toUpperCase()}${asked.slice(1)}` || t`Default`
+  );
+}
 
 const requests = (t: T): Record<RequestKind, string> => ({
   command: t`Wants to run a command`,
   edit: t`Wants to edit a file`,
   write: t`Wants to write a file`,
+  delete: t`Wants to delete a file`,
+  changes: t`Wants to change several files`,
   read: t`Wants to read a file`,
   web_page: t`Wants to open a web page`,
   web_search: t`Wants to search the web`,
@@ -82,7 +99,8 @@ const requests = (t: T): Record<RequestKind, string> => ({
 });
 export const requestTitle = (t: T, d: Decision) => requests(t)[d.kind ?? 'tool'];
 
-export const isEdit = (d: Decision) => d.kind === 'edit' || d.kind === 'write';
+const EDITS: (RequestKind | undefined)[] = ['edit', 'write', 'delete', 'changes'];
+export const isEdit = (d: Decision) => EDITS.includes(d.kind);
 
 // Present tense while it runs, past once done.
 const verbs = (t: T): Record<Verb, [now: string, done: string]> => ({
@@ -119,10 +137,18 @@ export function taskLine(t: T, x: Task, project: string): string {
       return t`To review in ${project}`;
     case 'stopped':
       return t`Stopped in ${project}`;
+    case 'limit': {
+      const name = aiNames[x.ai];
+      return t`Limit reached on ${name}`;
+    }
     case 'running':
       return x.doing ? doingLine(t, x.doing) : t`Thinking…`;
-    case 'queued':
-      return t`Waits its turn in ${project}`;
+    case 'queued': {
+      const [name, moment] = [aiNames[x.ai], formatMoment(x.starts_at)];
+      return waitsForLimit(x)
+        ? t`Waits for ${name} until ${moment}`
+        : t`Waits its turn in ${project}`;
+    }
     case 'done':
     case 'cancelled': {
       const { merged_into } = x;

@@ -3,10 +3,12 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, test, vi } from 'vitest';
 import type { AppState, Decision, Message, Task, TrayWords } from '@lacrax/lib/api';
 import {
-  account,
   backend,
+  claude,
   failure,
+  missing,
   permission,
+  programs,
   pullCheck,
   settings,
   state,
@@ -52,10 +54,9 @@ test('with no projects, the first step is adding one', async () => {
   expect(screen.getByText('Add your first project')).toBeTruthy();
 });
 
-test('without Claude Code, it says so before anything else', async () => {
-  const error = { reason: 'claude_missing', detail: '' };
-  await open({ claude_info: { path: '', version: '', error } });
-  expect(await screen.findByText('Claude Code is missing')).toBeTruthy();
+test('without any AI, it says so before anything else', async () => {
+  await open({ program_info: programs({ claude: missing('claude_missing') }) });
+  expect(await screen.findByText('An AI is missing')).toBeTruthy();
 });
 
 test('what waits longest for the person comes first', async () => {
@@ -866,13 +867,13 @@ test('a click on a notice opens its task', async () => {
 });
 
 const limits = [
-  { kind: 'session', scope: '', used: 62, resets_at: Date.now() + 3600000 },
-  { kind: 'weekly_all', scope: '', used: 20, resets_at: Date.now() + 90000000 },
+  { kind: 'session', scope: '', used: 62, resets_at: Date.now() + 3600000, days: 0 },
+  { kind: 'weekly_all', scope: '', used: 20, resets_at: Date.now() + 90000000, days: 0 },
 ];
 
 test('the foot of the sidebar says what is left of Claude, and opens its page', async () => {
   const { person, rust } = await open({
-    load_state: state([task('review')], { account: account(), limits }),
+    load_state: state([task('review')], { accounts: [claude({}, limits)] }),
   });
   expect(rust.asked('refresh_account')).toHaveLength(1);
   // The window that ends first, and not the week.
@@ -893,16 +894,16 @@ test('each model says how it did with what the person approved', async () => {
     { model: 'claude-opus-5-5', tasks: 2, first_try: 1 },
     { model: 'claude-opus-5-5-20261001', tasks: 3, first_try: 3 },
   ];
-  const { person } = await open({ load_state: state([], { account: account() }), model_records });
+  const { person } = await open({ load_state: state([], { accounts: [claude()] }), model_records });
   await person.click(screen.getByRole('button', { name: /^Claude/ }));
   expect((await screen.findByRole('row', { name: /Opus 5\.5/ })).textContent).toMatch(/54 of 5$/);
   expect(screen.getByRole('row', { name: /Haiku 4\.5/ }).textContent).toContain('None yet');
 });
 
 test('without a session, Claude Code opens its own sign-in, and coming back checks it', async () => {
-  const signedOut = account({ signed_in: false, email: '', plan: '' });
+  const signedOut = claude({ signed_in: false, email: '', plan: '' });
   const { person, rust } = await open({
-    load_state: state([task('review')], { account: signedOut }),
+    load_state: state([task('review')], { accounts: [signedOut] }),
   });
   await person.click(screen.getByRole('button', { name: /Claude.*Sign in/ }));
   await person.click(screen.getByRole('button', { name: 'Sign in' }));

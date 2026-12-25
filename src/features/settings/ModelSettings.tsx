@@ -1,7 +1,8 @@
 import { useT } from '@verbaly/react';
 import { useApp } from '@lacrax/app/context';
+import { AiOrb } from '@lacrax/components/AiOrb';
 import { Select } from '@lacrax/components/ui/Select';
-import { effortFor, effortsOf, modelsOf } from '@lacrax/utils/ais';
+import { aiNames, canWork, effortFor, effortsOf, modelsOf } from '@lacrax/utils/ais';
 import { SettingRow } from './SettingRow';
 import styles from './ModelSettings.module.css';
 
@@ -11,26 +12,39 @@ export function ModelSettings() {
   const app = useApp();
   const t = useT();
   const { model, effort, max_running } = app.settings;
+  const own = app.ais.find((ai) => ai.id === app.settings.ai) ?? app.ais[0]!;
+  const offered = app.ais.filter((ai) => ai === own || canWork(ai));
   return (
     <>
       <fieldset className={styles.models}>
         <legend>{t`Model for new tasks`}</legend>
-        {modelsOf(t, app.account).map((x) => (
-          <label key={x.id}>
-            <input
-              type="radio"
-              name="model"
-              checked={model === x.id}
-              onChange={() =>
-                app.updateSettings({ model: x.id, effort: effortFor(t, app.account, x.id, effort) })
-              }
-            />
-            <span>
-              <b>{x.name}</b>
-              <br />
-              <span className="muted">{x.note}</span>
-            </span>
-          </label>
+        {offered.map((ai) => (
+          <div key={ai.id} role="group" aria-label={aiNames[ai.id]}>
+            {offered.length > 1 && (
+              <div className={styles.ai} aria-hidden>
+                <AiOrb ai={ai.id} />
+                {aiNames[ai.id]}
+              </div>
+            )}
+            {modelsOf(t, ai).map((x) => (
+              <label key={x.id}>
+                <input
+                  type="radio"
+                  name="model"
+                  checked={ai === own && model === x.id}
+                  onChange={() => {
+                    const kept = effortFor(t, ai, x.id, effort);
+                    app.updateSettings({ ai: ai.id, model: x.id, effort: kept });
+                  }}
+                />
+                <span>
+                  <b>{x.name}</b>
+                  <br />
+                  <span className="muted">{x.note}</span>
+                </span>
+              </label>
+            ))}
+          </div>
         ))}
       </fieldset>
       <SettingRow
@@ -39,7 +53,7 @@ export function ModelSettings() {
       >
         <Select
           aria-label={t`Effort`}
-          options={effortsOf(t, app.account, model)}
+          options={effortsOf(t, own, model)}
           value={effort}
           onChange={(e) => app.updateSettings({ effort: e.target.value })}
         />

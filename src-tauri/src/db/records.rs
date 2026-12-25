@@ -1,6 +1,6 @@
 //! What the history keeps, as the rest of Lacrax and the window see it.
 
-use crate::claude::Doing;
+use crate::ai::{Ai, Doing};
 use serde::{Deserialize, Serialize};
 
 #[derive(Serialize, Clone, Debug)]
@@ -21,6 +21,8 @@ pub enum Status {
     Question,
     Review,
     Stopped,
+    /// Its AI ran out of plan halfway.
+    Limit,
     Done,
     Cancelled,
 }
@@ -52,6 +54,8 @@ pub struct Task {
     pub base: String,
     pub session: String,
     pub session_started: bool,
+    /// Who does it, from its first instruction to the last.
+    pub ai: Ai,
     pub model: String,
     pub actual_model: String,
     pub effort: String,
@@ -64,6 +68,8 @@ pub struct Task {
     pub created_at: i64,
     /// When it entered this status.
     pub since: i64,
+    /// In the queue, it does not start before this moment: its AI has no plan left until then.
+    pub starts_at: i64,
     /// The branch that the person had open when it was created.
     pub started_from: String,
     /// The branch of the person that already has its work, if there is one.
@@ -96,6 +102,8 @@ pub struct Settings {
     pub theme: String,
     pub language: String,
     pub density: String,
+    /// Who does the new tasks. The model and the effort are its own.
+    pub ai: Ai,
     pub model: String,
     pub effort: String,
     pub permissions: String,
@@ -103,6 +111,7 @@ pub struct Settings {
     pub permission_hours: u64,
     pub editor: String,
     pub claude: String,
+    pub codex: String,
     /// GitHub CLI, when it is not where it is looked for.
     pub gh: String,
     pub notify_decision: bool,
@@ -123,6 +132,7 @@ impl Default for Settings {
             theme: "dark".into(),
             language: "system".into(),
             density: "comfortable".into(),
+            ai: Ai::Claude,
             model: "opus".into(),
             effort: String::new(),
             permissions: "default".into(),
@@ -130,6 +140,7 @@ impl Default for Settings {
             permission_hours: 24,
             editor: "code".into(),
             claude: String::new(),
+            codex: String::new(),
             gh: String::new(),
             notify_decision: true,
             notify_done: true,
@@ -158,4 +169,18 @@ pub struct ModelRecord {
 pub struct AllowedCommand {
     pub project: String,
     pub command: String,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_settings_of_a_newer_lacrax_are_not_lost_for_one_ai() {
+        let read = |text: &str| serde_json::from_str::<Settings>(text).unwrap();
+        let newer = read(r#"{"theme": "light", "ai": "gemini"}"#);
+        assert_eq!((newer.theme.as_str(), newer.ai), ("light", Ai::Claude));
+        assert_eq!(read(r#"{"ai": "codex"}"#).ai, Ai::Codex);
+        assert_eq!(read("{}").ai, Ai::Claude, "those of before there were two");
+    }
 }

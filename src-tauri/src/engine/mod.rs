@@ -1,7 +1,8 @@
 //! Creates tasks, watches their processes and decides their status. Knows nothing of the window.
 
 use crate::{
-    claude::{self, Account, Limit, permissions},
+    ai::{self, Account, Ai, Limit, permissions},
+    claude,
     common::{Log, Problem, Reason, Res, lock},
     db::{Db, Project, Settings, Status, Task, Turn},
     git,
@@ -36,7 +37,7 @@ pub enum Event {
     Tasks,
     /// There is something new in this task's conversation.
     Conversation(String),
-    /// Whose Claude it is, or what is left of its plan.
+    /// Whose account an AI works with, or what is left of its plan.
     Account,
     Notice(Notice),
     /// What this task asked for no longer waits: a notice of it would be old.
@@ -53,9 +54,17 @@ pub struct Notice {
     pub title: String,
     /// The name of its project.
     pub project: String,
+    pub ai: Ai,
     pub status: Status,
     #[cfg_attr(test, ts(type = "Decision | null"))]
     pub decision: Value,
+}
+
+/// The window of the plan that ran out, and when it is back.
+#[derive(Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct SpentLimit {
+    pub limit: Limit,
 }
 
 /// What a finished task shows until the person closes it.
@@ -78,6 +87,8 @@ pub struct ImageAttachment {
 pub struct Prompt {
     pub text: String,
     pub images: Vec<ImageAttachment>,
+    /// Only for a new task: one that goes on keeps its own.
+    pub ai: Ai,
     pub model: String,
     pub effort: String,
     pub permissions: String,
@@ -90,14 +101,21 @@ pub struct AppState {
     pub tasks: Vec<Task>,
     pub settings: Settings,
     pub allowed: Vec<crate::db::AllowedCommand>,
-    /// As Claude last said it.
-    pub account: Option<Account>,
-    pub limits: Vec<Limit>,
+    pub accounts: Vec<AiAccount>,
     /// What this version brings, until the person has seen it.
     pub news: Option<News>,
     /// The task that was open when an update closed the window.
     pub reopen: Option<String>,
     pub version: &'static str,
+}
+
+/// As each AI last said it.
+#[derive(Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct AiAccount {
+    pub ai: Ai,
+    pub account: Option<Account>,
+    pub limits: Vec<Limit>,
 }
 
 /// What a version brings: for the first time it opens.
@@ -175,18 +193,21 @@ impl Engine {
         self.home.join("runs").join(turn)
     }
 
-    pub fn claude(&self) -> Res<PathBuf> {
-        let chosen = self.db().settings().claude;
-        claude::locate(&chosen)
+    pub fn program(&self, ai: Ai) -> Res<PathBuf> {
+        let settings = self.db().settings();
+        ai.locate(match ai {
+            Ai::Claude => &settings.claude,
+            Ai::Codex => &settings.codex,
+        })
     }
 
-    /// Asks Claude for the account, its models and what is left of the plan.
-    pub fn refresh_account(&self) -> Res<()> {
-        let (account, limits) = claude::account(&self.claude()?, &self.home)?;
+    /// Asks an AI for the account, its models and what is left of the plan.
+    pub fn refresh_account(&self, ai: Ai) -> Res<()> {
+        let (account, limits) = ai.account(&self.program(ai)?, &self.home)?;
         {
             let db = self.db();
-            db.set_data("account", &account)?;
-            db.set_data("limits", &limits)?;
+            db.set_data(kept(ai, "account"), &account)?;
+            db.set_data(kept(ai, "limits"), &limits)?;
         }
         (self.notify)(Event::Account);
         Ok(())
@@ -203,8 +224,13 @@ impl Engine {
             tasks,
             settings: db.settings(),
             allowed: db.allowed()?,
-            account: db.data("account"),
-            limits: db.data("limits").unwrap_or_default(),
+            accounts: Ai::ALL
+                .map(|ai| AiAccount {
+                    ai,
+                    account: db.data(kept(ai, "account")),
+                    limits: db.data(kept(ai, "limits")).unwrap_or_default(),
+                })
+                .into(),
             news: db.data::<News>("news").and_then(|n| n.of(env!("CARGO_PKG_VERSION"))),
             reopen: self.reopen.clone(),
             version: env!("CARGO_PKG_VERSION"),
@@ -289,7 +315,7 @@ impl Engine {
             return Ok(());
         }
         let turn = self.last_turn(id)?;
-        claude::stop(turn.pid, turn.started_at);
+        ai::stop(turn.pid, turn.started_at);
         self.finish_turn(&t, &turn, Status::Stopped, json!(Problem::from(Reason::StoppedByPerson)))
     }
 
@@ -321,16 +347,25 @@ impl Engine {
     /// Claude sessions opened outside Lacrax.
     pub fn external_sessions(&self) -> Res<Vec<claude::ExternalSession>> {
         let own: Vec<String> = self.db().tasks()?.into_iter().map(|t| t.session).collect();
-        Ok(claude::external_sessions(&self.claude()?)?
+        Ok(claude::external_sessions(&self.program(Ai::Claude)?)?
             .into_iter()
             .filter(|s| is_elsewhere(s, &own, &self.home))
             .collect())
     }
 }
 
+/// Where the history keeps what an AI said. Claude, which was alone, has the plain names.
+fn kept(ai: Ai, what: &'static str) -> &'static str {
+    match (ai, what) {
+        (Ai::Codex, "account") => "codex_account",
+        (Ai::Codex, _) => "codex_limits",
+        (Ai::Claude, what) => what,
+    }
+}
+
 /// Neither a task of Lacrax nor the Claude it asks for the account, which runs in its folder.
 fn is_elsewhere(s: &claude::ExternalSession, own: &[String], home: &Path) -> bool {
-    !own.contains(&s.session) && claude::relative_path(&home.to_string_lossy(), &s.folder) != "."
+    !own.contains(&s.session) && ai::relative_path(&home.to_string_lossy(), &s.folder) != "."
 }
 
 #[cfg(test)]

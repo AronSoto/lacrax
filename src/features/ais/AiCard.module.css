@@ -1,0 +1,26 @@
+.card {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border-radius: var(--radius-l);
+  background: var(--panel);
+  box-shadow: var(--shadow-s);
+}
+.card header,
+.card footer {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  min-width: 0;
+}
+.card h3 {
+  font-size: var(--text-l);
+  font-weight: 600;
+}
+.plan {
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  font-size: var(--text-s);
+}

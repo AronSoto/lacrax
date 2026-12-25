@@ -5,6 +5,7 @@ import { useApp } from '@lacrax/app/context';
 import { Button } from '@lacrax/components/ui/Button';
 import { useLoad } from '@lacrax/hooks/useLoad';
 import { api } from '@lacrax/lib/api';
+import { type AiInfo, aiNames, canWork, isHere } from '@lacrax/utils/ais';
 import { classes } from '@lacrax/utils/classes';
 import { GITHUB_CLI, GITHUB_SIGN_IN } from '@lacrax/utils/links';
 import { explain } from '@lacrax/utils/problems';
@@ -64,6 +65,34 @@ export function ConnectionSettings() {
           )}
         </SettingRow>
       ))}
+      <h4 className={styles.projects}>{t`Your AIs`}</h4>
+      {app.ais.map((ai) => (
+        <AiConnection key={ai.id} ai={ai} />
+      ))}
     </>
+  );
+}
+
+function AiConnection({ ai }: { ai: AiInfo }) {
+  const app = useApp();
+  const t = useT();
+  const name = aiNames[ai.id];
+  const note = canWork(ai)
+    ? ai.account?.email || t`Connected`
+    : isHere(ai)
+      ? t`It is installed, without a session.`
+      : t`Not connected`;
+  return (
+    <SettingRow name={name} note={note}>
+      <Button
+        aria-label={t`See ${name} in Your AIs`}
+        onClick={() => {
+          app.showView('ais');
+          app.openDialog('');
+        }}
+      >
+        {canWork(ai) ? t`See it` : t`Connect`}
+      </Button>
+    </SettingRow>
   );
 }

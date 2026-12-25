@@ -1,8 +1,8 @@
 import { invoke } from '@tauri-apps/api/core';
 import type {
+  Ai,
   AllowedCommand,
   AppState,
-  ClaudeInfo,
   DiffLine,
   ExternalSession,
   FileChange,
@@ -11,6 +11,7 @@ import type {
   MergeCheck,
   Message,
   ModelRecord,
+  ProgramInfo,
   Project,
   ProjectRepo,
   Prompt,
@@ -27,9 +28,9 @@ export type * from './backend';
 
 export const api = {
   loadState: () => invoke<AppState>('load_state'),
-  claude: () => invoke<ClaudeInfo>('claude_info'),
-  refreshAccount: () => invoke<void>('refresh_account'),
-  signIn: () => invoke<void>('sign_in'),
+  program: (ai: Ai) => invoke<ProgramInfo>('program_info', { ai }),
+  refreshAccount: (ai: Ai) => invoke<void>('refresh_account', { ai }),
+  signIn: (ai: Ai) => invoke<void>('sign_in', { ai }),
   modelRecords: () => invoke<ModelRecord[]>('model_records'),
   addProject: (path: string) => invoke<Project>('add_project', { path }),
   create: (project: string, prompt: Prompt) => invoke<Task>('create_task', { project, prompt }),
@@ -39,6 +40,8 @@ export const api = {
   stop: (task: string) => invoke<void>('stop_task', { task }),
   resume: (task: string, prompt: Prompt, otherwise: string) =>
     invoke<void>('resume_task', { task, prompt, otherwise }),
+  waitForLimit: (task: string, prompt: Prompt, otherwise: string) =>
+    invoke<void>('wait_for_limit', { task, prompt, otherwise }),
   checkMerge: (task: string) => invoke<MergeCheck>('check_merge', { task }),
   merge: (task: string, into: string) => invoke<void>('merge_task', { task, into }),
   github: () => invoke<Github>('github_info'),

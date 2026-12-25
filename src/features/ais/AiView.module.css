@@ -13,33 +13,12 @@
   font-size: 15px;
   font-weight: 600;
 }
-.card {
+.cards {
   display: grid;
-  gap: 12px;
-  max-width: 520px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  align-items: start;
+  gap: 14px;
   margin-top: 16px;
-  padding: 16px;
-  border-radius: var(--radius-l);
-  background: var(--panel);
-  box-shadow: var(--shadow-s);
-}
-.card header,
-.card footer {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 12px;
-  min-width: 0;
-}
-.card h3 {
-  font-size: var(--text-l);
-  font-weight: 600;
-}
-.plan {
-  padding: 2px 8px;
-  border: 1px solid var(--border);
-  border-radius: 5px;
-  font-size: var(--text-s);
 }
 .table {
   margin-top: 8px;

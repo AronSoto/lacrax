@@ -1,5 +1,6 @@
 //! Stands in for Claude Code, offline and free: the first word of the prompt says what it does.
 
+mod fake_codex;
 mod fake_gh;
 
 use serde_json::{Value, json};
@@ -70,7 +71,10 @@ fn tell_the_account() {
 
 fn main() {
     let args: Vec<String> = env::args().collect();
-    // One program for the two: Claude Code is never asked for these.
+    if args.get(1).is_some_and(|a| a == "app-server") {
+        return fake_codex::run();
+    }
+    // One program for the three: Claude Code is never asked for these.
     if args.get(1).is_some_and(|a| a == "api") || args.iter().any(|a| a == "--hostname") {
         return fake_gh::run(&args);
     }
@@ -125,7 +129,18 @@ fn main() {
             text(t);
             finish(t, false);
         }
-        "error" => finish("Limit reached", true),
+        "error" => finish("Overloaded", true),
+        "limit" => {
+            let resets_at: i64 =
+                prompt.split_whitespace().nth(1).and_then(|n| n.parse().ok()).unwrap_or(1900000000);
+            say(
+                json!({"type": "rate_limit_event", "rate_limit_info": {"status": "rejected", "resetsAt": resets_at,
+                "unifiedWindows": {"five_hour": {"utilization": 1.0, "resetsAt": resets_at}}}}),
+            );
+            say(
+                json!({"type": "result", "subtype": "success", "is_error": true, "result": "You've hit your session limit"}),
+            );
+        }
         "crash" => {
             text("Started");
             print!("{{\"type\": \"assistant\", \"mess"); // cut off in the middle of a line

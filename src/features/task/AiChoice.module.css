@@ -1,0 +1,26 @@
+.choice {
+  margin-top: 14px;
+  font-weight: 500;
+}
+.all {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+  margin-top: 6px;
+}
+.one {
+  padding: 8px 10px;
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.one[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 1px var(--field);
+}
+.one b,
+.one small {
+  display: block;
+  font-weight: 500;
+}
+.one small {
+  font-size: var(--text-s);
+  font-weight: 400;
+}

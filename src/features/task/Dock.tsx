@@ -1,7 +1,8 @@
 import { useT } from '@verbaly/react';
 import { useApp } from '@lacrax/app/context';
 import { api, type Task } from '@lacrax/lib/api';
-import { hasWork } from '@lacrax/utils/tasks';
+import { hasWork, waitsForLimit } from '@lacrax/utils/tasks';
+import { LimitTurn } from './LimitTurn';
 import { MergeOffer } from './MergeOffer';
 import { MessageTurn } from './MessageTurn';
 import { PermissionTurn } from './PermissionTurn';
@@ -25,6 +26,8 @@ export function Dock({ task }: { task: Task }) {
         <PermissionTurn key={turn} task={task} onStop={stop} />
       ) : task.status === 'question' ? (
         <QuestionTurn key={turn} task={task} />
+      ) : task.status === 'limit' || waitsForLimit(task) ? (
+        <LimitTurn key={turn} task={task} onStop={stop} />
       ) : (
         <MessageTurn task={task} onStop={stop} />
       )}

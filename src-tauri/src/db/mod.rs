@@ -1,6 +1,9 @@
 //! The history in SQLite: projects, tasks, turns and settings.
 
-use crate::common::{Problem, Reason, Res, now};
+use crate::{
+    ai::Ai,
+    common::{Problem, Reason, Res, now},
+};
 mod history;
 mod records;
 
@@ -11,7 +14,7 @@ use serde::{Serialize, de::DeserializeOwned};
 pub struct Db(Connection);
 
 const TASK_COLUMNS: &str = "id, project, title, status, decision, branch, folder, base, session, session_started, model, actual_model, \
-effort, permissions, (select coalesce(sum(tokens), 0) from turns where task = tasks.id), added, removed, created_at, since, started_from, merged_into, discarded, files, pull_request, uploaded";
+effort, permissions, (select coalesce(sum(tokens), 0) from turns where task = tasks.id), added, removed, created_at, since, started_from, merged_into, discarded, files, pull_request, uploaded, ai, starts_at";
 
 fn db_error(x: rusqlite::Error) -> Problem {
     Reason::HistoryError.with(x)
@@ -49,6 +52,8 @@ fn read_task(r: &Row) -> rusqlite::Result<Task> {
         files: r.get(22)?,
         pull_request: r.get(23)?,
         uploaded: r.get(24)?,
+        ai: Ai::from_text(&r.get::<_, String>(25)?).unwrap_or_default(),
+        starts_at: r.get(26)?,
         doing: None,
     })
 }
@@ -137,9 +142,9 @@ impl Db {
     pub fn create_task(&self, t: &Task) -> Res<()> {
         self.0
             .execute(
-                "insert into tasks (id, project, title, status, branch, folder, base, session, model, effort, permissions, created_at, since, started_from)
-                 values (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?12, ?13)",
-                params![t.id, t.project, t.title, status_text(t.status), t.branch, t.folder, t.base, t.session, t.model, t.effort, t.permissions, t.created_at, t.started_from],
+                "insert into tasks (id, project, title, status, branch, folder, base, session, model, effort, permissions, created_at, since, started_from, ai)
+                 values (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?12, ?13, ?14)",
+                params![t.id, t.project, t.title, status_text(t.status), t.branch, t.folder, t.base, t.session, t.model, t.effort, t.permissions, t.created_at, t.started_from, t.ai.as_str()],
             )
             .map_err(db_error)
             .map(drop)
@@ -186,6 +191,14 @@ impl Db {
             .map(drop)
     }
 
+    /// Until when it waits in the queue. With 0, only for its turn.
+    pub fn set_start(&self, id: &str, starts_at: i64) -> Res<()> {
+        self.0
+            .execute("update tasks set starts_at = ?2 where id = ?1", params![id, starts_at])
+            .map_err(db_error)
+            .map(drop)
+    }
+
     pub fn set_options(&self, id: &str, model: &str, effort: &str, permissions: &str) -> Res<()> {
         self.0
             .execute(
@@ -196,9 +209,18 @@ impl Db {
             .map(drop)
     }
 
-    pub fn mark_session_started(&self, id: &str, model: &str) -> Res<bool> {
+    /// `session` is empty when it was Lacrax who named it.
+    pub fn mark_session_started(&self, id: &str, model: &str, session: &str) -> Res<bool> {
+        let t = self.task(id)?;
+        let session = if session.is_empty() { &t.session } else { session };
+        if t.session_started && t.actual_model == model && t.session == session {
+            return Ok(false);
+        }
         self.0
-            .execute("update tasks set session_started = 1, actual_model = ?2 where id = ?1 and (session_started = 0 or actual_model <> ?2)", [id, model])
+            .execute(
+                "update tasks set session_started = 1, actual_model = ?2, session = ?3 where id = ?1",
+                [id, model, session],
+            )
             .map_err(db_error)
             .map(|n| n > 0)
     }

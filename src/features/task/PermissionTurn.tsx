@@ -50,6 +50,9 @@ export function PermissionTurn({ task, onStop }: { task: Task; onStop: () => voi
           {d.everywhere && (
             <p className={styles.scope}>{t`It changes every match in the file, not only one.`}</p>
           )}
+          {d.outside && (
+            <p className={styles.scope}>{t`It runs in another folder: ${d.outside}`}</p>
+          )}
           <div
             className={classes(styles.preview, 'code selectable')}
             tabIndex={0}
@@ -59,7 +62,7 @@ export function PermissionTurn({ task, onStop }: { task: Task; onStop: () => voi
             {isEdit(d)
               ? d.code?.split('\n').map((l, i) => (
                   <div key={i} className={{ '+': 'green', '-': 'red' }[l[0]!]}>
-                    {l}
+                    {l || '\u00a0'}
                   </div>
                 ))
               : d.code}

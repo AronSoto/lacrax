@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { expect, test, vi } from 'vitest';
 import { AppContext, type AppValue } from '@lacrax/app/context';
 import type { Prompt } from '@lacrax/lib/api';
-import { account, emptyPrompt } from '@lacrax/test/backend';
+import { aiInfo, emptyPrompt } from '@lacrax/test/backend';
 import { toProblem } from '@lacrax/utils/problems';
 import { Composer } from './Composer';
 
@@ -26,7 +26,7 @@ function open(only?: 'text' | 'images') {
     const [prompt, setPrompt] = useState(emptyPrompt);
     written = prompt;
     return (
-      <AppContext value={{ run, account: account() } as AppValue}>
+      <AppContext value={{ run, ais: [aiInfo()] } as unknown as AppValue}>
         <Composer
           prompt={prompt}
           onChange={setPrompt}

@@ -13,7 +13,8 @@ const task = (id, project, title, status, branch, model, minutes, counts, decisi
   title,
   status,
   branch: `lacrax/${branch}`,
-  model: 'opus',
+  ai: model.startsWith('gpt') ? 'codex' : 'claude',
+  model: model.startsWith('gpt') ? model : 'opus',
   actual_model: model,
   files: counts[0] ? 2 : 0,
   added: counts[0],
@@ -25,6 +26,7 @@ const task = (id, project, title, status, branch, model, minutes, counts, decisi
   folder: '',
   created_at: now - (minutes + 75) * MINUTE,
   since: now - minutes * MINUTE,
+  starts_at: 0,
   started_from: 'develop',
   merged_into: '',
   discarded: false,
@@ -34,6 +36,7 @@ const task = (id, project, title, status, branch, model, minutes, counts, decisi
 const OPUS = 'claude-opus-5-6';
 const SONNET = 'claude-sonnet-5-6';
 const HAIKU = 'claude-haiku-5-5';
+const LUNA = 'gpt-6-luna';
 
 const permission = {
   id: 's',
@@ -62,6 +65,9 @@ const message = (kind, text, verb = null, live = false) => ({
   live,
   unfinished: false,
 });
+
+const models = (...all) =>
+  all.map(([id, name]) => ({ id, name, note: '', efforts: ['low', 'medium', 'high'] }));
 
 export const sampleAnswers = {
   load_state: {
@@ -104,13 +110,14 @@ export const sampleAnswers = {
         [89, 12, 121000],
         review,
       ),
-      task('d', 'l', 'Compress the cover photos', 'running', 'cover-photos', HAIKU, 12, [0, 0, 0]),
+      task('d', 'l', 'Compress the cover photos', 'running', 'cover-photos', LUNA, 12, [0, 0, 0]),
       task('e', 'p', 'Export customers to Excel', 'running', 'export-to-excel', OPUS, 3, [0, 0, 0]),
     ],
     settings: {
       theme: 'dark',
       language: 'en',
       density: 'comfortable',
+      ai: 'claude',
       model: 'opus',
       effort: '',
       permissions: 'default',
@@ -118,6 +125,7 @@ export const sampleAnswers = {
       permission_hours: 24,
       editor: 'code',
       claude: '',
+      codex: '',
       gh: '',
       notify_decision: true,
       notify_done: true,
@@ -132,26 +140,42 @@ export const sampleAnswers = {
     news: null,
     reopen: null,
     version: '0.1.0',
-    account: {
-      signed_in: true,
-      email: 'someone@example.com',
-      plan: 'Max',
-      models: [
-        ['opus', 'Opus 5.5'],
-        ['sonnet', 'Sonnet 5.5'],
-        ['fable', 'Fable 5.1'],
-        ['haiku', 'Haiku 4.5'],
-      ].map(([id, name]) => ({ id, name, note: '', efforts: ['low', 'medium', 'high'] })),
-    },
-    limits: [
-      { kind: 'session', scope: '', used: 34, resets_at: now + 7200000 },
-      { kind: 'weekly_all', scope: '', used: 21, resets_at: now + 260000000 },
+    accounts: [
+      {
+        ai: 'claude',
+        account: {
+          signed_in: true,
+          email: 'someone@example.com',
+          plan: 'Max',
+          models: models(
+            ['opus', 'Opus 5.6'],
+            ['sonnet', 'Sonnet 5.6'],
+            ['fable', 'Fable 5.2'],
+            ['haiku', 'Haiku 5.5'],
+          ),
+        },
+        limits: [
+          { kind: 'session', scope: '', used: 34, resets_at: now + 7200000, days: 0 },
+          { kind: 'weekly_all', scope: '', used: 21, resets_at: now + 260000000, days: 0 },
+        ],
+      },
+      {
+        ai: 'codex',
+        account: {
+          signed_in: true,
+          email: 'someone@example.com',
+          plan: 'plus',
+          models: models([LUNA, 'GPT-6-Luna'], ['gpt-5.6-luna', 'GPT-5.6-Luna']),
+        },
+        limits: [{ kind: 'session', scope: '', used: 82, resets_at: now + 5400000, days: 0 }],
+      },
     ],
   },
-  claude_info: { path: '', version: '2.1.355', error: null },
+  program_info: { path: '', version: '2.1.355', error: null },
   model_records: [
-    { model: 'claude-opus-5-5', tasks: 13, first_try: 11 },
-    { model: 'claude-haiku-4-5-20251001', tasks: 9, first_try: 6 },
+    { model: OPUS, tasks: 13, first_try: 11 },
+    { model: HAIKU, tasks: 9, first_try: 6 },
+    { model: LUNA, tasks: 4, first_try: 3 },
   ],
   external_sessions: [],
   discard_loss: { files: 2, added: 89, kept_in: '' },
