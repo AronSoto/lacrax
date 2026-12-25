@@ -71,10 +71,10 @@ pub fn git_says(d: &Path, args: &[&str]) -> String {
 
 pub fn open_engine(dir: &Path, events: &Arc<Mutex<Vec<Event>>>) -> Engine {
     let e = events.clone();
-    Engine::new(dir.join("home"), env!("CARGO_BIN_EXE_lacrax").into(), move |x| {
-        e.lock().unwrap().push(x)
-    })
-    .unwrap()
+    // As the app does: the folder of the tests has two names on a Mac.
+    let home = lacrax_lib::common::make_home(dir.join("home"));
+    Engine::new(home, env!("CARGO_BIN_EXE_lacrax").into(), move |x| e.lock().unwrap().push(x))
+        .unwrap()
 }
 
 pub fn bench(max_running: usize) -> Bench {

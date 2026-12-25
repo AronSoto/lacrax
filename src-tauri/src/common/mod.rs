@@ -51,6 +51,14 @@ pub(crate) fn open_console(c: &mut Command) -> io::Result<()> {
     unix::open_terminal(c)
 }
 
+/// Makes the folder of Lacrax, and gives its real name: agents say that one, and it can have two.
+pub fn make_home(home: PathBuf) -> PathBuf {
+    // If it cannot be made, whoever opens what is inside tells why.
+    let _ = std::fs::create_dir_all(&home);
+    // The real name that Windows gives starts with "\\?\", and git does not take it.
+    if cfg!(windows) { home } else { home.canonicalize().unwrap_or(home) }
+}
+
 /// The first of these files, in the PATH and then where their installers leave them.
 pub fn find(names: &[&str], places: impl IntoIterator<Item = PathBuf>) -> Option<PathBuf> {
     let path = std::env::var_os("PATH").unwrap_or_default();

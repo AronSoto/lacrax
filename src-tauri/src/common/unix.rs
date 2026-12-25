@@ -128,7 +128,7 @@ fn write_script(file: &Path, c: &Command) -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::common::TestFolder;
+    use crate::common::{TestFolder, make_home};
     use std::{fs, os::unix::fs::PermissionsExt};
 
     /// A shell that says or does something of its own before it obeys.
@@ -155,6 +155,17 @@ mod tests {
         assert_eq!(of("sleep 60"), None);
         assert!(before.elapsed() < PATIENCE * 2, "Lacrax would not open");
         assert_eq!(path_of(OsStr::new("/nowhere/shell")), None);
+    }
+
+    #[test]
+    fn the_folder_of_lacrax_is_known_by_its_real_name() {
+        let folder = TestFolder::new();
+        let real = folder.canonicalize().unwrap().join("real");
+        fs::create_dir(&real).unwrap();
+        std::os::unix::fs::symlink(&real, folder.join("link")).unwrap();
+        assert_eq!(make_home(folder.join("link/home")), real.join("home"));
+        let impossible = Path::new("/dev/null/home").to_path_buf();
+        assert_eq!(make_home(impossible.clone()), impossible);
     }
 
     #[test]
