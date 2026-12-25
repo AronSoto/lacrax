@@ -14,7 +14,7 @@ Checked in the interface of Lacrax with sample data, in both themes and both lan
 - **A color never says something on its own.** The state of a task is always written next to it.
 - **Every control has a name** for assistive technology, and the page says which language it is in, so that a screen reader can choose its voice.
 - **Each part of a conversation starts with a heading** that says whose it is: yours, or of the agent or the AI that does the task.
-- **With animations turned off in Windows**, nothing slides and the spheres of the AIs stay still. The cover fades when Lacrax opens, and the circle that says something is loading keeps turning, slower.
+- **With animations turned off in Windows**, nothing slides and the spheres of the AIs stay still. The drawings that explain what an agent is stay on the moment that matters, and with animations each one moves once and says in words what it shows. The cover fades when Lacrax opens, and the circle that says something is loading keeps turning, slower.
 
 ## Known limitations
 

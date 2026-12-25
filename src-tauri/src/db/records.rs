@@ -201,6 +201,8 @@ pub struct Settings {
     pub queue_width: u32,
     /// The parts of the window that are folded. Not an enum: a new one would reset every setting.
     pub folded: Vec<String>,
+    /// What was explained already, or put away for good. Not an enum either.
+    pub seen: Vec<String>,
 }
 
 impl Default for Settings {
@@ -227,6 +229,7 @@ impl Default for Settings {
             sidebar_width: 236,
             queue_width: 340,
             folded: vec!["elsewhere".into()],
+            seen: Vec::new(),
         }
     }
 }

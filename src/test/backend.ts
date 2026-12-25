@@ -40,6 +40,7 @@ export const settings: Settings = {
   sidebar_width: 236,
   queue_width: 340,
   folded: ['elsewhere'],
+  seen: [],
 };
 
 export const task = (status: Status, change: Partial<Task> = {}): Task => ({

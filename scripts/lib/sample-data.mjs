@@ -159,6 +159,7 @@ export const sampleAnswers = {
       sidebar_width: 236,
       queue_width: 340,
       folded: ['elsewhere'],
+      seen: [],
     },
     allowed: [],
     news: null,

@@ -11,7 +11,7 @@
 }
 .all {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(164px, 1fr));
   gap: 8px;
   max-height: 176px;
   margin-top: 6px;
@@ -36,6 +36,22 @@
 .one small {
   font-size: var(--text-s);
   font-weight: 400;
+}
+.invite {
+  padding: 7px 9px;
+  border: 1px dashed var(--field);
+  box-shadow: none;
+}
+.frame {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 26%;
+  background: var(--soft);
+  box-shadow: inset 0 0 0 1px var(--border);
+  color: var(--muted);
 }
 .choice p {
   margin-top: 8px;

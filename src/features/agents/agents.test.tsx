@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { App } from '@lacrax/app/App';
@@ -10,10 +10,12 @@ import {
   claude,
   codex,
   failure,
+  missing,
   permission,
   piece,
   program,
   programs,
+  settings,
   state,
   task,
 } from '@lacrax/test/backend';
@@ -62,7 +64,8 @@ const card = async () => within(await screen.findByRole('region', { name: 'Pendi
 const dialog = (name: string) => within(screen.getByRole('dialog', { name }));
 
 test('an agent starts from what the person wants it for, and opens while it is built', async () => {
-  const { rust, person } = await open({ agents: [] }, { build_agent: 'lia' });
+  const known = { ...settings, seen: ['agents', 'agents-invitation'] };
+  const { rust, person } = await open({ agents: [], settings: known }, { build_agent: 'lia' });
   expect(side().getByText('No agents yet.')).toBeTruthy();
   await goTo(person, /^Create an agent/);
   const ask = dialog('Create an agent');
@@ -398,4 +401,99 @@ test('quitting while an agent is built says that somebody is at work', async () 
   const { rust } = await open({ tasks: [], agents: [agent({ builder: 'claude' })] });
   await rust.tell('cue', 'leaving');
   expect(await screen.findByRole('dialog', { name: '1 agent is still active' })).toBeTruthy();
+});
+
+// With none yet. What is saved in the settings is there the next time they are read.
+async function openEmpty(answers: Record<string, unknown> = {}) {
+  const accounts = [claude(), codex()];
+  const opened = await open({ agents: [], accounts }, answers);
+  opened.rust.answer('save_settings', (saved: Pick<AppState, 'settings'>) => {
+    opened.rust.answer('load_state', state([], { agents: [], accounts, ...saved }));
+  });
+  return opened;
+}
+const guide = () => within(screen.getByRole('dialog', { name: 'How agents work' }));
+const press = (person: Person, { getByRole }: Pick<typeof screen, 'getByRole'>, name: string) =>
+  person.click(getByRole('button', { name }));
+
+test('the first time, an agent is explained in three steps, and later only if it is asked', async () => {
+  const { rust, person } = await openEmpty();
+  await goTo(person, /^See how/);
+  expect(guide().getByRole('heading').textContent).toBe('An agent is your AI, working your way');
+  await press(person, guide(), 'Next');
+  // What moves is told in one sentence to who does not see it
+  expect(guide().getByRole('img').getAttribute('aria-label')).toMatch(/^You write three things/);
+  await press(person, guide(), 'Back');
+  await press(person, guide(), 'Step 3 of 3');
+  expect(guide().getByRole('heading').textContent).toBe('Nothing is applied without your yes');
+  expect(guide().queryByRole('button', { name: 'Skip' })).toBeNull();
+  await press(person, guide(), 'Create my agent');
+  const ask = dialog('Create an agent');
+  expect(document.activeElement).toBe(ask.getByRole('textbox'));
+  expect(rust.asked('save_settings')[0]).toMatchObject({ settings: { seen: ['agents'] } });
+  await press(person, ask, 'Close');
+  await goTo(person, /^See how/);
+  // What was written is still there after looking at it again
+  await person.clear(dialog('Create an agent').getByRole('textbox'));
+  await person.type(dialog('Create an agent').getByRole('textbox'), 'Writes');
+  await press(person, dialog('Create an agent'), 'See how it works');
+  await press(person, guide(), 'Skip');
+  const box = dialog('Create an agent').getByRole<HTMLTextAreaElement>('textbox');
+  expect(box.value).toBe('Writes');
+  expect(rust.asked('save_settings')).toHaveLength(1);
+});
+
+test('the sidebar invites to build the first agent until it is put away', async () => {
+  const { rust, person } = await openEmpty();
+  expect(side().getByText('Create your first agent')).toBeTruthy();
+  await press(person, side(), 'Remove this invitation');
+  expect(side().getByText('No agents yet.')).toBeTruthy();
+  const add = side().getByRole('button', { name: 'Create an agent' });
+  expect(document.activeElement).toBe(add);
+  expect(rust.asked('save_settings')[0]).toMatchObject({
+    settings: { seen: ['agents-invitation'] },
+  });
+  // Nor next to the AIs of a new task, but the way to build one is still there
+  await goTo(person, /^New task/);
+  expect(dialog('New task').queryByRole('button', { name: /^Create an agent/ })).toBeNull();
+  await press(person, dialog('New task'), 'Close');
+  await person.click(add);
+  expect(guide().getByRole('img')).toBeTruthy();
+});
+
+test('a new task offers to build the first agent next to who can do it', async () => {
+  const { person } = await open({ agents: [], accounts: [claude()] }, { program_info: programs() });
+  await goTo(person, /^New task/);
+  await person.type(dialog('New task').getByRole('textbox'), 'Write the news');
+  await person.click(dialog('New task').getByRole('button', { name: /^Create an agent/ }));
+  expect(screen.queryByRole('dialog', { name: 'New task' })).toBeNull();
+  await person.click(guide().getByRole('button', { name: 'Close' }));
+  await goTo(person, /^New task/);
+  expect(dialog('New task').getByRole<HTMLTextAreaElement>('textbox').value).toBe('Write the news');
+});
+
+test('nobody is invited to build what they could not use', async () => {
+  const only = programs({ claude: missing('claude_missing'), codex: program('0.180.0') });
+  await open({ agents: [], accounts: [codex()] }, { program_info: only });
+  await waitFor(() => expect(side().getByText('No agents yet.')).toBeTruthy());
+  cleanup();
+  // With one, also if it is not finished, there is nothing left to invite to
+  await open({ agents: [agent({ is_draft: true })] });
+  expect(side().queryByText('Create your first agent')).toBeNull();
+});
+
+test('without motion, the explanation stays on the moment that matters', async () => {
+  const moves = vi.spyOn(Element.prototype, 'animate');
+  const { person } = await openEmpty();
+  await goTo(person, /^See how/);
+  expect(moves).toHaveBeenCalled();
+  await press(person, guide(), 'Close');
+  moves.mockClear();
+  const media = { matches: true, addEventListener: () => {}, removeEventListener: () => {} };
+  vi.stubGlobal('matchMedia', () => media);
+  await goTo(person, /^Create an agent/);
+  await press(person, dialog('Create an agent'), 'See how it works');
+  await press(person, guide(), 'Step 3 of 3');
+  expect(moves).not.toHaveBeenCalled();
+  vi.unstubAllGlobals();
 });

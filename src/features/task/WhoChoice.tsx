@@ -6,18 +6,29 @@ import { Option } from '@lacrax/components/ui/Option';
 import { useLeft } from '@lacrax/hooks/useLeft';
 import { useNow } from '@lacrax/hooks/useNow';
 import type { Prompt } from '@lacrax/lib/api';
-import { askedOf, crewOf } from '@lacrax/utils/agents';
+import { askedOf, crewOf, invitesToAgents } from '@lacrax/utils/agents';
 import { type AiInfo, aiNames, canWork, choiceFor, tightest } from '@lacrax/utils/ais';
+import { classes } from '@lacrax/utils/classes';
 import styles from './WhoChoice.module.css';
 
 // Who does a new task: an AI as it comes, or an agent. With only one there is nothing to choose.
-export function WhoChoice({ prompt, onChange }: { prompt: Prompt; onChange: (p: Prompt) => void }) {
+export function WhoChoice({
+  prompt,
+  onChange,
+  onInvite,
+}: {
+  prompt: Prompt;
+  onChange: (p: Prompt) => void;
+  // To build an agent, while there is none to choose.
+  onInvite: () => void;
+}) {
   const app = useApp();
   const t = useT();
   const ready = app.ais.filter(canWork);
   // They are plugins of Claude Code: without it, nobody can be one of them.
   const crew = ready.some((ai) => ai.id === 'claude') ? crewOf(app.agents) : [];
-  if (ready.length + crew.length < 2) return null;
+  const invites = invitesToAgents(app);
+  if (ready.length + crew.length < 2 && !invites) return null;
   const chosen = app.agent(prompt.agent);
   return (
     <div className={styles.choice} role="group" aria-label={t`Who does it`}>
@@ -35,6 +46,19 @@ export function WhoChoice({ prompt, onChange }: { prompt: Prompt; onChange: (p: 
             }}
           />
         ))}
+        {invites && (
+          <Option className={classes(styles.one, styles.invite)} onClick={onInvite}>
+            <span className={styles.frame} aria-hidden>
+              <svg width={18} height={18} viewBox="8 8 104 104" fill="none">
+                <path d="M70 22H22V98H98V50" stroke="currentColor" strokeWidth={16} />
+              </svg>
+            </span>
+            <span>
+              <b>{t`Create an agent`}</b>
+              <small className="muted">{t`Your way`}</small>
+            </span>
+          </Option>
+        )}
       </Group>
       {crew.length > 0 && (
         <Group name={t`Or an agent of yours`}>

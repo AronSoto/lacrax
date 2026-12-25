@@ -90,7 +90,14 @@ export function NewTaskDialog({ onClose }: { onClose: () => void }) {
                 onChange={(e) => write({ prompt, project: e.target.value })}
               />
             </FormField>
-            <WhoChoice prompt={prompt} onChange={(next) => write({ prompt: next, project })} />
+            <WhoChoice
+              prompt={prompt}
+              onChange={(next) => write({ prompt: next, project })}
+              onInvite={() => {
+                close();
+                app.openDialog('new-agent');
+              }}
+            />
             <div className={classes(styles.prompt, 'panel')}>
               <Composer
                 tall

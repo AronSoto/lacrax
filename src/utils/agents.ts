@@ -1,6 +1,10 @@
-import type { Agent, Piece, PieceKind, Prompt, Task } from '@lacrax/lib/api';
+import type { Agent, AppState, Piece, PieceKind, Prompt, Task } from '@lacrax/lib/api';
 import type { T } from '@lacrax/lib/i18n';
-import { aiNames } from './ais';
+import { type AiInfo, aiNames, canWork } from './ais';
+
+// How the settings call what was explained once, and the invitation that was put away.
+export const EXPLAINED = 'agents';
+export const INVITATION = 'agents-invitation';
 
 // Until the AI that builds it gives it one.
 export const agentName = (t: T, agent?: Agent) => agent?.name || t`New agent`;
@@ -13,6 +17,12 @@ export const whoDoes = (
 
 // Those that can be asked for something, in the order they were created.
 export const crewOf = (agents: Agent[]) => agents.filter((a) => !a.is_draft && !a.is_gone);
+
+// Lacrax invites to build the first one. Only Claude can be one of them, so it has to be here.
+export const invitesToAgents = (app: Pick<AppState, 'agents' | 'settings'> & { ais: AiInfo[] }) =>
+  !app.agents.length &&
+  !app.settings.seen.includes(INVITATION) &&
+  app.ais.some((ai) => ai.id === 'claude' && canWork(ai));
 
 // A new task for that agent, the way it works. What was written stays.
 export const askedOf = <D extends { prompt: Prompt }>(draft: D, agent: Agent): D => {

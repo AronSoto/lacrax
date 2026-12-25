@@ -1,12 +1,14 @@
 import { useT } from '@verbaly/react';
 import { ExternalLink, Folder, History, Inbox, Plus, SlidersHorizontal } from 'lucide-react';
+import { useRef } from 'react';
 import { useApp } from '@lacrax/app/context';
 import { Face } from '@lacrax/components/Face';
 import { Button } from '@lacrax/components/ui/Button';
 import { IconButton } from '@lacrax/components/ui/IconButton';
 import { Option } from '@lacrax/components/ui/Option';
+import { AgentInvite } from '@lacrax/features/agents/AgentInvite';
 import { AiRow } from '@lacrax/features/ais/AiRow';
-import { agentName } from '@lacrax/utils/agents';
+import { agentName, invitesToAgents } from '@lacrax/utils/agents';
 import { isHere } from '@lacrax/utils/ais';
 import { classes } from '@lacrax/utils/classes';
 import { needsYou } from '@lacrax/utils/tasks';
@@ -33,6 +35,7 @@ export function Sidebar({ width }: { width: number }) {
   const waiting = app.tasks.filter(needsYou);
   const agents = app.agents.filter((agent) => !agent.is_gone);
   const newAgent = t`Create an agent`;
+  const add = useRef<HTMLButtonElement>(null);
   // With none, the first one says what is missing.
   const here = app.ais.filter(isHere);
   const ais = here.length ? here : app.ais.slice(0, 1);
@@ -70,7 +73,12 @@ export function Sidebar({ width }: { width: number }) {
         id="agents"
         name={t`Agents`}
         action={
-          <IconButton name={newAgent} title={newAgent} onClick={() => app.openDialog('new-agent')}>
+          <IconButton
+            ref={add}
+            name={newAgent}
+            title={newAgent}
+            onClick={() => app.openDialog('new-agent')}
+          >
             <Plus size={16} />
           </IconButton>
         }
@@ -97,8 +105,12 @@ export function Sidebar({ width }: { width: number }) {
             </Option>
           );
         })}
-        {!agents.length && (
-          <p className={classes(styles.none, 'muted unfolded-only')}>{t`No agents yet.`}</p>
+        {invitesToAgents(app) ? (
+          <AgentInvite onClose={() => add.current?.focus()} />
+        ) : (
+          !agents.length && (
+            <p className={classes(styles.none, 'muted unfolded-only')}>{t`No agents yet.`}</p>
+          )
         )}
       </Section>
       <Section

@@ -1,0 +1,236 @@
+/* A drawing, with places of its own. Each part is where it ends: what moves it is in playScene. */
+.scene {
+  position: relative;
+  width: 470px;
+  height: 240px;
+  line-height: 1.25;
+}
+.scene small {
+  color: var(--muted);
+}
+.scene b {
+  font-weight: 600;
+}
+.who {
+  position: absolute;
+  top: 42px;
+  left: 20px;
+  display: grid;
+  justify-items: center;
+  width: 120px;
+  text-align: center;
+}
+.picture {
+  position: relative;
+  width: 108px;
+  height: 108px;
+  border-radius: 28px;
+  background: var(--face);
+  overflow: hidden;
+}
+.picture img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+}
+.orb {
+  position: absolute;
+  inset: 27px;
+  opacity: 0;
+}
+.name {
+  grid-area: 2 / 1;
+  display: grid;
+  margin-top: 10px;
+}
+.name b {
+  font-size: 17px;
+}
+.name small {
+  font-size: var(--text-l);
+}
+.name.ai {
+  opacity: 0;
+}
+.piece,
+.box,
+.change {
+  position: absolute;
+  left: 172px;
+  width: 286px;
+  border-radius: var(--radius-l);
+  background: var(--panel);
+  box-shadow: 0 0 0 1px var(--edge);
+}
+.piece {
+  height: 54px;
+  padding: 7px 12px 0 54px;
+}
+.piece[data-part='piece0'] {
+  top: 28px;
+}
+.piece[data-part='piece1'] {
+  top: 91px;
+}
+.piece[data-part='piece2'] {
+  top: 154px;
+}
+.piece svg {
+  position: absolute;
+  top: 18px;
+  left: 19px;
+}
+.piece b {
+  display: block;
+  font-size: var(--text-xl);
+}
+.piece p {
+  font-size: var(--text-l);
+  color: var(--muted);
+  white-space: nowrap;
+}
+.button,
+.other {
+  position: absolute;
+  bottom: 13px;
+  display: grid;
+  place-items: center;
+  height: var(--control);
+  padding: 0 14px;
+  border-radius: var(--radius);
+  font-size: var(--text-l);
+  font-weight: 500;
+}
+.button {
+  background: var(--button);
+  color: var(--on-button);
+}
+
+/* What is written, over the pieces that it becomes */
+.box {
+  top: 37px;
+  height: 162px;
+  background: transparent;
+  box-shadow: none;
+}
+.box > * {
+  opacity: 0;
+}
+.box small {
+  position: absolute;
+  top: 13px;
+  left: 16px;
+  font-size: var(--text-m);
+}
+.box .button {
+  right: 12px;
+  bottom: 12px;
+}
+.line {
+  position: absolute;
+  left: 16px;
+  width: max-content;
+  border-right: 1px solid transparent;
+  font-size: var(--text-l);
+  white-space: nowrap;
+  overflow: hidden;
+}
+.line[data-part='line0'] {
+  top: 37px;
+}
+.line[data-part='line1'] {
+  top: 60px;
+}
+.line[data-part='line2'] {
+  top: 83px;
+}
+
+/* The change that waits over the pieces */
+.scene[data-step='decide'] .piece[data-part='piece0'] {
+  top: 18px;
+  height: 74px;
+}
+.scene[data-step='decide'] .piece[data-part='piece1'] {
+  top: 101px;
+}
+.scene[data-step='decide'] .piece[data-part='piece2'] {
+  top: 164px;
+}
+.applied {
+  position: absolute;
+  top: 8px;
+  right: 13px;
+  font-size: var(--text-m);
+  font-weight: 500;
+  color: var(--green);
+}
+.change {
+  top: 98px;
+  height: 131px;
+  opacity: 0;
+  box-shadow: var(--shadow-m);
+}
+.change b {
+  position: absolute;
+  top: 13px;
+  left: 16px;
+  font-size: var(--text-xl);
+}
+.change .button {
+  left: 14px;
+}
+.other {
+  left: 104px;
+}
+.corner {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  width: 15px;
+  height: 15px;
+  box-shadow: 0 0 0 3px var(--soft);
+}
+.added {
+  position: absolute;
+  top: 41px;
+  right: 0;
+  left: 0;
+  padding: 6px 16px;
+  background: var(--added-background);
+}
+.added,
+.moving {
+  font-size: var(--text-l);
+  font-weight: 500;
+  color: var(--green);
+}
+.moving {
+  position: absolute;
+  top: 0;
+  left: 0;
+  opacity: 0;
+  white-space: nowrap;
+}
+.pointer {
+  position: absolute;
+  top: 203px;
+  left: 242px;
+  width: 17px;
+  fill: var(--text);
+  stroke: var(--panel);
+  stroke-width: 1.4;
+  stroke-linejoin: round;
+  opacity: 0;
+  transform-origin: 0 0;
+}
+/* Without motion there is no before and after: it stays on the moment that matters. */
+.scene[data-still] .change {
+  opacity: 1;
+}
+.scene[data-still] :is(.new, .applied) {
+  opacity: 0;
+}
+.scene[data-still][data-step='decide'] .piece[data-part='piece0'] {
+  top: 27px;
+  height: 54px;
+}

@@ -289,6 +289,11 @@ describe.for([
     await app.press('Search tasks or actions');
     await app.write('Search tasks or actions', 'Create an agent');
     await app.key('Enter');
+    // The first time it is explained, and what is asked for comes after
+    await app.see('An agent is your AI, working your way');
+    await app.press('Next');
+    await app.see('You build it by talking');
+    await app.press('Skip');
     await app.write('What you want it for', 'Writes for the shop');
     await app.press('Build the agent');
     await app.see('Claude put this agent together. Is it right?');

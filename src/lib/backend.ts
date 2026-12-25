@@ -114,6 +114,8 @@ export type Settings = {
   queue_width: number;
   // The parts of the window that are folded. Not an enum: a new one would reset every setting.
   folded: Array<string>;
+  // What was explained already, or put away for good. Not an enum either.
+  seen: Array<string>;
 };
 
 export type AllowedCommand = { project: string; command: string };

@@ -9,11 +9,13 @@ import { IconButton } from '@lacrax/components/ui/IconButton';
 import { TextArea } from '@lacrax/components/ui/TextArea';
 import { useDraft } from '@lacrax/hooks/useDraft';
 import { api } from '@lacrax/lib/api';
+import { EXPLAINED } from '@lacrax/utils/agents';
 import { explain, type Problem, toProblem } from '@lacrax/utils/problems';
+import { AgentsGuide } from './AgentsGuide';
 import { BuilderChoice, useBuilder } from './BuilderChoice';
 import styles from './NewAgentDialog.module.css';
 
-// What the person wants it for. The rest is up to their AI, and then they talk about it.
+// What the person wants it for, explained before the first time. The rest is up to their AI.
 export function NewAgentDialog({ onClose }: { onClose: () => void }) {
   const app = useApp();
   const t = useT();
@@ -21,6 +23,10 @@ export function NewAgentDialog({ onClose }: { onClose: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Problem | null>(null);
   const { ask, ...builder } = useBuilder();
+  const { seen } = app.settings;
+  const isKnown = seen.includes(EXPLAINED);
+  const [explains, setExplains] = useState(!isKnown && !app.agents.length);
+  const know = () => isKnown || app.updateSettings({ seen: [...seen, EXPLAINED] });
   const examples = [
     [t`Support`, t`Answers the questions of customers with what our documentation says`],
     [t`Documentation`, t`Keeps the documentation up to date when the code changes`],
@@ -45,11 +51,27 @@ export function NewAgentDialog({ onClose }: { onClose: () => void }) {
     const path = await open({ directory: true, title: t`Choose the folder of the plugin` });
     if (path) await start(() => api.bringAgent(path));
   };
+  if (explains)
+    return (
+      <AgentsGuide
+        onClose={() => {
+          know();
+          onClose();
+        }}
+        onDone={() => {
+          know();
+          setExplains(false);
+        }}
+      />
+    );
   return (
     <Dialog name={t`Create an agent`} width={600} onClose={onClose}>
       <div className={styles.form}>
         <div className={styles.header}>
-          <h2>{t`Create an agent`}</h2>
+          <h2 className="grow">{t`Create an agent`}</h2>
+          <Button variant="quiet" onClick={() => setExplains(true)}>
+            {t`See how it works`}
+          </Button>
           <IconButton name={t`Close`} onClick={onClose}>
             <X size={16} />
           </IconButton>
