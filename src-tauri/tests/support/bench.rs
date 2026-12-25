@@ -17,6 +17,8 @@ use std::{
     time::{Duration, Instant},
 };
 
+// Not every file of tests uses what is in there.
+#[allow(unused_imports)]
 pub use system::*;
 
 pub struct TempFolder(pub PathBuf);
