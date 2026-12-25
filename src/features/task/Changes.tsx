@@ -52,7 +52,7 @@ export function Changes({
         <Option
           key={c.path}
           dense
-          title={c.path}
+          tip={c.path}
           aria-current={c === current}
           onClick={() => onSelect(c.path)}
         >

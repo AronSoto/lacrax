@@ -21,6 +21,7 @@ use std::{
 use uuid::Uuid;
 
 mod agents;
+mod chats;
 mod conversation;
 mod copies;
 mod helper;
@@ -210,13 +211,38 @@ impl Engine {
 
     /// Asks an AI for the account, its models and what is left of the plan.
     pub fn refresh_account(&self, ai: Ai) -> Res<()> {
-        let (account, limits) = ai.account(&self.program(ai)?, &self.home)?;
-        {
+        let (mut account, limits) = ai.account(&self.program(ai)?, &self.home)?;
+        let is_back = {
             let db = self.db();
+            let session: Session = db.data(kept(ai, "session")).unwrap_or_default();
+            // One that ended still says whose it is. What is used of its plan proves it is back.
+            account.signed_in &= session != Session::Ended || !limits.is_empty();
+            let is_back = session != Session::Open && account.signed_in;
+            if is_back {
+                db.set_data(kept(ai, "session"), &Session::Open)?;
+            }
             db.set_data(kept(ai, "account"), &account)?;
             db.set_data(kept(ai, "limits"), &limits)?;
-        }
+            is_back
+        };
         (self.notify)(Event::Account);
+        if is_back {
+            self.retry_signed_out(ai);
+        }
+        Ok(())
+    }
+
+    pub fn update_program(&self, ai: Ai) -> Res<()> {
+        ai.update(&self.program(ai)?, &self.home)
+    }
+
+    /// Its program does it, in a window of its own: Lacrax finds out when the person comes back.
+    pub fn sign_in(&self, ai: Ai) -> Res<()> {
+        ai.sign_in(&self.program(ai)?)?;
+        let db = self.db();
+        if db.data(kept(ai, "session")) == Some(Session::Ended) {
+            db.set_data(kept(ai, "session"), &Session::Opening)?;
+        }
         Ok(())
     }
 
@@ -365,10 +391,22 @@ impl Engine {
     }
 }
 
+/// Whether an AI lets anything through, as its tasks found out.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq)]
+#[serde(rename_all = "lowercase")]
+enum Session {
+    #[default]
+    Open,
+    Ended,
+    /// The person went to sign in: an account with no plan has no other way to prove it.
+    Opening,
+}
+
 /// Where the history keeps what an AI said. Claude, which was alone, has the plain names.
 fn kept(ai: Ai, what: &'static str) -> &'static str {
     match (ai, what) {
         (Ai::Codex, "account") => "codex_account",
+        (Ai::Codex, "session") => "codex_session",
         (Ai::Codex, _) => "codex_limits",
         (Ai::Claude, what) => what,
     }

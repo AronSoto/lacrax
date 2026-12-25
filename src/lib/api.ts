@@ -33,6 +33,7 @@ export const api = {
   loadState: () => invoke<AppState>('load_state'),
   program: (ai: Ai) => invoke<ProgramInfo>('program_info', { ai }),
   refreshAccount: (ai: Ai) => invoke<void>('refresh_account', { ai }),
+  updateProgram: (ai: Ai) => invoke<void>('update_program', { ai }),
   signIn: (ai: Ai) => invoke<void>('sign_in', { ai }),
   modelRecords: () => invoke<ModelRecord[]>('model_records'),
   addProject: (path: string) => invoke<Project>('add_project', { path }),
@@ -56,6 +57,9 @@ export const api = {
   saveTask: (project: string, prompt: Prompt) => invoke<void>('save_task', { project, prompt }),
   forgetSaved: (saved: string) => invoke<void>('forget_saved', { saved }),
   create: (project: string, prompt: Prompt) => invoke<Task>('create_task', { project, prompt }),
+  rename: (task: string, title: string) => invoke<void>('rename_task', { task, title }),
+  deleteTask: (task: string) => invoke<void>('delete_task', { task }),
+  openFolder: (task: string) => invoke<void>('open_folder', { task }),
   send: (task: string, prompt: Prompt) => invoke<void>('send_message', { task, prompt }),
   answer: (task: string, request: string, allow: boolean, message = '', always = false) =>
     invoke<void>('answer_permission', { task, request, allow, message, always }),

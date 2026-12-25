@@ -156,7 +156,6 @@ function AgentMenu({ agent }: { agent: Agent }) {
       <IconButton
         className={styles.more}
         name={more}
-        title={more}
         popoverTarget="agent-menu"
         aria-haspopup="dialog"
       >

@@ -65,6 +65,33 @@ impl Ai {
         }
     }
 
+    /// A few words for a conversation, by what the person wrote. Nothing: it has no subject yet.
+    pub fn title(self, program: &Path, folder: &Path, said: &str) -> Res<Option<String>> {
+        match self {
+            Self::Claude => claude::title(program, folder, said),
+            Self::Codex => codex::title(program, folder, said),
+        }
+    }
+
+    /// How many days ago it brought its version, when that is up to it.
+    pub fn age(self, program: &Path) -> Option<u32> {
+        match self {
+            Self::Claude => {
+                let brought = program.metadata().and_then(|m| m.modified()).ok()?;
+                Some((brought.elapsed().ok()?.as_secs() / 86400) as u32)
+            }
+            // Its app brings it.
+            Self::Codex => None,
+        }
+    }
+
+    pub fn update(self, program: &Path, folder: &Path) -> Res<()> {
+        match self {
+            Self::Claude => claude::update(program, folder),
+            Self::Codex => Ok(()),
+        }
+    }
+
     /// Whose account it is, its models and what is left of the plan, without spending any.
     pub fn account(self, program: &Path, folder: &Path) -> Res<(Account, Vec<Limit>)> {
         match self {
@@ -111,6 +138,14 @@ impl Ai {
             Self::Claude => claude::permissions::describe(id, &asked, worktree),
             Self::Codex => codex::describe(id, &asked, worktree),
         })
+    }
+
+    /// Its account has no session, and nothing it is asked for gets through.
+    pub fn signed_out(self) -> Reason {
+        match self {
+            Self::Claude => Reason::ClaudeSignedOut,
+            Self::Codex => Reason::CodexSignedOut,
+        }
     }
 
     /// What it said when it failed, as it came.

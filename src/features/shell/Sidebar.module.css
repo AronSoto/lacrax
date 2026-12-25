@@ -14,7 +14,15 @@
 }
 .new {
   justify-content: flex-start;
-  padding-left: 10px;
+  padding: 0 10px;
+  text-align: start;
+}
+.new[aria-current] {
+  background: var(--panel-hover);
+}
+.all {
+  font-size: var(--text-s);
+  color: var(--muted);
 }
 .aisTitle {
   padding: 0 10px 4px;

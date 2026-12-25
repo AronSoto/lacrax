@@ -10,6 +10,7 @@ import {
   claude,
   codex,
   failure,
+  message,
   missing,
   permission,
   piece,
@@ -57,6 +58,12 @@ async function open(change: Partial<AppState> = {}, answers: Record<string, unkn
   return { rust, person: userEvent.setup() };
 }
 type Person = Awaited<ReturnType<typeof open>>['person'];
+// Where a chat or a task begins
+const start = () => within(screen.getByRole('main', { name: 'Start' }));
+const chooseMara = async (person: Person) => {
+  await person.click(start().getByRole('button', { name: 'Agents' }));
+  await person.click(start().getByRole('menuitemradio', { name: /^Mara/ }));
+};
 const side = () => within(screen.getByRole('complementary'));
 const goTo = (person: Person, name: RegExp) => person.click(side().getByRole('button', { name }));
 const page = async (name: string) => within(await screen.findByRole('main', { name }));
@@ -168,7 +175,7 @@ test('its page tells its pieces, and a hook is turned off from there', async () 
   expect(await mara.findByText('One idea per text.')).toBeTruthy();
   await person.click(mara.getByRole('button', { name: 'Spelling' }));
   expect(mara.getByText('Before it says that it finished')).toBeTruthy();
-  await person.click(mara.getByRole('checkbox', { name: 'On' }));
+  await person.click(mara.getByRole('switch', { name: 'On' }));
   expect(rust.asked('turn_hook')).toEqual([{ agent: 'mara', hook: hook.hook, on: false }]);
   await person.click(mara.getByRole('button', { name: 'Edit it by hand' }));
   expect(rust.asked('open_agent_file')).toEqual([{ agent: 'mara', file: 'hooks/hooks.json' }]);
@@ -179,10 +186,12 @@ test('a task from its page is for it, with its model and what it can do', async 
   const { rust, person } = await open({ agents: [mara] }, { create_task: task('queued') });
   await goTo(person, /^Mara/);
   await person.click((await page('Mara')).getByRole('button', { name: 'New task' }));
-  const create = dialog('New task');
-  expect(create.getByRole('button', { name: /^Mara/, pressed: true })).toBeTruthy();
+  const create = start();
+  expect(create.getByRole('button', { name: 'Agent: Mara, with Haiku 4.5' })).toBeTruthy();
   await person.type(create.getByRole('textbox'), 'The news');
-  await person.click(create.getByRole('button', { name: 'Create task' }));
+  // With no project it is a chat, also with an agent.
+  await person.click(create.getByRole('button', { name: 'Send' }));
+  expect(rust.asked('create_task')[0]!.project).toBe('');
   expect(rust.asked('create_task')[0]!.prompt).toMatchObject({
     agent: 'mara',
     ai: 'claude',
@@ -194,13 +203,14 @@ test('a task from its page is for it, with its model and what it can do', async 
 test('without an agent it is the AI as it comes, and that is what is chosen', async () => {
   const mara = agent({ permissions: 'plan' });
   const { rust, person } = await open({ agents: [mara] }, { create_task: task('queued') });
-  await goTo(person, /^New task/);
-  const create = dialog('New task');
-  expect(create.getByRole('button', { name: /^Claude/, pressed: true })).toBeTruthy();
-  await person.click(create.getByRole('button', { name: /^Mara/ }));
-  await person.click(create.getByRole('button', { name: /^Codex/ }));
+  await goTo(person, /^New chat/);
+  const create = start();
+  const who = within(create.getByRole('group', { name: 'Who does it' }));
+  expect(who.getByRole('button', { name: /^Claude/, pressed: true })).toBeTruthy();
+  await chooseMara(person);
+  await person.click(who.getByRole('button', { name: /^Codex/ }));
   await person.type(create.getByRole('textbox'), 'Do it');
-  await person.click(create.getByRole('button', { name: 'Create task' }));
+  await person.click(create.getByRole('button', { name: 'Send' }));
   expect(rust.asked('create_task')[0]!.prompt).toMatchObject({
     agent: '',
     ai: 'codex',
@@ -215,17 +225,18 @@ test('an agent works with the AI that there is, and without any none is offered'
     { accounts: [off, codex()] },
     { create_task: task('queued') },
   );
-  await goTo(person, /^New task/);
-  await person.click(dialog('New task').getByRole('button', { name: /^Mara/ }));
-  await person.type(dialog('New task').getByRole('textbox'), 'The news');
-  await person.click(dialog('New task').getByRole('button', { name: 'Create task' }));
+  await goTo(person, /^New chat/);
+  await chooseMara(person);
+  await person.type(start().getByRole('textbox'), 'The news');
+  await person.click(start().getByRole('button', { name: 'Send' }));
   // Its model is of Claude: with the other one, the first that it has
   const expected = { agent: 'mara', ai: 'codex', model: 'gpt-6-luna' };
   expect(rust.asked('create_task')[0]!.prompt).toMatchObject(expected);
   cleanup();
   const nobody = await open({ accounts: [off, codex({ signed_in: false })] });
-  await goTo(nobody.person, /^New task/);
-  expect(dialog('New task').queryByRole('button', { name: /^Mara/ })).toBeNull();
+  await goTo(nobody.person, /^New chat/);
+  expect(start().queryByRole('button', { name: 'Agents' })).toBeNull();
+  expect(start().getByRole('heading', { name: 'Sign in to Claude' })).toBeTruthy();
 });
 
 const helper = piece({ kind: 'helper', name: 'Editor', file: 'agents/editor.md' });
@@ -246,27 +257,25 @@ test('what does not run with Codex is said where it is chosen, and on its page',
     expect(its.getByText(again)).toBeTruthy();
   }
   // Both are offered, and the one that leaves something out says so before it is chosen
-  await person.click(its.getByRole('button', { name: 'Model: GPT-6-Luna' }));
-  const without = 'Codex: Without its hooks or its helpers';
-  expect(await its.findByRole('group', { name: without })).toBeTruthy();
-  await person.click(its.getByRole('menuitemradio', { name: /^Haiku/ }));
-  const options = { agent: 'mara', ai: 'claude', model: 'haiku', effort: '' };
+  await person.click(its.getByRole('button', { name: 'Model: GPT-6-Luna, Light' }));
+  expect(await its.findByText('Codex: Without its hooks or its helpers')).toBeTruthy();
+  await person.click(its.getByRole('button', { name: 'Claude' }));
+  const options = { agent: 'mara', ai: 'claude', model: 'opus', effort: '' };
   expect(rust.asked('set_agent_options')[0]).toMatchObject(options);
 });
 
 test('a new task says what its agent leaves out, and only with the AI that does', async () => {
   const mara = agent({ ai: 'codex', model: 'gpt-6-luna' });
   const { person } = await open({ agents: [mara] }, { agent_page: whole });
-  await goTo(person, /^New task/);
-  const create = dialog('New task');
-  await person.click(create.getByRole('button', { name: /^Mara/ }));
+  await goTo(person, /^New chat/);
+  const create = start();
+  await chooseMara(person);
   const said = /With Codex, its hooks and its helpers do not run\.$/;
   expect(await create.findByText(said)).toBeTruthy();
-  await person.click(create.getByRole('button', { name: 'Model: GPT-6-Luna' }));
-  await person.click(create.getByRole('menuitemradio', { name: /^Haiku/ }));
+  // Without her, there is nothing to leave out.
+  await person.click(create.getByRole('button', { name: 'Claude' }));
   expect(create.queryByText(said)).toBeNull();
-  expect(create.getByRole('button', { name: /^Mara/, pressed: true })).toBeTruthy();
-  await person.click(create.getByRole('button', { name: 'Close' }));
+  expect(create.getByRole('button', { name: 'Model: Opus 5.5, High' })).toBeTruthy();
 });
 
 test('one with nothing to leave out, or with its hook off, says nothing', async () => {
@@ -281,7 +290,8 @@ test('one with nothing to leave out, or with its hook off, says nothing', async 
 
 test('who asks is said by its name, also when it was deleted', async () => {
   const tasks = [permission({ agent: 'mara' })];
-  await open({ tasks, agents: [agent({ is_gone: true })] });
+  const { person } = await open({ tasks, agents: [agent({ is_gone: true })] });
+  await goTo(person, /^Inbox/);
   expect(screen.getByText('Mara wants to run a command')).toBeTruthy();
   expect(screen.getByText('Mara with Opus 5.6, in shop, branch permission')).toBeTruthy();
   expect(side().queryByRole('button', { name: /^Mara/ })).toBeNull();
@@ -290,29 +300,29 @@ test('who asks is said by its name, also when it was deleted', async () => {
 test('a task is kept to repeat it, and brings back its words, its project and its agent', async () => {
   const projects = ['shop', 'blog'].map((id) => ({ id, name: id, path: `C:/${id}` }));
   const saved = { id: 's', name: 'The news', instruction: 'The news\nof today', project: 'blog' };
+  const first = message({ kind: 'user', text: 'Another one' });
   const { rust, person } = await open(
     { projects, saved: [{ ...saved, ai: 'claude', agent: 'mara' }] },
-    { create_task: task('queued') },
+    { create_task: task('queued'), conversation: [first, message({ text: 'Done' })] },
   );
-  await goTo(person, /^New task/);
-  const create = dialog('New task');
-  await person.type(create.getByRole('textbox'), 'Another one');
-  await person.click(create.getByRole('checkbox', { name: 'Save it to repeat it' }));
-  await person.click(create.getByRole('button', { name: 'Create task' }));
-  expect(rust.asked('save_task')[0]).toMatchObject({ project: 'shop', prompt: { agent: '' } });
+  await goTo(person, /^Inbox/);
+  await person.click(screen.getByRole('button', { name: 'Save it to repeat it' }));
+  await waitFor(() => expect(rust.asked('save_task')).toHaveLength(1));
+  expect(rust.asked('save_task')[0]).toMatchObject({
+    project: 'shop',
+    prompt: { text: 'Another one', agent: '' },
+  });
 
-  await goTo(person, /^New task/);
-  const again = dialog('New task');
+  await goTo(person, /^New chat/);
+  const again = start();
   await person.click(again.getByRole('button', { name: 'The news' }));
   expect(again.getByRole<HTMLTextAreaElement>('textbox').value).toBe('The news\nof today');
-  expect(again.getByRole('button', { name: /^Mara/, pressed: true })).toBeTruthy();
+  expect(again.getByRole('button', { name: /^Agent: Mara/ })).toBeTruthy();
   await person.click(again.getByRole('button', { name: 'Create task' }));
-  expect(rust.asked('create_task')[1]).toMatchObject({
+  expect(rust.asked('create_task')[0]).toMatchObject({
     project: 'blog',
     prompt: { agent: 'mara' },
   });
-  // It was kept already
-  expect(rust.asked('save_task')).toHaveLength(1);
 });
 
 test('what is saved can be asked for from the search, and stop being saved', async () => {
@@ -332,7 +342,7 @@ test('what is saved can be asked for from the search, and stop being saved', asy
     screen.getByRole('combobox', { name: 'Search tasks or actions' }),
     'the news{Enter}',
   );
-  const create = within(await screen.findByRole('dialog', { name: 'New task' }));
+  const create = within(await screen.findByRole('main', { name: 'Start' }));
   expect(create.getByRole<HTMLTextAreaElement>('textbox').value).toBe('Write the news');
   await person.click(create.getByRole('button', { name: 'Stop saving it' }));
   expect(rust.asked('forget_saved')).toEqual([{ saved: 's' }]);
@@ -395,9 +405,9 @@ test('a saved task for an AI takes nothing of the agent that was chosen before',
     { create_task: task('queued') },
   );
   const expected = { ai: 'codex', model: 'gpt-6-luna', agent: '', permissions: 'default' };
-  await goTo(person, /^New task/);
-  let create = dialog('New task');
-  await person.click(create.getByRole('button', { name: /^Mara/ }));
+  await goTo(person, /^New chat/);
+  let create = start();
+  await chooseMara(person);
   await person.click(create.getByRole('button', { name: 'The news' }));
   await person.click(create.getByRole('button', { name: 'Create task' }));
   expect(asked(rust)).toMatchObject(expected);
@@ -405,7 +415,7 @@ test('a saved task for an AI takes nothing of the agent that was chosen before',
   await person.keyboard('{Control>}k{/Control}');
   const search = screen.getByRole('combobox', { name: 'Search tasks or actions' });
   await person.type(search, 'the news{Enter}');
-  create = within(await screen.findByRole('dialog', { name: 'New task' }));
+  create = within(await screen.findByRole('main', { name: 'Start' }));
   await person.click(create.getByRole('button', { name: 'Create task' }));
   expect(rust.asked('create_task')).toHaveLength(2);
   expect(asked(rust)).toMatchObject(expected);
@@ -413,26 +423,14 @@ test('a saved task for an AI takes nothing of the agent that was chosen before',
 
 test('what it can do on its own stays as it was chosen when the AI changes', async () => {
   const { rust, person } = await open({ agents: [] }, { create_task: task('queued') });
-  await goTo(person, /^New task/);
-  const create = dialog('New task');
+  await goTo(person, /^New chat/);
+  const create = start();
   await person.selectOptions(create.getByRole('combobox', { name: 'Permissions' }), 'plan');
-  await person.click(create.getByRole('button', { name: /^Codex/ }));
+  const who = within(create.getByRole('group', { name: 'Who does it' }));
+  await person.click(who.getByRole('button', { name: /^Codex/ }));
   await person.type(create.getByRole('textbox'), 'Do it');
-  await person.click(create.getByRole('button', { name: 'Create task' }));
+  await person.click(create.getByRole('button', { name: 'Send' }));
   expect(asked(rust)).toMatchObject({ ai: 'codex', permissions: 'plan' });
-});
-
-test('if it cannot be kept, the task that was created is not asked for twice', async () => {
-  const answers = { create_task: task('queued'), save_task: failure('history_error') };
-  const { rust, person } = await open({}, answers);
-  await goTo(person, /^New task/);
-  const create = dialog('New task');
-  await person.type(create.getByRole('textbox'), 'Once');
-  await person.click(create.getByRole('checkbox', { name: 'Save it to repeat it' }));
-  await person.click(create.getByRole('button', { name: 'Create task' }));
-  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'New task' })).toBeNull());
-  expect((await screen.findByRole('alert')).textContent).toContain('a problem with the history');
-  expect(rust.asked('create_task')).toHaveLength(1);
 });
 
 test('what was written for an agent that is gone goes to the AI, with its own permissions', async () => {
@@ -441,15 +439,15 @@ test('what was written for an agent that is gone goes to the AI, with its own pe
     { ...only, agents: [mayEdit] },
     { create_task: task('queued') },
   );
-  await goTo(person, /^New task/);
-  await person.click(dialog('New task').getByRole('button', { name: /^Mara/ }));
-  await person.type(dialog('New task').getByRole('textbox'), 'The news');
-  await person.click(dialog('New task').getByRole('button', { name: 'Close' }));
+  await goTo(person, /^New chat/);
+  await chooseMara(person);
+  await person.type(start().getByRole('textbox'), 'The news');
+  await goTo(person, /^Inbox/);
   const agents = [{ ...mayEdit, is_gone: true }];
   rust.answer('load_state', state([task('running')], { ...only, agents }));
   await rust.tell('tasks');
-  await goTo(person, /^New task/);
-  await person.click(dialog('New task').getByRole('button', { name: 'Create task' }));
+  await goTo(person, /^New chat/);
+  await person.click(start().getByRole('button', { name: 'Send' }));
   expect(asked(rust)).toMatchObject({ text: 'The news', agent: '', permissions: 'default' });
 });
 
@@ -517,23 +515,18 @@ test('the sidebar invites to build the first agent until it is put away', async 
   expect(rust.asked('save_settings')[0]).toMatchObject({
     settings: { seen: ['agents-invitation'] },
   });
-  // Nor next to the AIs of a new task, but the way to build one is still there
-  await goTo(person, /^New task/);
-  expect(dialog('New task').queryByRole('button', { name: /^Create an agent/ })).toBeNull();
-  await press(person, dialog('New task'), 'Close');
   await person.click(add);
   expect(guide().getByRole('img')).toBeTruthy();
 });
 
-test('a new task offers to build the first agent next to who can do it', async () => {
+test('the start offers to build an agent next to who can answer, and keeps what was written', async () => {
   const { person } = await open({ agents: [], accounts: [claude()] }, { program_info: programs() });
-  await goTo(person, /^New task/);
-  await person.type(dialog('New task').getByRole('textbox'), 'Write the news');
-  await person.click(dialog('New task').getByRole('button', { name: /^Create an agent/ }));
-  expect(screen.queryByRole('dialog', { name: 'New task' })).toBeNull();
+  await person.type(start().getByRole('textbox'), 'Write the news');
+  await person.click(start().getByRole('button', { name: 'Agents' }));
+  await person.click(start().getByRole('menuitem', { name: 'Create an agent' }));
   await person.click(guide().getByRole('button', { name: 'Close' }));
-  await goTo(person, /^New task/);
-  expect(dialog('New task').getByRole<HTMLTextAreaElement>('textbox').value).toBe('Write the news');
+  await goTo(person, /^New chat/);
+  expect(start().getByRole<HTMLTextAreaElement>('textbox').value).toBe('Write the news');
 });
 
 test('nobody is invited to build what they could not use', async () => {

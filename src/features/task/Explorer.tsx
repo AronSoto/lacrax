@@ -25,7 +25,7 @@ export function Explorer({
       <section className={styles.viewer} aria-label={name}>
         {path && (
           <div className={styles.path}>
-            <span className="grow code selectable truncate" title={path}>
+            <span className="grow code selectable truncate" data-tip={path}>
               {path}
             </span>
             <span className="muted">{note}</span>

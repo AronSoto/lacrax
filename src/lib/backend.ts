@@ -12,13 +12,17 @@ export type Status =
   | 'review'
   | 'stopped'
   | 'limit'
+  | 'idle'
   | 'done'
   | 'cancelled';
 
 export type Task = {
   id: string;
+  // Empty: it is a chat, with no project, no copy and no branch.
   project: string;
   title: string;
+  // Its AI or the person gave it its title. Until then, it is what was asked for.
+  is_named: boolean;
   status: Status;
   // What the person is asked for, depending on the status.
   decision: Decision | null;
@@ -114,6 +118,8 @@ export type Settings = {
   stay_open: boolean;
   sidebar_width: number;
   queue_width: number;
+  // The tasks closed before this moment are only in the history.
+  cleared: number;
   // The parts of the window that are folded. Not an enum: a new one would reset every setting.
   folded: Array<string>;
   // What was explained already, or put away for good. Not an enum either.
@@ -215,6 +221,8 @@ export type Model = {
   // What its AI says of it, in English.
   note: string;
   efforts: Array<string>;
+  // The one it works with when nobody chooses. Empty: it takes none, or nobody knows.
+  default_effort: string;
 };
 
 export type Limit = {
@@ -356,6 +364,7 @@ export type Reason =
   | 'task_busy'
   | 'task_open'
   | 'task_not_prepared'
+  | 'task_not_deleted'
   | 'prompt_empty'
   | 'prompt_not_saved'
   | 'image_type'
@@ -400,11 +409,14 @@ export type Reason =
   | 'claude_not_opened'
   | 'claude_silent'
   | 'claude_error'
+  | 'claude_signed_out'
+  | 'claude_not_updated'
   | 'codex_missing'
   | 'codex_moved'
   | 'codex_not_opened'
   | 'codex_silent'
   | 'codex_error'
+  | 'codex_signed_out'
   | 'codex_unguarded'
   | 'agent_missing'
   | 'agent_busy'
@@ -431,7 +443,13 @@ export type Problem = {
   detail: string;
 };
 
-export type ProgramInfo = { path: string; version: string; error: Problem | null };
+export type ProgramInfo = {
+  path: string;
+  version: string;
+  // How many days ago it brought this version, when that is up to it and not to its app.
+  days: number | null;
+  error: Problem | null;
+};
 
 export type PieceKind = 'instructions' | 'rule' | 'skill' | 'helper' | 'hook' | 'server';
 

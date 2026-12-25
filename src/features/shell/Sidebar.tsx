@@ -3,17 +3,22 @@ import { ExternalLink, Folder, History, Inbox, Plus, SlidersHorizontal } from 'l
 import { useRef } from 'react';
 import { useApp } from '@lacrax/app/context';
 import { Face } from '@lacrax/components/Face';
+import { TaskFace } from '@lacrax/components/TaskFace';
 import { Button } from '@lacrax/components/ui/Button';
 import { IconButton } from '@lacrax/components/ui/IconButton';
 import { Option } from '@lacrax/components/ui/Option';
 import { AgentInvite } from '@lacrax/features/agents/AgentInvite';
-import { AiRow } from '@lacrax/features/ais/AiRow';
+import { AiList } from '@lacrax/features/ais/AiList';
 import { agentName, invitesToAgents } from '@lacrax/utils/agents';
 import { ownAis } from '@lacrax/utils/ais';
 import { classes } from '@lacrax/utils/classes';
-import { needsYou } from '@lacrax/utils/tasks';
+import { chatsOf } from '@lacrax/utils/queue';
+import { needsYou, titleOf } from '@lacrax/utils/tasks';
 import { Section } from './Section';
 import styles from './Sidebar.module.css';
+
+// The rest are in the history.
+const RECENT = 5;
 
 const VIEWS = [
   ['inbox', Inbox],
@@ -25,7 +30,8 @@ export function Sidebar({ width }: { width: number }) {
   const app = useApp();
   const t = useT();
   const names = { inbox: t`Inbox`, history: t`History` };
-  const newTask = t`New task`;
+  const newChat = t`New chat`;
+  const chats = chatsOf(app.tasks);
   const settings = t`Settings`;
   const externalStatus: Record<string, string> = {
     busy: t`Working`,
@@ -44,17 +50,21 @@ export function Sidebar({ width }: { width: number }) {
     >
       <Button
         className={styles.new}
-        title={`${newTask} (Ctrl N)`}
-        onClick={() => app.openDialog('new-task')}
+        tip={`${newChat} (Ctrl N)`}
+        aria-current={app.view === 'home' ? 'page' : undefined}
+        onClick={app.goHome}
       >
         <Plus size={16} aria-hidden />
-        <span className="label">{newTask}</span>
+        <span className="grow label">{newChat}</span>
+        <kbd className="unfolded-only" aria-hidden>
+          Ctrl N
+        </kbd>
       </Button>
       <nav aria-label={t`Views`}>
         {VIEWS.map(([id, Icon]) => (
           <Option
             key={id}
-            title={names[id]}
+            tip={names[id]}
             aria-current={app.view === id}
             onClick={() => app.showView(id)}
           >
@@ -66,16 +76,39 @@ export function Sidebar({ width }: { width: number }) {
           </Option>
         ))}
       </nav>
+      {chats.length > 0 && !app.folded && (
+        <Section id="chats" name={t`Chats`} count={chats.length}>
+          {chats.slice(0, RECENT).map((chat) => {
+            const title = titleOf(t, chat);
+            return (
+              <Option
+                key={chat.id}
+                tip={title}
+                aria-current={app.view === 'chat' && app.selected?.id === chat.id}
+                onClick={() => app.openTask(chat.id)}
+              >
+                <TaskFace
+                  task={chat}
+                  size={18}
+                  works={chat.status === 'running'}
+                  waits={needsYou(chat)}
+                />
+                <span className="grow truncate">{title}</span>
+              </Option>
+            );
+          })}
+          {chats.length > RECENT && (
+            <Option className={styles.all} onClick={() => app.showView('history')}>
+              {t`See all of them`}
+            </Option>
+          )}
+        </Section>
+      )}
       <Section
         id="agents"
         name={t`Agents`}
         action={
-          <IconButton
-            ref={add}
-            name={newAgent}
-            title={newAgent}
-            onClick={() => app.openDialog('new-agent')}
-          >
+          <IconButton ref={add} name={newAgent} onClick={() => app.openDialog('new-agent')}>
             <Plus size={16} />
           </IconButton>
         }
@@ -89,7 +122,7 @@ export function Sidebar({ width }: { width: number }) {
           return (
             <Option
               key={agent.id}
-              title={[name, agent.job, how].filter(Boolean).join('\n')}
+              tip={[name, agent.job, how].filter(Boolean).join('\n')}
               aria-current={app.view === 'agent' && app.place === agent.id}
               onClick={() => app.openPlace('agent', agent.id)}
             >
@@ -114,11 +147,7 @@ export function Sidebar({ width }: { width: number }) {
         id="projects"
         name={t`Projects`}
         action={
-          <IconButton
-            name={t`Add project`}
-            title={t`Add project`}
-            onClick={() => void app.addProject()}
-          >
+          <IconButton name={t`Add project`} onClick={() => void app.addProject()}>
             <Plus size={16} />
           </IconButton>
         }
@@ -126,7 +155,7 @@ export function Sidebar({ width }: { width: number }) {
         {app.projects.map((p) => (
           <Option
             key={p.id}
-            title={`${p.name}\n${p.path}`}
+            tip={`${p.name}\n${p.path}`}
             aria-current={app.view === 'project' && app.place === p.id}
             onClick={() => app.openPlace('project', p.id)}
           >
@@ -153,7 +182,7 @@ export function Sidebar({ width }: { width: number }) {
             <div
               key={i}
               className={styles.session}
-              title={`${e.folder}\n${t`Manage it in the window where you opened it.`}`}
+              data-tip={`${e.folder}\n${t`Manage it in the window where you opened it.`}`}
             >
               <ExternalLink size={16} aria-hidden />
               <span className="grow truncate">{e.folder.split(/[\\/]/).pop()}</span>
@@ -165,11 +194,9 @@ export function Sidebar({ width }: { width: number }) {
       <div className={styles.space} />
       <section aria-labelledby="sidebar-ais">
         <h2 id="sidebar-ais" className={classes(styles.aisTitle, 'label')}>{t`Your AIs`}</h2>
-        {ownAis(app.ais).map((ai) => (
-          <AiRow key={ai.id} ai={ai} />
-        ))}
+        <AiList ais={ownAis(app.ais)} />
       </section>
-      <Option title={`${settings} (Ctrl ,)`} onClick={() => app.openDialog('settings')}>
+      <Option tip={`${settings} (Ctrl ,)`} onClick={() => app.openDialog('settings')}>
         <SlidersHorizontal size={16} aria-hidden />
         <span className="label">{settings}</span>
       </Option>

@@ -69,7 +69,7 @@ export function Conversation({
           type="button"
           className={styles.end}
           aria-label={name}
-          title={name}
+          data-tip={name}
           onClick={() => {
             goToEnd();
             // It leaves on arriving, and would take the focus with it.

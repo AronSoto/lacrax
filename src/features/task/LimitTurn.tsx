@@ -6,7 +6,7 @@ import { useNow } from '@lacrax/hooks/useNow';
 import { api, type Prompt, type Task } from '@lacrax/lib/api';
 import { aiNames, limitTitle } from '@lacrax/utils/ais';
 import { formatMoment } from '@lacrax/utils/format';
-import { emptyPrompt, waitsForLimit } from '@lacrax/utils/tasks';
+import { emptyPrompt, isChat, waitsForLimit } from '@lacrax/utils/tasks';
 import { Composer } from '@lacrax/components/Composer';
 import { DecisionCard } from '@lacrax/components/DecisionCard';
 import { TaskFace } from '@lacrax/components/TaskFace';
@@ -90,9 +90,11 @@ export function LimitTurn({ task, onStop }: { task: Task; onStop: () => void }) 
             <Button variant={canWait ? undefined : 'primary'} disabled={busy} onClick={tryNow}>
               {canWait ? t`Try now` : t`Resume`}
             </Button>
-            <Button disabled={busy} onClick={cancel}>
-              {t`Cancel task`}
-            </Button>
+            {!isChat(task) && (
+              <Button disabled={busy} onClick={cancel}>
+                {t`Cancel task`}
+              </Button>
+            )}
           </>
         }
       />

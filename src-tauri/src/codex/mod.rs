@@ -8,9 +8,11 @@ mod permissions;
 mod reads;
 mod server;
 mod servers;
+mod title;
 
 pub use account::account;
 pub use bridge::run;
 pub use cli::*;
 pub(crate) use events::on_event;
 pub use permissions::describe;
+pub use title::title;

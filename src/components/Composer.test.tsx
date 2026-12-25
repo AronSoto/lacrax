@@ -93,11 +93,20 @@ test('what Claude cannot read is refused before sending it', async () => {
   expect(prompt().images).toEqual([]);
 });
 
-test('a model that does not take the chosen effort goes back to the normal one', async () => {
+test('the effort slides, and a model that does not take the chosen one starts with its own', async () => {
   const { person, prompt } = open();
-  await person.selectOptions(screen.getByRole('combobox', { name: 'Effort' }), 'Maximum effort');
+  const effort = screen.getByRole<HTMLInputElement>('slider', { name: 'Effort' });
+  expect(effort.getAttribute('aria-valuetext')).toBe('High');
+  fireEvent.change(effort, { target: { value: '2' } });
   expect(prompt().effort).toBe('max');
-  await person.click(screen.getByRole('button', { name: 'Model: Opus 5.5' }));
+  expect(effort.getAttribute('aria-valuetext')).toBe('Max');
+  // Back where its app starts, it is its app who decides.
+  fireEvent.change(effort, { target: { value: '1' } });
+  expect(prompt().effort).toBe('');
+  fireEvent.change(effort, { target: { value: '2' } });
+  await person.click(screen.getByRole('button', { name: 'Model: Opus 5.5, Max' }));
   await person.click(screen.getByRole('menuitemradio', { name: /Haiku 4\.5/ }));
   expect(prompt()).toMatchObject({ model: 'haiku', effort: '' });
+  // This one has none to choose.
+  expect(screen.queryByRole('slider')).toBeNull();
 });

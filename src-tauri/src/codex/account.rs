@@ -46,6 +46,7 @@ fn read_models(answer: &Value) -> Vec<Model> {
             name: text(v, "displayName"),
             note: text(v, "description"),
             efforts: efforts.map(|e| text(e, "reasoningEffort")).collect(),
+            default_effort: text(v, "defaultReasoningEffort"),
         }
     };
     all.iter().map(read).collect()
@@ -89,10 +90,12 @@ mod tests {
         let models = read_models(&json!({"data": [
             {"model": "gpt-a", "displayName": "GPT-A", "description": "Fast", "isDefault": false},
             {"model": "gpt-b", "displayName": "GPT-B", "isDefault": true,
+                "defaultReasoningEffort": "high",
                 "supportedReasoningEfforts": [{"reasoningEffort": "low"}, {"reasoningEffort": "high"}]},
         ]}));
         assert_eq!(models.iter().map(|m| m.name.as_str()).collect::<Vec<_>>(), ["GPT-B", "GPT-A"]);
         assert_eq!(models[0].efforts, ["low", "high"]);
+        assert_eq!(models[0].default_effort, "high");
     }
 
     #[test]

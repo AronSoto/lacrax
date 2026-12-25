@@ -29,6 +29,15 @@ export default defineConfig([
   {
     files: ['src/**/*.{ts,tsx}'],
     extends: [reactHooks.configs.flat.recommended],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: 'JSXOpeningElement[name.name=/^[a-z]/] > JSXAttribute[name.name="title"]',
+          message: 'Windows would draw it. Write data-tip, and components/ui/Tips.tsx shows it.',
+        },
+      ],
+    },
   },
   without('app'),
   without('features'),

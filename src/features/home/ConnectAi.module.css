@@ -1,0 +1,13 @@
+.connect {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-l);
+}
+.connect h2 {
+  font-size: var(--text-m);
+  font-weight: 600;
+}

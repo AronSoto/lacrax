@@ -3,7 +3,8 @@
 use super::{account::read_limits, reads};
 use crate::{
     ai::{
-        EventReader, Finish, Message, MessageKind, Verb, permissions, relative_path, truncate_text,
+        Ai, EventReader, Finish, Message, MessageKind, Verb, permissions, relative_path,
+        truncate_text,
     },
     common::Reason,
 };
@@ -26,7 +27,10 @@ pub fn on_event(r: &mut EventReader, e: &Value) {
     }
     match method {
         "turn/started" => r.initialized = true,
-        "item/agentMessage/delta" => r.partial.push_str(p["delta"].as_str().unwrap_or_default()),
+        "item/agentMessage/delta" => {
+            r.answered = true;
+            r.partial.push_str(p["delta"].as_str().unwrap_or_default());
+        }
         "item/started" => start(r, &p["item"]),
         "item/completed" => complete(r, &p["item"]),
         "lacrax/denied" => deny(r, p),
@@ -45,6 +49,7 @@ pub fn on_event(r: &mut EventReader, e: &Value) {
         "turn/completed" => finish(r, &p["turn"]),
         "lacrax/failed" => {
             let is_unguarded = p["reason"] == "codex_unguarded";
+            r.answered |= !r.messages.is_empty();
             r.finish = Some(Finish {
                 error: true,
                 text: text(&p["message"]),
@@ -64,7 +69,10 @@ fn finish(r: &mut EventReader, turn: &Value) {
     let limit = (error && is_spent).then(|| r.spent.take().unwrap_or_default());
     let said = r.messages.iter().rfind(|m| m.kind == MessageKind::Text).map(|m| m.text.clone());
     let text = if error { text(&turn["error"]["message"]) } else { said.unwrap_or_default() };
-    r.finish = Some(Finish { error, text, limit, reason: None });
+    let is_out = error && turn["error"]["codexErrorInfo"] == "unauthorized";
+    let reason = is_out.then(|| Ai::Codex.signed_out());
+    r.answered |= !r.messages.is_empty();
+    r.finish = Some(Finish { error, text, limit, reason });
 }
 
 fn start(r: &mut EventReader, item: &Value) {
@@ -167,7 +175,7 @@ fn result_of(item: &Value) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ai::{Ai, Limit, permissions::Denier};
+    use crate::ai::{Limit, permissions::Denier};
     use serde_json::json;
 
     fn read(events: &[(&str, Value)]) -> EventReader {

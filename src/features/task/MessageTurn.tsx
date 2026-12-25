@@ -3,8 +3,9 @@ import { useApp } from '@lacrax/app/context';
 import { Button } from '@lacrax/components/ui/Button';
 import { useDraft } from '@lacrax/hooks/useDraft';
 import { api, type Prompt, type Task } from '@lacrax/lib/api';
+import { aiNames } from '@lacrax/utils/ais';
 import { explain, toProblem } from '@lacrax/utils/problems';
-import { emptyPrompt, hasChanges, isClosed } from '@lacrax/utils/tasks';
+import { emptyPrompt, hasChanges, isChat, isClosed, isSignedOut } from '@lacrax/utils/tasks';
 import { Composer } from '@lacrax/components/Composer';
 import { DecisionCard } from '@lacrax/components/DecisionCard';
 import { TaskFace } from '@lacrax/components/TaskFace';
@@ -67,12 +68,26 @@ export function MessageTurn({ task, onStop }: { task: Task; onStop: () => void }
     );
   if (status === 'review' || status === 'stopped') {
     const isReview = status === 'review';
+    const isOut = isSignedOut(task);
+    const name = aiNames[task.ai];
     return (
       <DecisionCard
         face={<TaskFace task={task} size={24} />}
-        title={isReview ? t`Finished and waits for your review` : t`The task stopped`}
+        title={
+          isReview
+            ? t`Finished and waits for your review`
+            : isOut
+              ? t`Your ${name} session expired`
+              : t`The task stopped`
+        }
         about={
-          !isReview && <p className={styles.reason}>{explain(t, toProblem(task.decision ?? {}))}</p>
+          !isReview && (
+            <p className={styles.reason}>
+              {isOut
+                ? t`Sign in again and Lacrax sends your message by itself. Nothing was lost.`
+                : explain(t, toProblem(task.decision ?? {}))}
+            </p>
+          )
         }
         busy={busy}
         settled={settled}
@@ -95,12 +110,19 @@ export function MessageTurn({ task, onStop }: { task: Task; onStop: () => void }
               </>
             ) : (
               <>
-                <Button variant="primary" disabled={busy} onClick={resume}>
+                {isOut && (
+                  <Button variant="primary" onClick={() => void app.run(() => api.signIn(task.ai))}>
+                    {t`Sign in`}
+                  </Button>
+                )}
+                <Button variant={isOut ? undefined : 'primary'} disabled={busy} onClick={resume}>
                   {t`Resume`}
                 </Button>
-                <Button disabled={busy} onClick={() => close(false)}>
-                  {t`Cancel task`}
-                </Button>
+                {!isChat(task) && (
+                  <Button disabled={busy} onClick={() => close(false)}>
+                    {t`Cancel task`}
+                  </Button>
+                )}
               </>
             )
           }
@@ -126,7 +148,9 @@ export function MessageTurn({ task, onStop }: { task: Task; onStop: () => void }
         placeholder={
           isClosed(task)
             ? t`Write to pick this task up again`
-            : t`Write what comes next: you send it when the agent finishes`
+            : status === 'idle'
+              ? t`Reply, or ask for something else`
+              : t`Write what comes next: you send it when the agent finishes`
         }
         after={
           <>

@@ -62,7 +62,7 @@ export function ConversationAction({
     <>
       <Icon size={15} aria-hidden />
       <span className={styles.verb}>{asks ? t`Asks` : verbFor(t, step)}</span>
-      <span className="code truncate" title={text}>
+      <span className="code truncate" data-tip={text}>
         {folder && <span className="muted">{folder}</span>}
         {name}
       </span>

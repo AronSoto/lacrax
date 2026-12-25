@@ -1,0 +1,22 @@
+.effort {
+  display: grid;
+  gap: 2px;
+}
+.line {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.line b {
+  font-weight: 500;
+}
+.ends {
+  font-size: var(--text-s);
+  color: var(--muted);
+}
+.effort p {
+  min-height: 2.9em;
+  margin-top: 6px;
+  font-size: var(--text-s);
+  color: var(--muted);
+}

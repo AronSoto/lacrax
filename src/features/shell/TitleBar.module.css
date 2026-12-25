@@ -17,7 +17,19 @@
   gap: 8px;
   font: 650 15px var(--font);
   letter-spacing: -0.02em;
+}
+span.brand {
   pointer-events: none;
+}
+button.brand {
+  height: var(--control);
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+}
+button.brand:hover {
+  background: var(--hover);
 }
 .search {
   display: flex;

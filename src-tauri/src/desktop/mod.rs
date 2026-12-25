@@ -5,6 +5,8 @@ pub mod commands;
 #[cfg(test)]
 mod contract;
 mod diagnosis;
+#[cfg(windows)]
+mod hidden_icons;
 pub mod menu;
 #[cfg_attr(target_os = "linux", path = "notices_linux.rs")]
 #[cfg_attr(target_os = "macos", path = "notices_macos.rs")]

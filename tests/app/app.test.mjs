@@ -22,10 +22,17 @@ const walk = (name, steps) =>
   });
 
 // The first word tells the fake Claude what to do: src-tauri/tests/support/fake_claude.rs
-async function create(text, ai) {
-  await app.press('New task');
-  if (ai) await app.press(ai);
-  await app.write('Instruction for the agent', text);
+async function create(text, ai, from = 'New chat') {
+  const [project] = (await app.ask('load_state')).projects;
+  await app.press(from);
+  if (ai) {
+    await app.press('Model: ');
+    await app.press(ai);
+    await app.press('Model: ');
+  }
+  await app.press('Where: ');
+  await app.press(`${project.name} ${project.path}`);
+  await app.write('Your message', text);
   await app.press('Create task');
 }
 const ran = (task) => {
@@ -49,11 +56,18 @@ describe.for([
     await clean(place);
   });
 
-  walk('the first thing it asks for is a project', async () => {
+  walk('it opens ready to write, and a chat needs no project', async () => {
+    await app.write('Your message', 'hello there');
+    await app.press('Send');
+    await app.see('Got: hello there');
+    // Its AI gave it a title, and with its answer it waits for nobody
+    await app.see('About hello there');
+    await app.see('Chat');
+    expect(await app.shows('Need you')).toBe(false);
     // The dialog that chooses the folder is of Windows, and cannot be pressed from here
     await app.ask('add_project', { path: place.repo });
     await app.reload();
-    await app.see('Ask for something small');
+    await app.see('What can I help you with?');
   });
 
   walk(
@@ -172,11 +186,13 @@ describe.for([
     // Something of theirs in the middle: it is not mixed, and it says why
     writeFileSync(join(place.repo, 'README.md'), 'half written');
     await app.reload();
+    await app.press('Inbox');
     await app.press('change the greeting');
     await app.see('To merge it, first commit or put away');
     expect(readFileSync(join(place.repo, 'README.md'), 'utf8')).toBe('half written');
     place.own('checkout', '-q', '--', '.');
     await app.reload();
+    await app.press('Inbox');
     await app.press('change the greeting');
     await app.press(`Merge into ${branch}`);
     await app.see('ready and with no commit');
@@ -221,6 +237,10 @@ describe.for([
     await app.press('More about this task');
     await app.press('Discard the work…');
     await app.press('Discard');
+    await app.see('Discarded.');
+    // Nothing of it is left to look at in the inbox: what was said is in the history
+    await app.press('History');
+    await app.press('change the footer');
     await app.see('You discarded the work of this task');
     await expect.poll(() => existsSync(folder), { timeout: 20000 }).toBe(false);
     expect(place.own('branch', '--list', branch)).toBe('');
@@ -261,8 +281,9 @@ describe.for([
     await app.crash();
     expect(processesOf(place.folder).join()).toContain('fake-claude');
     app = await open(place, size);
-    // The window comes back where it was closed, on the task that waits
+    // The window comes back where it was closed, and what waits is there at the start
     expect(await app.place()).toEqual(left);
+    await app.press('permission npm run build');
     await app.opened('permission npm run build');
     const after = (await app.task('permission npm run build', 'permission')).decision;
     expect(after.id).toBe(id);
@@ -279,6 +300,7 @@ describe.for([
     // The program that stays with it is a copy: Lacrax itself is closed
     expect(processesOf(place.folder).join()).toContain('permission-');
     app = await open(place, size);
+    await app.press('permission npm run lint');
     await app.opened('permission npm run lint');
     const after = (await app.task('permission npm run lint', 'permission')).decision;
     expect(after.id).toBe(decision.id);
@@ -315,7 +337,8 @@ describe.for([
     await app.decide('Create it');
     await app.see('Follows the guide');
     expect(readdirSync(join(place.home, 'agents'))).toHaveLength(1);
-    await create('permission npm run post');
+    // From its page, it is already the one who does it
+    await create('permission npm run post', '', 'New task');
     await app.see('Mara wants to run a command');
     await app.decide('Allow');
     const { agent } = await app.task('permission npm run post', 'review');
@@ -356,6 +379,7 @@ describe.for([
     expect(processesOf(place.folder)).toEqual([]);
 
     app = await open(place, size);
+    await app.press('permission npm run deploy');
     await app.opened('permission npm run deploy');
     await app.see('You stopped it.');
     await app.write('Instruction for the agent', 'permission npm run again');

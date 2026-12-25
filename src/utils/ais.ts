@@ -13,15 +13,23 @@ export interface AiInfo {
   limits: Limit[];
   // Asking it for its account takes a few seconds.
   checking: boolean;
+  // Bringing a newer version of its program takes longer.
+  updating: boolean;
+  // It has not brought one in a while, and it can.
+  isOld: boolean;
   error: Problem | null;
   refresh: () => Promise<void>;
   // Looks for its program again.
   find: () => void;
+  update: () => Promise<void>;
 }
 
 export const aiNames: Record<Ai, string> = { claude: 'Claude', codex: 'Codex' };
 // The program that does the work, which is what is installed.
 export const programNames: Record<Ai, string> = { claude: 'Claude Code', codex: 'Codex' };
+
+// In days. They bring a version almost every day, and new models only come with one.
+export const OLD = 14;
 
 export const isHere = ({ program, account }: AiInfo) => (program ? !program.error : !!account);
 
@@ -35,6 +43,7 @@ const KNOWN: Record<Ai, Model[]> = {
     name,
     note: '',
     efforts: ['low', 'medium', 'high'],
+    default_effort: 'medium',
   })),
   codex: [],
 };
@@ -55,27 +64,57 @@ export const modelsOf = (t: T, { id, account }: AiInfo): Model[] =>
     note: notes(t)[m.id] ?? m.note,
   }));
 
-const effortNames = (t: T): Record<string, string> => ({
-  low: t`Low effort`,
-  medium: t`Medium effort`,
-  high: t`High effort`,
-  xhigh: t`Very high effort`,
-  max: t`Maximum effort`,
+interface Effort {
+  id: string;
+  name: string;
+  // What it is good for, or what it costs.
+  note: string;
+}
+
+// How hard a model tries. Each AI calls it by the name of its own app, and so each of its steps.
+export const effortWord = (t: T, ai: Ai) => ({ claude: t`Effort`, codex: t`Reasoning` })[ai];
+
+const scales = (t: T): Record<Ai, Effort[]> => ({
+  claude: [
+    { id: 'low', name: t`Low`, note: t`For quick things.` },
+    { id: 'medium', name: t`Medium`, note: t`For every day.` },
+    { id: 'high', name: t`High`, note: t`When it matters to check it well.` },
+    { id: 'xhigh', name: t`Extra`, note: t`It thinks more, and uses more of your plan.` },
+    { id: 'max', name: t`Max`, note: t`For the most difficult. It uses much more of your plan.` },
+  ],
+  codex: [
+    { id: 'minimal', name: t`Minimal`, note: t`It answers almost without reasoning.` },
+    { id: 'low', name: t.id('effort.light')`Light`, note: t`It answers soon and reasons little.` },
+    { id: 'medium', name: t`Medium`, note: t`For every day.` },
+    { id: 'high', name: t`High`, note: t`It reasons more, for complex problems.` },
+    { id: 'xhigh', name: t`Extra high`, note: t`It reasons more, and uses more of your plan.` },
+    { id: 'max', name: t`Max`, note: t`All it can reason. It uses much more of your plan.` },
+    {
+      id: 'ultra',
+      name: t`Ultra`,
+      note: t`Several helpers at once. It uses your plan the fastest.`,
+    },
+  ],
 });
 
-// Only the ones this model takes; the first leaves it to its AI.
+const modelOf = (t: T, ai: AiInfo, model: string) => modelsOf(t, ai).find((m) => m.id === model);
+
+// Only the ones this model takes.
 export function effortsOf(t: T, ai: AiInfo, model: string) {
-  const taken = modelsOf(t, ai).find((m) => m.id === model)?.efforts ?? [];
-  const names = effortNames(t);
-  return [
-    ['', t`Normal effort`] as const,
-    ...taken.filter((e) => names[e]).map((e) => [e, names[e]!] as const),
-  ];
+  const taken = modelOf(t, ai, model)?.efforts ?? [];
+  return scales(t)[ai.id].filter((x) => taken.includes(x.id));
+}
+
+// The one it will work with: what was chosen or, without that, the one its app starts with.
+export function effortOf(t: T, ai: AiInfo, model: string, effort: string): Effort | undefined {
+  const all = effortsOf(t, ai, model);
+  const start = modelOf(t, ai, model)?.default_effort;
+  return all.find((x) => x.id === effort) ?? all.find((x) => x.id === start) ?? all[0];
 }
 
 // Another model may not take the effort of the one before.
 export const effortFor = (t: T, ai: AiInfo, model: string, effort: string) =>
-  effortsOf(t, ai, model).some(([id]) => id === effort) ? effort : '';
+  effortsOf(t, ai, model).some(({ id }) => id === effort) ? effort : '';
 
 interface Choice {
   ai: Ai;

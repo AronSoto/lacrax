@@ -30,11 +30,12 @@ const task = (id, project, title, status, branch, model, minutes, counts, decisi
   id,
   project,
   title,
+  is_named: true,
   status,
-  branch: `lacrax/${branch}`,
+  branch: branch && `lacrax/${branch}`,
   ai: model.startsWith('gpt') ? 'codex' : 'claude',
   agent: CREW[id] ?? '',
-  model: model.startsWith('gpt') ? model : 'opus',
+  model: model.startsWith('gpt') ? model : model.split('-')[1],
   actual_model: model,
   files: counts[0] ? 2 : 0,
   added: counts[0],
@@ -87,7 +88,13 @@ const message = (kind, text, verb = null, live = false) => ({
 });
 
 const models = (...all) =>
-  all.map(([id, name]) => ({ id, name, note: '', efforts: ['low', 'medium', 'high'] }));
+  all.map(([id, name]) => ({
+    id,
+    name,
+    note: '',
+    efforts: ['low', 'medium', 'high', 'xhigh', 'max'],
+    default_effort: 'medium',
+  }));
 
 export const sampleAnswers = {
   load_state: {
@@ -132,6 +139,8 @@ export const sampleAnswers = {
       ),
       task('d', 'l', 'Compress the cover photos', 'running', 'cover-photos', LUNA, 12, [0, 0, 0]),
       task('e', 'p', 'Export customers to Excel', 'running', 'export-to-excel', OPUS, 3, [0, 0, 0]),
+      task('f', '', 'What an index does in SQL', 'idle', '', HAIKU, 95, [0, 0, 0]),
+      task('g', '', 'A note to ask for an invoice', 'idle', '', LUNA, 1500, [0, 0, 0]),
     ],
     agents: [
       agent('bruno', 'Bruno', 'Backend', 'Works on the server, and never on real data.'),
@@ -159,6 +168,7 @@ export const sampleAnswers = {
       stay_open: true,
       sidebar_width: 236,
       queue_width: 340,
+      cleared: 0,
       folded: ['elsewhere'],
       seen: [],
     },
@@ -197,7 +207,7 @@ export const sampleAnswers = {
       },
     ],
   },
-  program_info: { path: '', version: '2.1.355', error: null },
+  program_info: { path: '', version: '2.1.355', days: 0, error: null },
   model_records: [
     { model: OPUS, tasks: 13, first_try: 11 },
     { model: HAIKU, tasks: 9, first_try: 6 },

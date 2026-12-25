@@ -5,9 +5,11 @@ import { Button } from '@lacrax/components/ui/Button';
 import { EmptyState } from '@lacrax/components/ui/EmptyState';
 import { IconButton } from '@lacrax/components/ui/IconButton';
 import { ResizeHandle } from '@lacrax/components/ui/ResizeHandle';
+import { Tips } from '@lacrax/components/ui/Tips';
 import { AgentView } from '@lacrax/features/agents/AgentView';
 import { NewAgentDialog } from '@lacrax/features/agents/NewAgentDialog';
 import { AiView } from '@lacrax/features/ais/AiView';
+import { Home } from '@lacrax/features/home/Home';
 import { NothingHere } from '@lacrax/features/inbox/NothingHere';
 import { Queue } from '@lacrax/features/inbox/Queue';
 import { ProjectView } from '@lacrax/features/projects/ProjectView';
@@ -19,7 +21,6 @@ import { NewsCard } from '@lacrax/features/shell/NewsCard';
 import { Sidebar } from '@lacrax/features/shell/Sidebar';
 import { TitleBar } from '@lacrax/features/shell/TitleBar';
 import { FinishedCard } from '@lacrax/features/task/FinishedCard';
-import { NewTaskDialog } from '@lacrax/features/task/NewTaskDialog';
 import { TaskView } from '@lacrax/features/task/TaskView';
 import { api } from '@lacrax/lib/api';
 import { RELEASES } from '@lacrax/utils/links';
@@ -31,7 +32,7 @@ import styles from './App.module.css';
 
 export function App() {
   const t = useT();
-  const { value, dialog, setDialog, finished, closeFinished, notice, error, setError } =
+  const { value, homeKey, dialog, setDialog, finished, closeFinished, notice, error, setError } =
     useAppState();
   const [isTelling, setIsTelling] = useState(false);
   const isReady = !!value || !!error;
@@ -62,7 +63,7 @@ export function App() {
       </div>
     );
   }
-  const { groups, selected, settings } = value;
+  const { selected, settings } = value;
   const agent = value.view === 'agent' ? value.agent(value.place) : undefined;
   const project = value.view === 'project' ? value.project(value.place) : undefined;
   return (
@@ -92,9 +93,13 @@ export function App() {
               </div>
             )}
             <NewsCard />
-            {value.view === 'ais' ? (
+            {value.view === 'home' ? (
+              <Home key={homeKey} />
+            ) : value.view === 'ais' ? (
               <AiView />
-            ) : agent || project || (groups.length > 0 && selected) ? (
+            ) : value.view === 'chat' && selected ? (
+              <TaskView key={selected.id} task={selected} />
+            ) : agent || project || selected ? (
               <div className={styles.body}>
                 <Queue width={settings.queue_width} />
                 <ResizeHandle
@@ -122,7 +127,7 @@ export function App() {
           {notice}
         </div>
       </div>
-      {dialog === 'new-task' && <NewTaskDialog onClose={() => setDialog('')} />}
+      <Tips />
       {dialog === 'new-agent' && <NewAgentDialog onClose={() => setDialog('')} />}
       {(dialog === 'settings' || dialog === 'connections') && (
         <SettingsDialog

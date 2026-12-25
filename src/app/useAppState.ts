@@ -9,6 +9,7 @@ import {
   type AppState,
   type ExternalSession,
   type Notice,
+  type Project,
   type Settings,
   type Task,
 } from '@lacrax/lib/api';
@@ -16,7 +17,7 @@ import { applyLanguage } from '@lacrax/lib/i18n';
 import { noticeWords } from '@lacrax/utils/notices';
 import { type Problem, toProblem } from '@lacrax/utils/problems';
 import { queue, tasksOf, type ViewName } from '@lacrax/utils/queue';
-import { hasChanges, hasWork } from '@lacrax/utils/tasks';
+import { hasChanges, hasWork, isChat } from '@lacrax/utils/tasks';
 import type { AppValue, DialogName, TabName } from './context';
 import { useAis } from './useAis';
 import { useGithub } from './useGithub';
@@ -31,12 +32,20 @@ const NARROW = '(max-width: 1279px)';
 const firstTab = (task?: Task): TabName =>
   task?.status === 'review' && hasChanges(task) ? 'changes' : 'conversation';
 
+// Where a task is found when it is not in the list that is open. A chat has the whole sheet.
+const viewFor = (task?: Task): ViewName => {
+  if (task && isChat(task)) return 'chat';
+  return !task || queue([task], 'inbox').length ? 'inbox' : 'history';
+};
+
 // Everything the window knows: the backend's data, what is on screen and the last notice.
 export function useAppState() {
   const t = useT();
   const [data, setData] = useState<AppState>();
   const [externalSessions, setExternalSessions] = useState<ExternalSession[]>([]);
-  const [view, setView] = useState<ViewName>('inbox');
+  const [view, setView] = useState<ViewName>('home');
+  // Going there again leaves its box ready, also when it was already open.
+  const [homeKey, setHomeKey] = useState(0);
   const [place, setPlace] = useState('');
   const [opened, setOpened] = useState<{ id: string; tab: TabName }>({
     id: '',
@@ -65,8 +74,11 @@ export function useAppState() {
       // After an update, the task that was open.
       const before = hasReopened.current ? null : state.reopen;
       hasReopened.current = true;
-      const tab = firstTab(state.tasks.find((x) => x.id === before));
-      if (before) setOpened((now) => (now.id ? now : { id: before, tab }));
+      const open = state.tasks.find((x) => x.id === before);
+      if (open) {
+        setView(viewFor(open));
+        setOpened((now) => (now.id ? now : { id: open.id, tab: firstTab(open) }));
+      }
     } catch (e) {
       setError(toProblem(e));
     }
@@ -85,6 +97,10 @@ export function useAppState() {
     setView(next);
     setPlace('');
   }, []);
+  const goHome = useCallback(() => {
+    showView('home');
+    setHomeKey((n) => n + 1);
+  }, [showView]);
   const openPlace = useCallback((next: 'agent' | 'project', id: string) => {
     setView(next);
     setPlace(id);
@@ -96,7 +112,9 @@ export function useAppState() {
       const task = latest.current.find((x) => x.id === id);
       const now = where.current;
       const isListed = task && now.view !== 'ais' && queue(tasksOf([task], now), now.view).length;
-      if (!isListed) showView(!task || queue([task], 'inbox').length ? 'inbox' : 'history');
+      // A chat leaves the inbox as soon as it answers: it would go from under who reads it.
+      const isPassing = task && isChat(task) && now.view === 'inbox';
+      if (!isListed || isPassing) showView(viewFor(task));
       setOpened({ id, tab: tab ?? firstTab(task) });
       // There, the task says it itself.
       offerMerge((now) => (now === id ? '' : now));
@@ -153,12 +171,17 @@ export function useAppState() {
   }, []);
 
   const groups = useMemo(
-    () => queue(tasksOf(data?.tasks ?? [], { view, place }), view),
+    () => queue(tasksOf(data?.tasks ?? [], { view, place }), view, data?.settings.cleared),
     [data, place, view],
   );
   const listed = groups.flatMap((group) => group.tasks);
   const isPlace = view === 'agent' || view === 'project';
-  const selected = listed.find((x) => x.id === opened.id) ?? (isPlace ? undefined : listed[0]);
+  const chat = data?.tasks.find((x) => x.id === opened.id && isChat(x));
+  const stays = view === 'chat' || view === 'inbox' ? chat : undefined;
+  const selected =
+    listed.find((x) => x.id === opened.id) ?? stays ?? (isPlace ? undefined : listed[0]);
+  // The person has just deleted it.
+  if (view === 'chat' && data && !selected) goHome();
   // Its page left with it: a proposal that was discarded, or an agent that was deleted.
   const isGone =
     view === 'agent' && !!data && !data.agents.some((a) => a.id === place && !a.is_gone);
@@ -215,13 +238,18 @@ export function useAppState() {
       newVersion,
       offerVersion,
       showView,
+      goHome,
       openDialog: setDialog,
       project: (id) => data.projects.find((p) => p.id === id),
       agent: (id) => data.agents.find((a) => a.id === id),
       updateSettings,
       addProject: async () => {
         const path = await open({ directory: true, title: t`Choose the folder of the repository` });
-        if (path && (await run(() => api.addProject(path), t`Project added.`))) await reload();
+        if (!path) return undefined;
+        let added: Project | undefined;
+        await run(async () => (added = await api.addProject(path)), t`Project added.`);
+        if (added) await reload();
+        return added;
       },
     };
   }, [
@@ -241,6 +269,7 @@ export function useAppState() {
     reload,
     run,
     showView,
+    goHome,
     openPlace,
     openTask,
     goOn,
@@ -251,11 +280,14 @@ export function useAppState() {
   const onShortcut = useEffectEvent((e: KeyboardEvent) => {
     if (!e.ctrlKey || e.altKey || e.shiftKey) return;
     const key = e.key.toLowerCase();
-    const d = { k: 'palette', n: 'new-task', ',': 'settings' }[key] as DialogName | undefined;
-    if (!d && key !== 'b') return;
+    const d = { k: 'palette', ',': 'settings' }[key] as DialogName | undefined;
+    if (!d && key !== 'b' && key !== 'n') return;
     e.preventDefault();
     if (d) setDialog(d);
-    else if (!e.repeat) value?.toggleSidebar();
+    else if (key === 'n') {
+      setDialog('');
+      goHome();
+    } else if (!e.repeat) value?.toggleSidebar();
   });
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => onShortcut(e);
@@ -276,5 +308,5 @@ export function useAppState() {
   }, []);
 
   const finished = data?.tasks.find((x) => x.id === offered && hasWork(x) && x.id !== selected?.id);
-  return { value, dialog, setDialog, finished, closeFinished, notice, error, setError };
+  return { value, homeKey, dialog, setDialog, finished, closeFinished, notice, error, setError };
 }

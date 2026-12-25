@@ -2,12 +2,15 @@
 
 mod account;
 mod cli;
+mod control;
 mod events;
 pub mod permissions;
 mod pieces;
 pub mod plugin;
+mod title;
 
 pub use account::*;
 pub use cli::*;
 pub(crate) use events::on_event;
 pub use pieces::*;
+pub use title::title;

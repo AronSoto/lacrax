@@ -1,12 +1,14 @@
-.dialog {
-  width: calc(100% - 40px);
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-l);
-  background: var(--sheet);
-  color: inherit;
-  box-shadow: var(--shadow-l);
-}
-.dialog::backdrop {
-  background: var(--scrim);
+@layer ui {
+  .dialog {
+    width: calc(100% - 40px);
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-l);
+    background: var(--sheet);
+    color: inherit;
+    box-shadow: var(--shadow-l);
+  }
+  .dialog::backdrop {
+    background: var(--scrim);
+  }
 }

@@ -41,7 +41,7 @@ export function useTray(app: AppValue | null) {
     theme: app.theme,
     waiting: pending ? t`${pending} waiting` : '',
     open: t`Open Lacrax`,
-    new_task: t`New task`,
+    new_task: t`New chat`,
     plans: ownAis(app.ais).map((ai) => planOf(t, ai, now)),
     update: newVersion && t`Restart with version ${newVersion}`,
     quit: t`Quit Lacrax`,
@@ -56,10 +56,10 @@ export function useTray(app: AppValue | null) {
 
   const answers: Record<Cue, () => unknown> = {
     open: () => {
-      const isOnOne = app?.view === 'inbox' && app.selected && needsYou(app.selected);
+      const isOnOne = app?.view !== 'ais' && app?.selected && needsYou(app.selected);
       if (waiting[0] && !isOnOne) app?.openTask(waiting[0].id);
     },
-    new_task: () => app?.openDialog('new-task'),
+    new_task: () => app?.goHome(),
     ais: () => app?.showView('ais'),
     update: () => app?.run(() => api.installUpdate(app.selected?.id ?? '')),
     leaving: () => app?.openDialog('leaving'),

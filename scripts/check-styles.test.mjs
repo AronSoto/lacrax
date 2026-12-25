@@ -23,6 +23,18 @@ test('names inside a query count, and those of others do not', () => {
   assert.deepEqual([...classesOf(css)], ['a', 'b']);
 });
 
+test('a primitive never wins over the piece that uses it', () => {
+  const primitive = (css) =>
+    checkStyles(
+      new Map([
+        ['src/components/ui/Box.tsx', "import styles from './Box.module.css';\nstyles.box"],
+        ['src/components/ui/Box.module.css', css],
+      ]),
+    );
+  assert.deepEqual(primitive('@layer ui {\n  .box {}\n}\n'), []);
+  assert.match(primitive('.box {}')[0], /goes inside @layer ui/);
+});
+
 test('a style without its piece, or in another one, is told', () => {
   assert.match(checkStyles(new Map([['a/Old.module.css', '.old {}']]))[0], /nobody uses it/);
   const borrowed = [

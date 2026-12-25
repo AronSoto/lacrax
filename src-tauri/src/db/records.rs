@@ -27,6 +27,8 @@ pub enum Status {
     Stopped,
     /// Its AI ran out of plan halfway.
     Limit,
+    /// A chat with its answer: it goes on when the person writes, and waits for nobody.
+    Idle,
     Done,
     Cancelled,
 }
@@ -47,8 +49,11 @@ impl Status {
 #[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Task {
     pub id: String,
+    /// Empty: it is a chat, with no project, no copy and no branch.
     pub project: String,
     pub title: String,
+    /// Its AI or the person gave it its title. Until then, it is what was asked for.
+    pub is_named: bool,
     pub status: Status,
     /// What the person is asked for, depending on the status.
     #[cfg_attr(test, ts(type = "Decision | null"))]
@@ -89,6 +94,12 @@ pub struct Task {
     pub uploaded: String,
     /// The last thing its agent did, while it works. It is not in the history.
     pub doing: Option<Doing>,
+}
+
+impl Task {
+    pub fn is_chat(&self) -> bool {
+        self.project.is_empty()
+    }
 }
 
 /// Somebody that the person put together: a plugin of Claude Code, with a name and a face.
@@ -201,6 +212,8 @@ pub struct Settings {
     pub stay_open: bool,
     pub sidebar_width: u32,
     pub queue_width: u32,
+    /// The tasks closed before this moment are only in the history.
+    pub cleared: i64,
     /// The parts of the window that are folded. Not an enum: a new one would reset every setting.
     pub folded: Vec<String>,
     /// What was explained already, or put away for good. Not an enum either.
@@ -230,6 +243,7 @@ impl Default for Settings {
             stay_open: true,
             sidebar_width: 236,
             queue_width: 340,
+            cleared: 0,
             folded: vec!["elsewhere".into()],
             seen: Vec::new(),
         }

@@ -21,6 +21,7 @@ export function NoticeSettings() {
           <span className="grow">{text}</span>
           <input
             type="checkbox"
+            role="switch"
             checked={app.settings[setting]}
             onChange={(e) => app.updateSettings({ [setting]: e.target.checked })}
           />

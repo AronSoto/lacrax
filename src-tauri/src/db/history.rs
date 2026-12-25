@@ -49,6 +49,9 @@ const MIGRATIONS: &[&str] = &[
      alter table tasks add column agent text not null default '';
      alter table tasks add column plugin text not null default '';",
     "alter table agents add column ai text not null default 'claude';",
+    // The place of what has no project: every task goes on having one, and nobody sees this one.
+    "insert into projects values ('', '', '');
+     alter table tasks add column is_named integer not null default 1;",
 ];
 
 fn cannot_open(path: &Path, x: rusqlite::Error) -> Problem {
@@ -265,6 +268,7 @@ mod tests {
             Status::Review,
             Status::Stopped,
             Status::Limit,
+            Status::Idle,
             Status::Done,
             Status::Cancelled,
         ];

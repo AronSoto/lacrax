@@ -52,13 +52,30 @@ fn ask_permission(settings: &str, command: &str) -> Value {
 fn tell_the_account() {
     for line in std::io::stdin().lines().map_while(Result::ok) {
         let asked: Value = serde_json::from_str(&line).unwrap();
-        if asked["type"] == "control_request" {
+        if asked["request"]["subtype"] == "generate_session_title" {
+            // As the real one: of a greeting there is nothing to tell yet.
+            let about = asked["request"]["description"].as_str().unwrap();
+            // The rest keep their words: the journeys of the window look for them.
+            let start = if about.starts_with("hello") { "About " } else { "" };
+            let title = (about != "hello").then(|| format!("{start}{}", about.replace('\n', " ")));
+            if Path::new("offline").exists() {
+                exit(1);
+            }
+            say(json!({"type": "control_response", "response": {"subtype": "success",
+                "request_id": asked["request_id"], "response": {"title": title}}}));
+        } else if asked["type"] == "control_request" {
             say(
                 json!({"type": "control_response", "response": {"subtype": "success", "response": {
                 "account": {"email": "someone@example.com", "subscriptionType": "Claude Max", "apiProvider": "firstParty"},
                 "models": [{"value": "opus", "displayName": "Opus 5.5", "description": "Best", "supportedEffortLevels": ["low", "high"]},
                     {"value": "haiku", "displayName": "Haiku 4.5", "description": "Fastest"}]}}}),
             );
+        } else if Path::new("expired").exists() {
+            // As the real one: it still says whose account it is, and nothing of its plan.
+            say(
+                json!({"type": "assistant", "message": {"content": []}, "usage_report": {"rate_limits": null}}),
+            );
+            say(json!({"type": "result", "subtype": "success", "is_error": false, "result": ""}));
         } else {
             say(
                 json!({"type": "assistant", "message": {"content": []}, "usage_report": {"rate_limits": {"limits": [
@@ -81,6 +98,13 @@ fn main() {
     }
     if args.iter().any(|a| a == "--version") {
         return println!("0.0.0 (fake Claude)");
+    }
+    if args.get(1).is_some_and(|a| a == "update") {
+        if Path::new("offline").exists() {
+            eprintln!("Unable to fetch latest version");
+            exit(1);
+        }
+        return println!("Successfully updated");
     }
     if args.get(1).is_some_and(|a| a == "agents") {
         return println!("[]");
@@ -160,6 +184,19 @@ fn main() {
             finish(&told.to_string(), false);
         }
         "error" => finish("Overloaded", true),
+        // Its session ran out: it says so before reading anything, until somebody signs in.
+        word @ ("expired" | "expires") if !Path::new("signed-in").exists() => {
+            // Or with its work halfway.
+            if word == "expires" {
+                text("Half of it");
+            }
+            let t = "Failed to authenticate: OAuth session expired and could not be refreshed";
+            say(
+                json!({"type": "assistant", "error": "authentication_failed", "parent_tool_use_id": null,
+                "message": {"model": "<synthetic>", "content": [{"type": "text", "text": t}]}}),
+            );
+            say(json!({"type": "result", "subtype": "success", "is_error": true, "result": t}));
+        }
         "limit" => {
             let resets_at: i64 =
                 prompt.split_whitespace().nth(1).and_then(|n| n.parse().ok()).unwrap_or(1900000000);

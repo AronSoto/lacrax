@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useOneAtATime } from '@lacrax/hooks/useOneAtATime';
 import { api, type Ai, type AiAccount, type AppState, type ProgramInfo } from '@lacrax/lib/api';
-import type { AiInfo } from '@lacrax/utils/ais';
+import { type AiInfo, OLD } from '@lacrax/utils/ais';
 import { type Problem, toProblem } from '@lacrax/utils/problems';
 
 // Those of this PC, always in the same order. Another one is a line here.
@@ -29,6 +29,16 @@ function useAi(id: Ai, accounts?: AiAccount[]): AiInfo {
   useEffect(() => {
     if (program?.version) void refresh();
   }, [program, refresh]);
+  const [bringing, setBringing] = useState({ running: false, isDone: false });
+  const update = useOneAtATime(async () => {
+    setBringing({ running: true, isDone: false });
+    const error = await api.updateProgram(id).then(() => null, toProblem);
+    // Without a newer one it stays as old as it was: it is not offered twice.
+    setBringing({ running: false, isDone: !error });
+    setCheck((now) => ({ ...now, error }));
+    if (!error) find();
+  });
+  const isOld = !bringing.isDone && (program?.days ?? 0) >= OLD;
   const signedOut = account?.signed_in === false;
   useEffect(() => {
     if (!signedOut) return;
@@ -41,6 +51,8 @@ function useAi(id: Ai, accounts?: AiAccount[]): AiInfo {
   return useMemo(() => {
     const [account, limits] = JSON.parse(kept) as [AiInfo['account'], AiInfo['limits']];
     const { running: checking, error } = check;
-    return { id, program, account, limits, checking, error, refresh, find };
-  }, [id, program, kept, check, refresh, find]);
+    const updating = bringing.running;
+    const now = { checking, updating, isOld, error };
+    return { id, program, account, limits, ...now, refresh, find, update };
+  }, [id, program, kept, check, bringing, isOld, refresh, find, update]);
 }

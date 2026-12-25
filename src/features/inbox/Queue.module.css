@@ -9,10 +9,16 @@
   font-size: var(--text-xl);
   font-weight: 600;
 }
+.name {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 40px;
+  padding: 8px 0 0 8px;
+}
 .queue h2 {
   display: flex;
   gap: 8px;
-  padding: 14px 8px 6px;
   font-size: var(--text-s);
   font-weight: 500;
   color: var(--muted);
@@ -22,53 +28,6 @@
 }
 .none {
   padding: 12px 8px;
-}
-.task {
-  display: grid;
-  grid-template-columns: 32px minmax(0, 1fr);
-  gap: 1px 11px;
-  width: 100%;
-  padding: 9px 8px;
-  border: 0;
-  border-radius: var(--radius);
-  background: transparent;
-  text-align: left;
-  transition: background var(--fast);
-}
-.task > span {
-  grid-row: span 2;
-  margin-top: 2px;
-}
-.task:hover {
-  background: var(--hover);
-}
-.task[aria-current='true'] {
-  background: var(--selected);
-}
-.task b {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
-  font-weight: 500;
-  line-height: 1.4;
-  overflow-wrap: anywhere;
-}
-.task small {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  font-size: var(--text-s);
-  color: var(--muted);
-}
-.task time {
-  flex: none;
-}
-.compact .task {
-  padding-block: 5px;
-}
-.compact .task b {
-  -webkit-line-clamp: 1;
 }
 @media (max-width: 900px) {
   .queue {

@@ -132,6 +132,22 @@ pub fn sign_in(claude: &Path) -> Res<()> {
     opened.map_err(|e| Reason::ClaudeNotOpened.with(e))
 }
 
+/// It brings its own new versions, but not when it only works for others, as it does for Lacrax.
+pub fn update(claude: &Path, folder: &Path) -> Res<()> {
+    let s = command(claude)
+        .arg("update")
+        .current_dir(folder)
+        .stdin(Stdio::null())
+        .output()
+        .map_err(|e| Reason::ClaudeNotOpened.with(e))?;
+    if s.status.success() {
+        return Ok(());
+    }
+    let said = [&s.stderr, &s.stdout].map(|t| String::from_utf8_lossy(t).trim().to_owned());
+    let said = said.into_iter().find(|t| !t.is_empty()).unwrap_or_default();
+    Err(Reason::ClaudeNotUpdated.with(ai::truncate_text(&said, 400)))
+}
+
 pub fn version(claude: &Path) -> Res<String> {
     let s = command(claude)
         .arg("--version")

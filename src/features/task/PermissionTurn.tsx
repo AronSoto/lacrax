@@ -91,7 +91,7 @@ export function PermissionTurn({ task, onStop }: { task: Task; onStop: () => voi
             {d.command && (
               <Button
                 disabled={busy}
-                title={t`Only this exact command, in ${project}`}
+                tip={t`Only this exact command, in ${project}`}
                 onClick={() => answer(true, true)}
               >
                 {t`Always allow`}

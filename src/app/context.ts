@@ -14,7 +14,7 @@ import type { Group, ViewName } from '@lacrax/utils/queue';
 
 export type TabName = 'conversation' | 'changes' | 'files';
 // The parts of the sidebar that fold on their own.
-export type SectionName = 'agents' | 'projects' | 'elsewhere';
+export type SectionName = 'chats' | 'agents' | 'projects' | 'elsewhere';
 
 // The program of GitHub on this PC, asked only when something needs it.
 export interface GithubCheck {
@@ -41,6 +41,8 @@ export interface AppValue extends AppState {
   selected: Task | undefined;
   tab: TabName;
   showView: (view: ViewName) => void;
+  // Where a chat or a task begins, with its box ready to write.
+  goHome: () => void;
   openPlace: (view: 'agent' | 'project', id: string) => void;
   // From anywhere: it changes the list if the task is not in it.
   openTask: (id: string, tab?: TabName) => void;
@@ -57,14 +59,14 @@ export interface AppValue extends AppState {
   updateSettings: (change: Partial<Settings>) => void;
   // Runs a backend action. If it fails, shows why and returns false.
   run: (action: () => Promise<unknown>, notice?: string) => Promise<boolean>;
-  addProject: () => Promise<void>;
+  // Nothing: the person changed their mind, or it could not be added.
+  addProject: () => Promise<Project | undefined>;
   openDialog: (dialog: DialogName) => void;
   reload: () => Promise<void>;
 }
 
 // "connections" is the settings, open in that section, and "leaving", what quitting asks.
-export type DialogName =
-  '' | 'new-task' | 'new-agent' | 'settings' | 'connections' | 'palette' | 'leaving';
+export type DialogName = '' | 'new-agent' | 'settings' | 'connections' | 'palette' | 'leaving';
 
 export const AppContext = createContext<AppValue | null>(null);
 

@@ -5,13 +5,13 @@ import type { Task } from '@lacrax/lib/api';
 import { showOrb } from '@lacrax/lib/orbs';
 import { account, aiInfo, task } from '@lacrax/test/backend';
 import type { AiInfo } from '@lacrax/utils/ais';
-import { AiRow } from './AiRow';
+import { AiList } from './AiList';
 
 vi.mock('../../lib/orbs', () => ({ showOrb: vi.fn(() => () => {}) }));
 
 const row = (change: Partial<AiInfo> = {}, tasks: Task[] = []) => (
   <AppContext value={{ tasks } as unknown as AppValue}>
-    <AiRow ai={aiInfo(change)} />
+    <AiList ais={[aiInfo(change)]} />
   </AppContext>
 );
 const shown = () => vi.mocked(showOrb).mock.lastCall![0];
@@ -28,6 +28,20 @@ test('the bar fills with what is used, and warns when little is left', () => {
   rerender(at(80));
   expect(screen.getByRole('button').textContent).toBe('Claude80% used');
   expect(bar().className).not.toBe(calm);
+});
+
+test('several AIs are one place to press, since they lead to the same page', () => {
+  const showView = vi.fn();
+  const app = { tasks: [], view: 'ais', showView } as unknown as AppValue;
+  render(
+    <AppContext value={app}>
+      <AiList ais={[aiInfo(), aiInfo({ id: 'codex', account: account({ plan: 'free' }) })]} />
+    </AppContext>,
+  );
+  const all = screen.getByRole('button', { current: true });
+  expect(all.textContent).toBe('ClaudeMaxCodexFree account');
+  all.click();
+  expect(showView).toHaveBeenCalledWith('ais');
 });
 
 test('the sphere of each AI follows its agents and its limit', () => {

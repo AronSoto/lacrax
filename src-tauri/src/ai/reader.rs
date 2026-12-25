@@ -34,6 +34,10 @@ pub struct EventReader {
     /// The conversation, when it is the AI who names it.
     pub session: String,
     pub initialized: bool,
+    /// It said or did something of its own. Until then, nobody can say that it read the message.
+    pub(crate) answered: bool,
+    /// Its account has no session.
+    pub(crate) signed_out: bool,
     pub tokens: u64,
     pub(crate) limits: Vec<Limit>,
     /// The window of the plan that let nothing else through.
@@ -69,6 +73,12 @@ impl EventReader {
             }
         }
         true
+    }
+
+    /// It failed before its AI read anything. Without plan it waits, which is another matter.
+    pub fn went_unread(&self) -> bool {
+        let failed = self.finish.as_ref().is_some_and(|f| f.error && f.limit.is_none());
+        failed && !self.answered
     }
 
     /// The last action: between two of them it is still the best answer.

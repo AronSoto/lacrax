@@ -6,24 +6,19 @@ import { choiceFor, firstChoice } from '@lacrax/utils/ais';
 import { emptyPrompt } from '@lacrax/utils/tasks';
 import { useApp } from './context';
 
-// With its project: what was written for one is not sent to another.
+// With its project: what was written for one is not sent to another. Without one, it is a chat.
 export interface NewTask {
   prompt: Prompt;
   project: string;
 }
 export const NEW_TASK = 'new task';
 
-// What a new task is before anybody writes in it: for whoever is on the page.
+// What the box of the start holds before anybody writes in it.
 export function useEmptyTask(): NewTask {
   const app = useApp();
   const t = useT();
-  const task = {
-    prompt: emptyPrompt({ ...app.settings, ...firstChoice(t, app.ais, app.settings) }),
-    project:
-      (app.view === 'project' && app.place) || app.selected?.project || app.projects[0]?.id || '',
-  };
-  const agent = app.view === 'agent' ? app.agent(app.place) : undefined;
-  return agent && !agent.is_draft ? askedOf(t, app.ais, task, agent) : task;
+  const choice = firstChoice(t, app.ais, app.settings);
+  return { prompt: emptyPrompt({ ...app.settings, ...choice }), project: '' };
 }
 
 // What was written, for whoever can still do it: its agent may have been deleted meanwhile.
@@ -55,12 +50,12 @@ export function useSaved() {
   };
 }
 
-// Opens a new task with something chosen already. What was written before stays.
+// Goes to the start with something chosen already. What was written before stays.
 export function useNewTask() {
   const app = useApp();
   const empty = useEmptyTask();
   return (change: (draft: NewTask) => NewTask) => {
     addToDraft(NEW_TASK, change(empty), change);
-    app.openDialog('new-task');
+    app.goHome();
   };
 }

@@ -4,12 +4,15 @@ use super::{Engine, Event, ImageAttachment, Prompt};
 use crate::{
     ai::{self, Ai},
     common::{Reason, Res, lock, now},
-    db::{Status, Task, Turn},
+    db::{Project, Status, Task, Turn},
     git,
 };
 use base64::{Engine as _, prelude::BASE64_STANDARD};
-use serde_json::Value;
-use std::{fs, path::Path};
+use serde_json::{Value, json};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
 use uuid::Uuid;
 
 /// What an AI can look at, and how each kind is kept.
@@ -19,43 +22,43 @@ const IMAGES: [(&str, &str); 4] =
 /// A window is not back at the very second: asking too early would only end the same way.
 const MARGIN: i64 = 60_000;
 
+/// Where a new task works.
+#[derive(Default)]
+struct Place {
+    branch: String,
+    folder: PathBuf,
+    base: String,
+    started_from: String,
+}
+
 impl Engine {
     pub fn create(&self, project: &str, p: Prompt) -> Res<Task> {
         let text = p.text.trim();
         if text.is_empty() {
             return Err(Reason::PromptEmpty.into());
         }
-        let proj = self.db().project(project)?;
-        let repo = Path::new(&proj.path);
+        // Without one it is a chat.
+        let proj = if project.is_empty() { None } else { Some(self.db().project(project)?) };
         // First of all: one that cannot do it leaves nothing half made.
         let plugin = self.plugin_for(&p)?;
         let turn = self.prepare_turn(p.ai, text, &p.images)?;
-        let copies = self.home.join("worktrees").join(&proj.id[..8]);
         let creating = lock(&self.creating);
         let title = ai::truncate_text(text.lines().next().unwrap_or(text).trim(), 90);
-        let (id, short) = (Uuid::new_v4().to_string(), slug(&title));
-        // A closed task keeps its place, also when the person has merged and deleted its branch.
-        let taken: Vec<String> = self.db().tasks()?.into_iter().map(|t| t.folder).collect();
-        let is_free = |n: &String| {
-            !git::branch_exists(repo, &format!("lacrax/{n}"))
-                && !taken.iter().any(|t| Path::new(t) == copies.join(n))
+        let id = Uuid::new_v4().to_string();
+        let place = match &proj {
+            Some(proj) => self.new_copy(proj, &title)?,
+            None => self.new_room(&id)?,
         };
-        let name = (1..)
-            .map(|n| if n == 1 { short.clone() } else { format!("{short}-{n}") })
-            .find(is_free)
-            .unwrap_or_default();
-        let branch = format!("lacrax/{name}");
-        let target = copies.join(&name);
-        let base = git::create_worktree(repo, &target, &branch)?;
         let task = Task {
             id: id.clone(),
-            project: proj.id,
+            project: proj.map(|p| p.id).unwrap_or_default(),
             title,
+            is_named: false,
             status: Status::Queued,
             decision: Value::Null,
-            branch,
-            folder: target.to_string_lossy().into_owned(),
-            base,
+            branch: place.branch,
+            folder: place.folder.to_string_lossy().into_owned(),
+            base: place.base,
             session: Uuid::new_v4().to_string(),
             session_started: false,
             ai: p.ai,
@@ -71,7 +74,7 @@ impl Engine {
             created_at: now(),
             since: now(),
             starts_at: 0,
-            started_from: git::current_branch(repo).unwrap_or_default(),
+            started_from: place.started_from,
             merged_into: String::new(),
             discarded: false,
             pull_request: String::new(),
@@ -91,6 +94,34 @@ impl Engine {
         self.db().task(&id)
     }
 
+    /// The copy of a new task, and the branch that is only its own.
+    fn new_copy(&self, proj: &Project, title: &str) -> Res<Place> {
+        let repo = Path::new(&proj.path);
+        let copies = self.home.join("worktrees").join(&proj.id[..8]);
+        let short = slug(title);
+        // A closed task keeps its place, also when the person has merged and deleted its branch.
+        let taken: Vec<String> = self.db().tasks()?.into_iter().map(|t| t.folder).collect();
+        let is_free = |n: &String| {
+            !git::branch_exists(repo, &format!("lacrax/{n}"))
+                && !taken.iter().any(|t| Path::new(t) == copies.join(n))
+        };
+        let name = (1..)
+            .map(|n| if n == 1 { short.clone() } else { format!("{short}-{n}") })
+            .find(is_free)
+            .unwrap_or_default();
+        let branch = format!("lacrax/{name}");
+        let folder = copies.join(&name);
+        let base = git::create_worktree(repo, &folder, &branch)?;
+        let started_from = git::current_branch(repo).unwrap_or_default();
+        Ok(Place { branch, folder, base, started_from })
+    }
+
+    fn new_room(&self, id: &str) -> Res<Place> {
+        let folder = self.chat_folder(id);
+        fs::create_dir_all(&folder).map_err(|e| Reason::TaskNotPrepared.with(e))?;
+        Ok(Place { folder, ..Default::default() })
+    }
+
     /// Continues a task that waits for the person or has already ended.
     pub fn send(&self, id: &str, p: Prompt) -> Res<()> {
         self.send_at(id, p, 0)
@@ -107,10 +138,11 @@ impl Engine {
             return Err(Reason::WorkDiscarded.into());
         }
         let (mut text, mut images) = (p.text.trim().to_owned(), p.images);
-        if let Some(before) = self.unread(&t)? {
+        let unread = self.unread(&t)?;
+        if let Some(before) = &unread {
             // Its agent never got to read what it was asked for: both go together.
             text = format!("{}\n\n{text}", before.instruction).trim().to_owned();
-            images.splice(0..0, self.images_of(&before));
+            images.splice(0..0, self.images_of(before));
         }
         if text.is_empty() {
             return Err(Reason::PromptEmpty.into());
@@ -122,11 +154,20 @@ impl Engine {
         {
             let db = self.db();
             db.set_options(id, &p.model, &p.effort, valid_mode(&p.permissions)?)?;
-            db.create_turn(id, &turn)?;
+            match &unread {
+                // Kept, the person and the agent would read it twice.
+                Some(before) => {
+                    db.replace_turn(id, &before.id, &turn, &Uuid::new_v4().to_string())?;
+                }
+                None => db.create_turn(id, &turn)?,
+            }
             db.set_start(id, starts_at)?;
             db.set_status(id, Status::Queued, &Value::Null)?;
             // Whatever it does now is not there yet.
             db.set_merged(id, "")?;
+        }
+        if let Some(before) = &unread {
+            let _ = fs::remove_dir_all(self.run(&before.id));
         }
         self.dispatch_now();
         (self.notify)(Event::Tasks);
@@ -144,10 +185,42 @@ impl Engine {
         self.send(id, p)
     }
 
-    /// The last message, if its agent never opened: it was in the queue, or it could not start.
+    /// The last message, if nobody read it: its agent never opened, or failed before anything else.
     fn unread(&self, t: &Task) -> Res<Option<Turn>> {
         let last = self.last_turn(&t.id)?;
-        Ok((!t.session_started || last.pid == 0).then_some(last))
+        let failed = self.with_reader(t, &last.id, |l| {
+            l.read(&self.run(&last.id).join("events.jsonl"));
+            l.went_unread()
+        });
+        Ok((!t.session_started || last.pid == 0 || failed).then_some(last))
+    }
+
+    /// The person signed in again: what could not get through goes on its way.
+    pub(super) fn retry_signed_out(&self, ai: Ai) {
+        self.guard("sending again after signing in", || {
+            let reason = json!(ai.signed_out());
+            let tasks = self.db().tasks()?;
+            let waits = |t: &&Task| {
+                t.ai == ai && t.status == Status::Stopped && t.decision["reason"] == reason
+            };
+            for t in tasks.iter().filter(waits) {
+                // One that cannot go does not keep the others waiting.
+                self.guard("sending again after signing in", || {
+                    // Halfway through its work, how to go on is up to the person.
+                    if self.unread(t)?.is_none() {
+                        return Ok(());
+                    }
+                    let same = Prompt {
+                        model: t.model.clone(),
+                        effort: t.effort.clone(),
+                        permissions: t.permissions.clone(),
+                        ..Default::default()
+                    };
+                    self.send(&t.id, same)
+                });
+            }
+            Ok(())
+        });
     }
 
     /// Goes on by itself when the window of the plan that ran out is back, at the time it says.

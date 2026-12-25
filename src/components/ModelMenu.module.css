@@ -5,10 +5,15 @@
 .button {
   anchor-name: --model;
 }
+.effort {
+  font-weight: 400;
+  color: var(--muted);
+}
 .panel {
   inset: auto;
   width: 300px;
-  max-height: 100%;
+  /* With its margins: what does not fit on either side stays on the smaller one. */
+  max-height: calc(100% - 12px);
   margin: 6px 0;
   padding: 6px;
   border: 0;
@@ -25,6 +30,45 @@
     flip-inline,
     flip-block flip-inline;
 }
+.ais {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 2px;
+  margin-bottom: 4px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--hover);
+}
+.ais button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 28px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  font-weight: 500;
+  color: var(--muted);
+}
+.ais button:hover {
+  color: var(--text);
+}
+.ais button[aria-pressed='true'] {
+  background: var(--panel-hover);
+  box-shadow: var(--shadow-s);
+  color: var(--text);
+}
+.standing {
+  padding: 4px 10px;
+  font-size: var(--text-s);
+}
+.crew:not(:last-child) {
+  margin-bottom: 6px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--border);
+}
 .choice {
   padding: 6px 10px;
 }
@@ -32,31 +76,18 @@
   display: block;
   font-weight: 500;
 }
-.heading {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 2px 8px;
-  padding: 8px 10px 4px;
-  font-size: var(--text-s);
-  color: var(--muted);
-}
-/* Under its name, past its sphere. */
-.heading small {
-  flex-basis: 100%;
-  padding-left: 22px;
-  font-size: inherit;
-}
 .setting {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 4px 0 10px;
+  margin: 6px 4px 0;
+  padding: 10px 6px 0;
+  border-top: 1px solid var(--border);
 }
-.setting:first-of-type {
-  margin-top: 6px;
+.setting > :only-child {
+  flex: 1;
 }
-.panel p {
+.panel > p {
   padding: 10px 10px 4px;
   font-size: var(--text-s);
   color: var(--muted);

@@ -18,6 +18,8 @@ async function open(
   const load_state = state([task(status, { id: 'one', ...change })]);
   const rust = backend({ load_state, conversation, ...answers });
   render(<App />);
+  await screen.findByRole('heading', { name: 'Projects' });
+  fireEvent.click(screen.getByRole('button', { name: /^Inbox/ }));
   await screen.findByRole('tab', { name: 'Conversation' });
   const person = userEvent.setup();
   if (screen.getByRole('tab', { name: 'Conversation' }).ariaSelected !== 'true')

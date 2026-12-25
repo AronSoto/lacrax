@@ -1,14 +1,16 @@
-.meter {
-  height: 4px;
-  border-radius: 2px;
-  background: var(--selected);
-  overflow: hidden;
-}
-.meter > div {
-  height: 100%;
-  background: var(--muted);
-  transition: width 300ms;
-}
-.high > div {
-  background: var(--amber);
+@layer ui {
+  .meter {
+    height: 4px;
+    border-radius: 2px;
+    background: var(--selected);
+    overflow: hidden;
+  }
+  .meter > div {
+    height: 100%;
+    background: var(--muted);
+    transition: width 300ms;
+  }
+  .high > div {
+    background: var(--amber);
+  }
 }

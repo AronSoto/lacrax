@@ -1,0 +1,47 @@
+.task {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  gap: 1px 11px;
+  width: 100%;
+  padding: 9px 8px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  text-align: left;
+  transition: background var(--fast);
+}
+.task > span {
+  grid-row: span 2;
+  margin-top: 2px;
+}
+.task:hover {
+  background: var(--hover);
+}
+.task[aria-current='true'] {
+  background: var(--selected);
+}
+.task b {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-weight: 500;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.task small {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: var(--text-s);
+  color: var(--muted);
+}
+.task time {
+  flex: none;
+}
+.compact {
+  padding-block: 5px;
+}
+.compact b {
+  -webkit-line-clamp: 1;
+}

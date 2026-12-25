@@ -5,7 +5,7 @@ import { useNewTask, useSaved } from '@lacrax/app/useNewTask';
 import { Dialog } from '@lacrax/components/ui/Dialog';
 import { agentName } from '@lacrax/utils/agents';
 import { classes } from '@lacrax/utils/classes';
-import { statusLabels } from '@lacrax/utils/tasks';
+import { statusLabels, titleOf } from '@lacrax/utils/tasks';
 import styles from './CommandPalette.module.css';
 
 const fold = (s: string) => s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
@@ -20,7 +20,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
   const [index, setIndex] = useState(0);
   const entries = useMemo(
     () => [
-      { name: t`New task`, kind: 'Ctrl N', f: () => app.openDialog('new-task') },
+      { name: t`New chat`, kind: 'Ctrl N', f: app.goHome },
       { name: t`Settings`, kind: 'Ctrl ,', f: () => app.openDialog('settings') },
       { name: t`Create an agent`, kind: t`Action`, f: () => app.openDialog('new-agent') },
       { name: t`Add project`, kind: t`Action`, f: () => void app.addProject() },
@@ -55,7 +55,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
         f: () => startTask((draft) => again(draft, s)),
       })),
       ...app.tasks.map((x) => ({
-        name: x.title,
+        name: titleOf(t, x),
         kind: statusLabels(t)[x.status],
         f: () => app.openTask(x.id),
       })),

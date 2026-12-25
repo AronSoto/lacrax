@@ -1,6 +1,8 @@
+/* What a component says wins over a primitive, and that one over an element, in any order. */
+@layer base, ui;
 @import '@fontsource-variable/geist/index.css';
 @import '@fontsource-variable/geist-mono/index.css';
 @import './tokens.css';
-@import './base.css';
+@import './base.css' layer(base);
 @import './utils.css';
 @import './cover.css';

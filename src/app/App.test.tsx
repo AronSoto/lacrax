@@ -25,10 +25,12 @@ beforeEach(() => {
   vi.spyOn(Date, 'now').mockImplementation(() => (now += 1000));
 });
 
-async function open(answers: Record<string, unknown> = {}) {
+// Lacrax begins at the start: most of what is tested here is in the inbox
+async function open(answers: Record<string, unknown> = {}, isInInbox = true) {
   const rust = backend(answers);
   render(<App />);
   await screen.findByRole('heading', { name: /Projects|Proyectos/ });
+  if (isInInbox) fireEvent.click(screen.getByRole('button', { name: /^(Inbox|Bandeja)/ }));
   return { rust, person: userEvent.setup() };
 }
 const list = () => within(screen.getByRole('navigation', { name: 'Tasks' }));
@@ -52,15 +54,108 @@ test('if the history does not open, it says why and offers the versions', async 
   expect(await screen.findByText('Could not open: HistoryNewer')).toBeTruthy();
 });
 
-test('with no projects, the first step is adding one', async () => {
-  await open({ load_state: state([], { projects: [] }) });
-  expect(screen.getByText('Add your first project')).toBeTruthy();
+const start = () => within(screen.getByRole('main', { name: 'Start' }));
+
+test('it opens ready to write, and what is asked with no project is a chat', async () => {
+  const chat = task('running', { id: 'new', project: '', title: 'hello', is_named: false });
+  const { rust, person } = await open(
+    { load_state: state([], { projects: [] }), create_task: chat },
+    false,
+  );
+  expect(document.activeElement).toBe(start().getByRole('textbox'));
+  expect(start().getByText(/^A conversation\. It opens no folder/)).toBeTruthy();
+  await person.keyboard('hello');
+  rust.answer('load_state', state([chat], { projects: [] }));
+  await person.keyboard('{Enter}');
+  expect(rust.asked('create_task')).toMatchObject([{ project: '', prompt: { text: 'hello' } }]);
+  // Alone on the sheet, with nothing of a repository in it.
+  expect(await screen.findByRole('heading', { level: 1, name: 'New chat' })).toBeTruthy();
+  expect(screen.queryByRole('tab')).toBeNull();
+  expect(screen.queryByRole('navigation', { name: 'Tasks' })).toBeNull();
+  // Its answer asks for nothing: it goes on, and nobody has to close it.
+  const answered = { ...chat, status: 'idle' as const, title: 'A greeting', is_named: true };
+  rust.answer('load_state', state([answered], { projects: [] }));
+  await rust.tell('tasks');
+  expect(await screen.findByRole('heading', { level: 1, name: 'A greeting' })).toBeTruthy();
+  expect(screen.queryByRole('region', { name: 'Pending decision' })).toBeNull();
+  await person.type(box(), 'and more{Enter}');
+  expect(rust.asked('send_message')).toMatchObject([{ task: 'new', prompt: { text: 'and more' } }]);
+});
+
+test('from anywhere, one key or the logo goes back to write', async () => {
+  const { person } = await open({ load_state: state([task('running')]) });
+  await person.keyboard('{Control>}n{/Control}');
+  expect(document.activeElement).toBe(start().getByRole('textbox'));
+  await person.click(screen.getByRole('button', { name: /^Inbox/ }));
+  await person.click(screen.getByRole('button', { name: 'Lacrax, to the start' }));
+  expect(document.activeElement).toBe(start().getByRole('textbox'));
+});
+
+test('under the box of the start is what waits for the person, and it opens in the inbox', async () => {
+  const { person } = await open({ load_state: state([permission(), task('running')]) }, false);
+  const waiting = within(start().getByRole('region', { name: 'Need you' }));
+  expect(waiting.getAllByRole('button', { name: /A task in/ })).toHaveLength(1);
+  await person.click(waiting.getByRole('button', { name: /A task in permission/ }));
+  expect(opened()).toBe('A task in permission');
+  expect(list().getByText('A task in running')).toBeTruthy();
+});
+
+test('a project is added from the box, and the work goes to it', async () => {
+  const { rust, person } = await open({ load_state: state([], { projects: [] }) }, false);
+  const added = { id: 'blog', name: 'blog', path: 'C:/blog' };
+  rust.answer('plugin:dialog|open', 'C:/blog');
+  rust.answer('add_project', () => {
+    rust.answer('load_state', state([], { projects: [added] }));
+    return added;
+  });
+  await person.click(start().getByRole('menuitem', { name: 'Add a project…' }));
+  expect(await start().findByRole('button', { name: 'Where: blog' })).toBeTruthy();
+  expect(start().getByText(/^It works on a separate copy of blog/)).toBeTruthy();
+  expect(start().getByRole('button', { name: 'Create task' })).toBeTruthy();
+});
+
+test('a title is changed by pressing it, and Escape leaves it as it was', async () => {
+  const { rust, person } = await open({ load_state: state([task('review')]) });
+  const title = () => screen.getByRole('button', { name: 'A task in review' });
+  await person.click(title());
+  const field = () => screen.getByRole<HTMLInputElement>('textbox', { name: 'Title' });
+  expect(field().value).toBe('A task in review');
+  await person.clear(field());
+  await person.type(field(), 'Another{Escape}');
+  expect(rust.asked('rename_task')).toEqual([]);
+  expect(document.activeElement).toBe(title());
+  await person.click(screen.getByRole('button', { name: 'Change the title' }));
+  await person.clear(field());
+  await person.type(field(), 'The cart{Enter}');
+  expect(rust.asked('rename_task')).toEqual([{ task: 'review', title: 'The cart' }]);
+});
+
+test('a chat is deleted for good after asking, and the start takes its place', async () => {
+  const chat = task('idle', { project: '', title: 'About dates' });
+  const { rust, person } = await open({ load_state: state([chat]) }, false);
+  await person.click(screen.getByRole('button', { name: 'About dates' }));
+  await person.click(screen.getByRole('button', { name: 'Delete…' }));
+  const ask = within(screen.getByRole('dialog', { name: 'Delete “About dates”?' }));
+  expect(document.activeElement).toBe(ask.getByRole('button', { name: 'Keep it' }));
+  rust.answer('delete_task', () => rust.answer('load_state', state([])));
+  await person.click(ask.getByRole('button', { name: 'Delete' }));
+  expect(rust.asked('delete_task')).toEqual([{ task: 'idle' }]);
+  await waitFor(() => expect(start()).toBeTruthy());
+  expect(screen.queryByRole('heading', { name: 'Chats' })).toBeNull();
+});
+
+test('what is not closed cannot be deleted, and its work is said to stay', async () => {
+  const { person } = await open({ load_state: state([task('review'), done({ files: 1 })]) });
+  await choose(person, 'A task in review');
+  expect(screen.queryByRole('button', { name: 'Delete…' })).toBeNull();
+  await choose(person, 'A task in done');
+  await person.click(screen.getByRole('button', { name: 'Delete…' }));
+  expect(screen.getByText(/Its work stays in the branch lacrax\/done\.$/)).toBeTruthy();
 });
 
 test.each([
-  ['New task', 'New task', ''],
   ['Settings', 'Settings', ''],
-  ['Search', 'New task', '{Control>}k{/Control}'],
+  ['Search', 'New chat', '{Control>}k{/Control}'],
 ])('closing %s gives the keyboard its place back', async (name, button, keys) => {
   const { person } = await open({ load_state: state([task('running')]) });
   const opener = screen.getByRole('button', { name: button });
@@ -73,7 +168,7 @@ test.each([
 });
 
 test('without any AI, it says so before anything else', async () => {
-  await open({ program_info: programs({ claude: missing('claude_missing') }) });
+  await open({ program_info: programs({ claude: missing('claude_missing') }) }, false);
   expect(await screen.findByText('An AI is missing')).toBeTruthy();
 });
 
@@ -395,22 +490,21 @@ test('a new task keeps what was written until it is created', async () => {
     load_state: state([permission()], { projects }),
     create_task: task('queued'),
   });
-  const dialog = () => within(screen.getByRole('dialog', { name: 'New task' }));
-  const start = () => person.click(screen.getByRole('button', { name: 'New task' }));
-  await start();
-  await person.selectOptions(dialog().getByRole('combobox', { name: 'Project' }), 'blog');
-  await person.type(dialog().getByRole('textbox'), 'Rework the prices');
-  await person.click(dialog().getByRole('button', { name: 'Close' }));
-  await start();
-  expect(dialog().getByRole<HTMLTextAreaElement>('textbox').value).toBe('Rework the prices');
-  await person.click(dialog().getByRole('button', { name: 'Create task' }));
+  const go = () => person.click(screen.getByRole('button', { name: 'New chat' }));
+  await go();
+  await person.click(start().getByRole('menuitemradio', { name: /^blog/ }));
+  await person.type(start().getByRole('textbox'), 'Rework the prices');
+  await person.click(screen.getByRole('button', { name: /^Inbox/ }));
+  await go();
+  expect(start().getByRole<HTMLTextAreaElement>('textbox').value).toBe('Rework the prices');
+  await person.click(start().getByRole('button', { name: 'Create task' }));
   expect(rust.asked('create_task')[0]).toMatchObject({
     project: 'blog',
     prompt: { text: 'Rework the prices' },
   });
-  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'New task' })).toBeNull());
-  await start();
-  expect(dialog().getByRole<HTMLTextAreaElement>('textbox').value).toBe('');
+  await waitFor(() => expect(screen.queryByRole('main', { name: 'Start' })).toBeNull());
+  await go();
+  expect(start().getByRole<HTMLTextAreaElement>('textbox').value).toBe('');
 });
 
 test('the news of a version are shown until they are read, on the task that was open', async () => {
@@ -800,6 +894,9 @@ test('discarding says what is lost, and at first keeps it', async () => {
   rust.answer('load_state', state([task('cancelled', { discarded: true })]));
   await person.click(dialog().getByRole('button', { name: 'Discard' }));
   expect(rust.asked('discard_task')).toEqual([{ task: 'review' }]);
+  // It leaves the inbox at once, and what was said is in the history
+  expect(await screen.findByText('Nothing pending')).toBeTruthy();
+  await person.click(screen.getByRole('button', { name: /^History/ }));
   // There is nothing to go on with: its branch is gone
   expect(await inMain().findByText(/You discarded the work of this task\. To try/)).toBeTruthy();
   expect(inMain().queryByRole('textbox')).toBeNull();
@@ -1007,7 +1104,7 @@ test('next to the clock it says how many wait, who works and what is used of eac
     theme: 'dark',
     waiting: '2 waiting',
     open: 'Open Lacrax',
-    new_task: 'New task',
+    new_task: 'New chat',
     plans: [
       {
         ai: 'claude',
@@ -1071,13 +1168,16 @@ test('from the clock it opens on what waits, and leaves alone who is already on 
   await rust.tell('cue', 'open');
   expect(opened()).toBe('Two');
   await rust.tell('cue', 'new_task');
-  expect(await screen.findByRole('dialog', { name: 'New task' })).toBeTruthy();
+  expect(await screen.findByRole('main', { name: 'Start' })).toBeTruthy();
 });
 
 test('from the plan of an AI next to the clock, its page opens', async () => {
   const { rust } = await open({ load_state: state([permission()]) });
   await rust.tell('cue', 'ais');
   expect(await screen.findByRole('heading', { level: 1, name: 'Your AIs' })).toBeTruthy();
+  // There is no task there, whatever was open before.
+  await rust.tell('cue', 'open');
+  await waitFor(() => expect(opened()).toBe('A task in permission'));
 });
 
 test('the first time the window closes, a notice says that Lacrax is still there', async () => {
@@ -1132,7 +1232,7 @@ test('staying open is a setting, and the diagnosis is read before it is copied',
     diagnosis: () => new Promise((done) => (arrived = done)),
   });
   await person.keyboard('{Control>},{/Control}');
-  await person.click(screen.getByRole('checkbox', { name: 'Stay open when you close the window' }));
+  await person.click(screen.getByRole('switch', { name: 'Stay open when you close the window' }));
   expect(rust.asked('save_settings')[0]).toMatchObject({ settings: { stay_open: false } });
   await person.click(screen.getByRole('button', { name: 'See and copy' }));
   const dialog = within(await screen.findByRole('dialog', { name: 'Copy a diagnosis' }));

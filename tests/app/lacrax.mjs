@@ -97,7 +97,8 @@ export async function clean({ folder }) {
 // Runs in the page. What a control is called is what a screen reader says, or what is written on it
 const FIND = `
 const nameOf = (e) => (e.getAttribute('aria-label') ?? e.labels?.[0]?.innerText ?? e.innerText ?? '').trim().replace(/\\s+/g, ' ');
-const isSeen = (e) => e.getClientRects().length > 0;
+// The title of a task is a button too, which changes it: by that name, a person means its row
+const isSeen = (e) => e.getClientRects().length > 0 && !e.closest('h1');
 const controls = () => [...document.querySelectorAll('button, [role=option], [role=tab], summary, select, input, textarea')].filter(isSeen);
 const top = [...document.querySelectorAll('dialog[open]')].at(-1);
 const reachable = () => controls().filter((e) => !top || top.contains(e));
@@ -278,7 +279,9 @@ export async function open({ home, complaints }, size) {
     },
     // The X of the window. Whether Lacrax goes on is up to its settings: if not, nobody answers
     pressX: () => {
-      page.run(`document.querySelector('header button:last-child').click()`).catch(() => {});
+      page
+        .run(`[...document.querySelector('header').querySelectorAll('button')].at(-1).click()`)
+        .catch(() => {});
     },
     isOpen: () => app.ask('plugin:window|is_visible', { label: 'main' }),
     // What the page believes: its clocks and its drawings stop only if it knows
@@ -318,5 +321,5 @@ export async function prepare(app) {
   const change = { language: 'en', check_updates: false, ...programs, ...quiet };
   await app.ask('save_settings', { settings: { ...settings, ...change } });
   await app.reload();
-  await app.see('Add your first project');
+  await app.see('What can I help you with?');
 }

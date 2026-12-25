@@ -20,7 +20,16 @@ QUESTION: {\"question\": \"...\", \"options\": [\"...\", \"...\"]} \
 Give 2 to 4 options, in the person's language. You work in a worktree of the repo with its own branch: \
 do not switch branches or publish anything unless the person asks for it. \
 It brings the .env files that git ignores, and nothing else that is not in git: install the dependencies if you \
-need them, and when another file seems to be missing, say that your copy may not have it, not that the project lacks it.";
+need them, and when another file seems to be missing, say that your copy may not have it, not that the project lacks it. \
+Answer what the person writes, and only that: a greeting or a question gets its answer, without looking in the project \
+for work that nobody asked for.";
+
+/// The same, in a chat: the person is there, and there is no project.
+pub const CHAT: &str = "You are in a conversation with a person, who reads your answers in an app, as in any chat. Answer what \
+they write, in their language, and only that. If something is not clear, ask them in plain text. There is no project here: \
+your folder is empty, and only of this conversation. If they want work done in a project of theirs, tell them to choose it \
+when they start a new chat, where it is done on a copy. If you write a file, say its name. Do not mention any of this \
+unless it matters for the answer.";
 
 pub struct Launch<'a> {
     pub run: &'a Path,

@@ -1,10 +1,11 @@
-.label {
-  display: block;
-  font-weight: 500;
-}
-.label > * {
-  display: block;
-  width: 100%;
-  margin-top: 6px;
-  font-weight: 400;
+@layer ui {
+  .label {
+    display: block;
+    font-weight: 500;
+  }
+  .label > * {
+    width: 100%;
+    margin-top: 6px;
+    font-weight: 400;
+  }
 }

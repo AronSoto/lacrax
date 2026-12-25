@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, test, vi } from 'vitest';
 import type { Task } from '@lacrax/lib/api';
@@ -6,6 +6,7 @@ import {
   backend,
   claude,
   codex,
+  failure,
   missing,
   program,
   programs,
@@ -32,6 +33,7 @@ async function open(tasks: Task[], answers: Record<string, unknown> = {}, change
   const rust = backend({ load_state: state(tasks, { accounts, ...change }), ...both, ...answers });
   render(<App />);
   await screen.findByRole('heading', { name: 'Projects' });
+  fireEvent.click(screen.getByRole('button', { name: /^Inbox/ }));
   return { rust, person: userEvent.setup() };
 }
 const sidebar = () =>
@@ -40,7 +42,7 @@ const decision = () => within(screen.getByRole('region', { name: 'Pending decisi
 
 test('each AI has its place, with what is used of it', async () => {
   const { person, rust } = await open([task('running', { ai: 'codex' })]);
-  expect(sidebar().getAllByRole('button')).toHaveLength(2);
+  expect(sidebar().getByText('Claude')).toBeTruthy();
   await person.click(sidebar().getByRole('button', { name: /Codex.*82% used/ }));
   const card = within(screen.getByRole('article', { name: 'Codex' }));
   expect(card.getByText('ana@example.org')).toBeTruthy();
@@ -62,7 +64,7 @@ test('without Codex there is nothing to choose, and its card says how to add it'
       accounts: [claude()],
     },
   );
-  await waitFor(() => expect(sidebar().getAllByRole('button')).toHaveLength(1));
+  await waitFor(() => expect(sidebar().queryByText('Codex')).toBeNull());
   await person.click(sidebar().getByRole('button'));
   const card = within(screen.getByRole('article', { name: 'Codex' }));
   expect(card.getByText('Not connected')).toBeTruthy();
@@ -73,7 +75,7 @@ test('without Codex there is nothing to choose, and its card says how to add it'
   // Once it is installed, it is there without opening Lacrax again.
   rust.answer('program_info', programs({ codex: program('0.180.0') }));
   await person.click(card.getByRole('button', { name: 'Look for it again' }));
-  await waitFor(() => expect(sidebar().getAllByRole('button')).toHaveLength(2));
+  await waitFor(() => expect(sidebar().getByText('Codex')).toBeTruthy());
 });
 
 test('a session of Codex is opened by Codex', async () => {
@@ -86,22 +88,74 @@ test('a session of Codex is opened by Codex', async () => {
   expect(rust.asked('sign_in')).toEqual([{ ai: 'codex' }]);
 });
 
+test('a session that expired is told in its task, and signing in is right there', async () => {
+  const decision = { reason: 'codex_signed_out' as const, detail: 'unauthorized' };
+  const { person, rust } = await open([task('stopped', { ai: 'codex', decision })]);
+  const card = within(screen.getByRole('region', { name: 'Pending decision' }));
+  expect(card.getByRole('heading').textContent).toBe('Your Codex session expired');
+  await person.click(card.getByRole('button', { name: 'Sign in' }));
+  expect(rust.asked('sign_in')).toEqual([{ ai: 'codex' }]);
+  // Whoever does not want to wait for that has the rest at hand too.
+  expect(card.getByRole('button', { name: 'Resume' })).toBeTruthy();
+});
+
+test('an old Claude Code says so, and brings the newest one without leaving Lacrax', async () => {
+  const old = { ...program('2.1.288'), days: 83 };
+  const { person, rust } = await open([task('review')], {
+    program_info: programs({ claude: old }),
+  });
+  await person.click(sidebar().getByRole('button'));
+  const card = within(screen.getByRole('article', { name: 'Claude' }));
+  expect(card.getByText('Claude Code 2.1.288, 83 days old')).toBeTruthy();
+  rust.answer('update_program', () =>
+    rust.answer('program_info', programs({ claude: { ...program('2.1.358'), days: 0 } })),
+  );
+  const asked = rust.asked('refresh_account').length;
+  await person.click(card.getByRole('button', { name: 'Update' }));
+  expect(rust.asked('update_program')).toEqual([{ ai: 'claude' }]);
+  await waitFor(() => expect(card.getByText('Claude Code 2.1.358')).toBeTruthy());
+  expect(card.queryByRole('button', { name: 'Update' })).toBeNull();
+  // Its models are those of the new one.
+  await waitFor(() => expect(rust.asked('refresh_account').length).toBeGreaterThan(asked));
+});
+
+test('when there is nothing newer, it stops offering it, and a failure says why', async () => {
+  const old = { ...program('2.1.288'), days: 83 };
+  const { person, rust } = await open([task('review')], {
+    program_info: programs({ claude: old }),
+    update_program: failure('claude_not_updated', 'no space left'),
+  });
+  await person.click(sidebar().getByRole('button'));
+  const card = within(screen.getByRole('article', { name: 'Claude' }));
+  await person.click(card.getByRole('button', { name: 'Update' }));
+  expect((await card.findByRole('alert')).textContent).toContain('no space left');
+  rust.answer('update_program', null);
+  await person.click(card.getByRole('button', { name: 'Update' }));
+  await waitFor(() => expect(card.getByText('Claude Code 2.1.288')).toBeTruthy());
+  expect(card.queryByRole('button', { name: 'Update' })).toBeNull();
+});
+
 test('who does a new task is chosen, with a model of its own', async () => {
   const { person, rust } = await open([task('review')], {
     create_task: { id: 'new' },
   });
-  await person.click(screen.getByRole('button', { name: 'New task' }));
-  const dialog = within(screen.getByRole('dialog', { name: 'New task' }));
+  await person.click(screen.getByRole('button', { name: 'New chat' }));
+  const dialog = within(screen.getByRole('main', { name: 'Start' }));
   const who = within(dialog.getByRole('group', { name: 'Who does it' }));
   expect(who.getByRole('button', { name: /Claude/ }).getAttribute('aria-pressed')).toBe('true');
   await person.type(dialog.getByRole('textbox'), 'Fix the cart');
-  await person.click(who.getByRole('button', { name: /Codex.*82% used/ }));
-  expect(dialog.getByRole('button', { name: 'Model: GPT-6-Luna' })).toBeTruthy();
-  // From the menu too, where the models go by their AI.
+  await person.click(who.getByRole('button', { name: 'Codex' }));
+  expect(dialog.getByText('82% used')).toBeTruthy();
+  expect(dialog.getByRole('button', { name: 'Model: GPT-6-Luna, Light' })).toBeTruthy();
+  // With the words of its app, and not those of the other one.
+  expect(dialog.getByRole('slider', { name: 'Reasoning' })).toBeTruthy();
+  // From the menu too, where each AI has its models.
   const models = within(dialog.getByRole('menu', { name: 'Model' }));
-  const own = within(models.getByRole('group', { name: 'Codex' }));
-  await person.click(own.getByRole('menuitemradio', { name: 'GPT-7' }));
+  expect(models.queryByRole('menuitemradio', { name: /Opus/ })).toBeNull();
+  await person.click(models.getByRole('menuitemradio', { name: /^GPT-7/ }));
+  await person.click(dialog.getByRole('menuitemradio', { name: /^shop/ }));
   await person.click(dialog.getByRole('button', { name: 'Create task' }));
+  expect(rust.asked('create_task')[0]!.project).toBe('shop');
   expect(rust.asked('create_task')[0]!.prompt).toMatchObject({ ai: 'codex', model: 'gpt-7' });
 });
 
@@ -118,19 +172,21 @@ test('if the AI of the settings cannot work, a new task is offered to the other'
   const program_info = programs({ claude: missing('claude_missing'), codex: program('0.180.0') });
   const { person } = await open([task('review')], { program_info });
   await waitFor(() => expect(sidebar().getAllByRole('button')).toHaveLength(1));
-  await person.click(screen.getByRole('button', { name: 'New task' }));
-  const dialog = within(screen.getByRole('dialog', { name: 'New task' }));
-  expect(dialog.getByRole('button', { name: 'Model: GPT-6-Luna' })).toBeTruthy();
-  // Next to it, only the invitation to build an agent, that can work with this one too
+  await person.click(screen.getByRole('button', { name: 'New chat' }));
+  const dialog = within(screen.getByRole('main', { name: 'Start' }));
+  expect(dialog.getByRole('button', { name: 'Model: GPT-6-Luna, Light' })).toBeTruthy();
+  // Next to it, only the agents, that can work with this one too
   const who = within(dialog.getByRole('group', { name: 'Who does it' })).getAllByRole('button');
-  expect(who.map((x) => x.querySelector('b')!.textContent)).toEqual(['Codex', 'Create an agent']);
+  expect(who.map((x) => x.textContent)).toEqual(['Codex', 'Agents']);
 });
 
-test('with only Codex, the first task can start too', async () => {
+test('with only Codex, the first chat can start too', async () => {
   const program_info = programs({ claude: missing('claude_missing'), codex: program('0.180.0') });
-  await open([], { program_info });
-  expect(await screen.findByText('Codex is ready')).toBeTruthy();
-  expect(screen.getByText('Ask for something small')).toBeTruthy();
+  const { person, rust } = await open([], { program_info, create_task: { id: 'new' } });
+  await person.click(screen.getAllByRole('button', { name: 'New chat' })[0]!);
+  const start = within(screen.getByRole('main', { name: 'Start' }));
+  await person.type(start.getByRole('textbox'), 'hello{Enter}');
+  expect(rust.asked('create_task')[0]).toMatchObject({ project: '', prompt: { ai: 'codex' } });
 });
 
 test('the AI of new tasks is a setting, together with its model', async () => {

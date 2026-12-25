@@ -15,7 +15,7 @@ use serde::{Serialize, de::DeserializeOwned};
 pub struct Db(Connection);
 
 const TASK_COLUMNS: &str = "id, project, title, status, decision, branch, folder, base, session, session_started, model, actual_model, \
-effort, permissions, (select coalesce(sum(tokens), 0) from turns where task = tasks.id), added, removed, created_at, since, started_from, merged_into, discarded, files, pull_request, uploaded, ai, starts_at, agent";
+effort, permissions, (select coalesce(sum(tokens), 0) from turns where task = tasks.id), added, removed, created_at, since, started_from, merged_into, discarded, files, pull_request, uploaded, ai, starts_at, agent, is_named";
 
 fn db_error(x: rusqlite::Error) -> Problem {
     Reason::HistoryError.with(x)
@@ -56,6 +56,7 @@ fn read_task(r: &Row) -> rusqlite::Result<Task> {
         ai: Ai::from_text(&r.get::<_, String>(25)?).unwrap_or_default(),
         starts_at: r.get(26)?,
         agent: r.get(27)?,
+        is_named: r.get(28)?,
         doing: None,
     })
 }
@@ -93,7 +94,9 @@ impl Db {
     pub fn projects(&self) -> Res<Vec<Project>> {
         let mut q = self
             .0
-            .prepare("select id, name, path from projects order by name collate nocase")
+            .prepare(
+                "select id, name, path from projects where id <> '' order by name collate nocase",
+            )
             .map_err(db_error)?;
         let v = q
             .query_map([], |r| Ok(Project { id: r.get(0)?, name: r.get(1)?, path: r.get(2)? }))
@@ -144,12 +147,38 @@ impl Db {
     pub fn create_task(&self, t: &Task) -> Res<()> {
         self.0
             .execute(
-                "insert into tasks (id, project, title, status, branch, folder, base, session, model, effort, permissions, created_at, since, started_from, ai, agent)
-                 values (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?12, ?13, ?14, ?15)",
-                params![t.id, t.project, t.title, status_text(t.status), t.branch, t.folder, t.base, t.session, t.model, t.effort, t.permissions, t.created_at, t.started_from, t.ai.as_str(), t.agent],
+                "insert into tasks (id, project, title, status, branch, folder, base, session, model, effort, permissions, created_at, since, started_from, ai, agent, is_named)
+                 values (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?12, ?13, ?14, ?15, ?16)",
+                params![t.id, t.project, t.title, status_text(t.status), t.branch, t.folder, t.base, t.session, t.model, t.effort, t.permissions, t.created_at, t.started_from, t.ai.as_str(), t.agent, t.is_named],
             )
             .map_err(db_error)
             .map(drop)
+    }
+
+    /// Only if nobody has given it one: false when it came late.
+    pub fn name_task(&self, id: &str, title: &str) -> Res<bool> {
+        self.0
+            .execute(
+                "update tasks set title = ?2, is_named = 1 where id = ?1 and is_named = 0",
+                [id, title],
+            )
+            .map_err(db_error)
+            .map(|n| n > 0)
+    }
+
+    pub fn rename_task(&self, id: &str, title: &str) -> Res<()> {
+        self.0
+            .execute("update tasks set title = ?2, is_named = 1 where id = ?1", [id, title])
+            .map_err(db_error)
+            .map(drop)
+    }
+
+    /// With all that was said in it, or nothing at all.
+    pub fn delete_task(&self, id: &str) -> Res<()> {
+        let t = self.0.unchecked_transaction().map_err(db_error)?;
+        t.execute("delete from turns where task = ?1", [id]).map_err(db_error)?;
+        t.execute("delete from tasks where id = ?1", [id]).map_err(db_error)?;
+        t.commit().map_err(db_error)
     }
 
     /// "since" only moves when the status or the decision is a different one.
@@ -261,7 +290,7 @@ impl Db {
             .0
             .prepare(
                 "select actual_model, count(*), sum(1 = (select count(*) from turns where task = tasks.id))
-                 from tasks where status = 'done' and actual_model <> '' group by actual_model",
+                 from tasks where status = 'done' and actual_model <> '' and project <> '' group by actual_model",
             )
             .map_err(db_error)?;
         q.query_map([], |r| {
@@ -280,6 +309,20 @@ impl Db {
             )
             .map_err(db_error)
             .map(drop)
+    }
+
+    /// Or nothing at all. With no other turn, it goes in `session`: there is nothing to go back to.
+    pub fn replace_turn(&self, task: &str, before: &str, t: &Turn, session: &str) -> Res<()> {
+        let all = self.0.unchecked_transaction().map_err(db_error)?;
+        all.execute("delete from turns where id = ?1", [before]).map_err(db_error)?;
+        self.create_turn(task, t)?;
+        all.execute(
+            "update tasks set session_started = 0, session = ?2
+             where id = ?1 and 1 = (select count(*) from turns where task = ?1)",
+            [task, session],
+        )
+        .map_err(db_error)?;
+        all.commit().map_err(db_error)
     }
 
     pub fn set_process(&self, turn: &str, pid: u32, started_at: u64) -> Res<()> {

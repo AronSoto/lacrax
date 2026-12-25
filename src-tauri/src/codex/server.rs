@@ -87,6 +87,11 @@ impl Server {
         }
     }
 
+    /// The same as `next`, for what is not worth a long wait.
+    pub fn next_soon(&mut self) -> Option<Value> {
+        self.earlier.pop_front().or_else(|| self.told.recv_timeout(PATIENCE).ok())
+    }
+
     /// Waits for what it says next, however long. Nothing: it left.
     pub fn next(&mut self) -> Option<Value> {
         self.earlier.pop_front().or_else(|| self.told.recv().ok())

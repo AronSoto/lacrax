@@ -30,6 +30,8 @@ type Backend<'a> = State<'a, Arc<Engine>>;
 pub struct ProgramInfo {
     path: String,
     version: String,
+    /// How many days ago it brought this version, when that is up to it and not to its app.
+    days: Option<u32>,
     error: Option<Problem>,
 }
 
@@ -50,12 +52,17 @@ pub fn diagnosis(app: AppHandle) -> String {
 
 #[tauri::command(async)]
 pub fn program_info(engine: Backend, ai: Ai) -> ProgramInfo {
-    let r = engine.program(ai).and_then(|p| Ok((p.display().to_string(), ai.version(&p)?)));
-    match r {
-        Ok((path, version)) => ProgramInfo { path, version, error: None },
-        Err(error) => {
-            ProgramInfo { path: String::new(), version: String::new(), error: Some(error) }
+    let found = engine.program(ai).and_then(|p| Ok((ai.version(&p)?, p)));
+    match found {
+        Ok((version, p)) => {
+            ProgramInfo { path: p.display().to_string(), version, days: ai.age(&p), error: None }
         }
+        Err(error) => ProgramInfo {
+            path: String::new(),
+            version: String::new(),
+            days: None,
+            error: Some(error),
+        },
     }
 }
 
@@ -65,8 +72,13 @@ pub fn refresh_account(engine: Backend, ai: Ai) -> Res<()> {
 }
 
 #[tauri::command(async)]
+pub fn update_program(engine: Backend, ai: Ai) -> Res<()> {
+    engine.update_program(ai)
+}
+
+#[tauri::command(async)]
 pub fn sign_in(engine: Backend, ai: Ai) -> Res<()> {
-    ai.sign_in(&engine.program(ai)?)
+    engine.sign_in(ai)
 }
 
 #[tauri::command(async)]
@@ -156,12 +168,33 @@ pub fn forget_saved(app: AppHandle, engine: Backend, saved: String) -> Res<()> {
 
 #[tauri::command(async)]
 pub fn create_task(engine: Backend, project: String, prompt: Prompt) -> Res<Task> {
-    engine.create(&project, prompt)
+    let task = engine.create(&project, prompt)?;
+    name(&engine, &task.id);
+    Ok(task)
+}
+
+/// Apart: its AI takes a couple of seconds, and nobody waits for a title.
+fn name(engine: &Backend, task: &str) {
+    let (engine, task) = (engine.inner().clone(), task.to_owned());
+    thread::spawn(move || engine.name(&task));
+}
+
+#[tauri::command(async)]
+pub fn rename_task(engine: Backend, task: String, title: String) -> Res<()> {
+    engine.rename(&task, &title)
+}
+
+#[tauri::command(async)]
+pub fn delete_task(engine: Backend, task: String) -> Res<()> {
+    engine.delete(&task)
 }
 
 #[tauri::command(async)]
 pub fn send_message(engine: Backend, task: String, prompt: Prompt) -> Res<()> {
-    engine.send(&task, prompt)
+    engine.send(&task, prompt)?;
+    // A greeting said nothing to name it by.
+    name(&engine, &task);
+    Ok(())
 }
 
 #[tauri::command(async)]
@@ -294,6 +327,13 @@ pub fn read_file(engine: Backend, task: String, path: String) -> Res<String> {
 pub fn open_editor(engine: Backend, task: String) -> Res<()> {
     let folder = engine.db().task(&task)?.folder;
     open_in_editor(&engine, &folder)
+}
+
+/// Where a chat leaves the files that it writes.
+#[tauri::command(async)]
+pub fn open_folder(app: AppHandle, engine: Backend, task: String) -> Res<()> {
+    let folder = engine.db().task(&task)?.folder;
+    app.opener().open_path(folder, None::<&str>).map_err(|e| Reason::LinkFailed.with(e))
 }
 
 /// The folder of the person, and not the copy of a task.

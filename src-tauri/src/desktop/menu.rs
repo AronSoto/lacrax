@@ -1,5 +1,7 @@
 //! The menu next to the clock: a window of its own, `menu.html`, with the words of `tray.rs`.
 
+#[cfg(windows)]
+use super::hidden_icons::{self, Move};
 use super::window::{self, Screen, rest};
 use crate::common::lock;
 use std::{sync::Mutex, thread};
@@ -28,6 +30,8 @@ struct State {
     /// The icon it was opened from, while it is open or about to be.
     opened_from: Option<Icon>,
     is_shown: bool,
+    /// Open without the focus, which is not its own to lose.
+    is_guest: bool,
 }
 
 #[derive(Default)]
@@ -73,7 +77,9 @@ fn build(app: &AppHandle) -> tauri::Result<()> {
     let handle = app.clone();
     window.on_window_event(move |e| match e {
         // It also loses it when it is born, and by then it may have been asked for.
-        WindowEvent::Focused(false) if with(&handle, |menu| menu.is_shown) => close(&handle),
+        WindowEvent::Focused(false) if with(&handle, |menu| menu.is_shown && !menu.is_guest) => {
+            close(&handle);
+        }
         WindowEvent::CloseRequested { api, .. } => {
             api.prevent_close();
             close(&handle);
@@ -119,10 +125,44 @@ fn show(app: &AppHandle) {
     };
     let _ = put_next_to(&v, icon, height);
     if !with(app, |menu| std::mem::replace(&mut menu.is_shown, true)) {
+        // Among the icons that Windows hides, taking the focus would close them.
+        #[cfg(windows)]
+        let is_guest = hidden_icons::hold(middle(&icon));
+        #[cfg(not(windows))]
+        let is_guest = false;
+        with(app, |menu| menu.is_guest = is_guest);
+        let _ = v.set_focusable(!is_guest);
         let _ = v.as_ref().show();
         let _ = v.show();
-        let _ = v.set_focus();
+        if is_guest {
+            #[cfg(windows)]
+            watch(app, v);
+        } else {
+            let _ = v.set_focus();
+        }
     }
+}
+
+/// Without the focus nobody tells it that the person is somewhere else.
+#[cfg(windows)]
+fn watch(app: &AppHandle, v: WebviewWindow) {
+    let Ok(own) = v.hwnd().map(|own| own.0 as isize) else { return };
+    let app = app.clone();
+    thread::spawn(move || {
+        let look = hidden_icons::Watch::new(own);
+        while with(&app, |menu| menu.is_shown) {
+            match look.look() {
+                Move::Nothing => thread::sleep(std::time::Duration::from_millis(30)),
+                Move::Leaves => return close(&app),
+                Move::Keys => {
+                    with(&app, |menu| menu.is_guest = false);
+                    let _ = v.set_focusable(true);
+                    let _ = v.set_focus();
+                    return;
+                }
+            }
+        }
+    });
 }
 
 fn put_next_to(v: &WebviewWindow, icon: Icon, height: f64) -> tauri::Result<()> {

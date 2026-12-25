@@ -1,8 +1,8 @@
 //! The watcher: looks at the agents, rebuilds every status from disk and starts what waits.
 
-use super::{Engine, Event, Notice, Review, SpentLimit, kept};
+use super::{Engine, Event, Notice, Review, Session, SpentLimit, chats::rules_of, kept};
 use crate::{
-    ai::{self, Ai, Launch, Limit, RULES, permissions},
+    ai::{self, Account, Ai, Finish, Launch, Limit, permissions},
     common::{Reason, Res, now},
     db::{Status, Task, Turn},
     git::{self, Work},
@@ -60,6 +60,9 @@ impl Engine {
             self.learn_limits(t.ai, limits)?;
         }
         if !live {
+            if let Some(f) = &finish {
+                self.learn_session(t.ai, f)?;
+            }
             let (status, decision) = match finish {
                 Some(f) if f.error => match (f.limit, f.reason) {
                     (Some(limit), _) => {
@@ -68,6 +71,10 @@ impl Engine {
                     (_, Some(reason)) => (Status::Stopped, json!(reason.with(&f.text))),
                     _ => (Status::Stopped, json!(t.ai.said(&f.text))),
                 },
+                Some(f) if t.is_chat() => {
+                    let summary = ai::truncate_text(&f.text, 600);
+                    (Status::Idle, json!(Review { summary }))
+                }
                 Some(f) => match ai::split_question(&f.text) {
                     (_, Some(p)) => (Status::Question, json!(p)),
                     (text, None) => {
@@ -105,6 +112,26 @@ impl Engine {
             }
             None => self.change_status(t, Status::Running, Value::Null),
         }
+    }
+
+    /// Asked for its account, one without a session still says whose it is: here is where it shows.
+    pub(super) fn learn_session(&self, ai: Ai, f: &Finish) -> Res<()> {
+        let is_out = f.reason == Some(ai.signed_out());
+        // Another failure says nothing of the session.
+        if f.error && !is_out {
+            return Ok(());
+        }
+        let db = self.db();
+        if is_out || db.data(kept(ai, "session")) != Some(Session::Open) {
+            db.set_data(kept(ai, "session"), &if is_out { Session::Ended } else { Session::Open })?;
+        }
+        let account: Option<Account> = db.data(kept(ai, "account"));
+        if let Some(account) = account.filter(|a| a.signed_in == is_out) {
+            db.set_data(kept(ai, "account"), &Account { signed_in: !is_out, ..account })?;
+            drop(db);
+            (self.notify)(Event::Account);
+        }
+        Ok(())
     }
 
     pub(super) fn learn_limits(&self, ai: Ai, fresh: Vec<Limit>) -> Res<()> {
@@ -174,6 +201,10 @@ impl Engine {
     }
 
     fn count_changes(&self, t: &Task) -> Res<()> {
+        // Of a chat, git would look at whatever repository its folder is in.
+        if t.is_chat() {
+            return Ok(());
+        }
         if let Ok(c) = Work::Copy(Path::new(&t.folder)).changes(&t.base) {
             self.db().set_counts(
                 &t.id,
@@ -198,7 +229,7 @@ impl Engine {
         (self.notify)(Event::Settled(t.id.clone()));
         let wanted = match status {
             Status::Permission | Status::Question | Status::Limit => a.notify_decision,
-            Status::Review => a.notify_done,
+            Status::Review | Status::Idle => a.notify_done,
             Status::Stopped => a.notify_error,
             _ => false,
         };
@@ -245,7 +276,7 @@ impl Engine {
         let crew = self.crew_of(t)?;
         let (rules, plugin) = match &crew {
             Some((rules, folder)) => (rules.as_str(), Some(folder.as_path())),
-            None => (RULES, None),
+            None => (rules_of(t), None),
         };
         let seconds = self.db().settings().permission_hours.clamp(1, 168) * 3600;
         let (pid, started_at) = t.ai.launch(

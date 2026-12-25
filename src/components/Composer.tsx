@@ -33,6 +33,8 @@ export function Composer({
   note,
   only,
   tall,
+  crew,
+  place,
   before,
   after,
 }: {
@@ -46,6 +48,9 @@ export function Composer({
   // What it takes, if not everything: text, or also images but with no options.
   only?: 'text' | 'images';
   tall?: boolean;
+  // Agents can be chosen too, and where it works.
+  crew?: boolean;
+  place?: ReactNode;
   before?: ReactNode;
   after?: ReactNode;
 }) {
@@ -126,16 +131,15 @@ export function Composer({
                 e.target.value = '';
               }}
             />
-            <IconButton
-              name={t`Attach an image`}
-              title={t`Attach an image`}
-              onClick={() => fileInput.current?.click()}
-            >
+            <IconButton name={t`Attach an image`} onClick={() => fileInput.current?.click()}>
               <Paperclip size={16} />
             </IconButton>
           </>
         )}
-        {!only && <ModelMenu prompt={prompt} note={note} keepsAi={!!note} onChange={onChange} />}
+        {place}
+        {!only && (
+          <ModelMenu prompt={prompt} note={note} crew={crew} keepsAi={!!note} onChange={onChange} />
+        )}
         {!before && <span className="grow" />}
         {after}
       </div>

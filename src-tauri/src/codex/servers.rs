@@ -12,6 +12,12 @@ pub(super) fn of_the_person(server: &mut Server, folder: &Path) -> Res<Map<Strin
     Ok(all.into_iter().map(|(name, s)| (name, asking(json!({}), &s["tools"]))).collect())
 }
 
+/// For a turn that only answers, none of them starts.
+pub(super) fn none(server: &mut Server, folder: &Path) -> Res<Value> {
+    let all = of_the_person(server, folder)?;
+    Ok(all.into_iter().map(|(name, _)| (name, json!({"enabled": false}))).collect())
+}
+
 /// Adds those of an agent, which wrote them for Claude Code. `plugin` is where its files are.
 pub(super) fn add_own(servers: &mut Map<String, Value>, plugin: &Path) -> Res<()> {
     const FILE: &str = ".mcp.json";

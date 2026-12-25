@@ -62,7 +62,7 @@ export function Pieces({
                   return (
                     <Option
                       key={at}
-                      title={nameOf(p)}
+                      tip={nameOf(p)}
                       aria-current={p === piece}
                       className={classes(styles.one, idle?.has(p) && 'muted')}
                       onClick={() => choose(at)}
@@ -84,7 +84,7 @@ export function Pieces({
           <header>
             <h2 className="grow">{nameOf(piece)}</h2>
             {onEdit && (
-              <IconButton name={edit} title={edit} onClick={() => onEdit(piece.file)}>
+              <IconButton name={edit} onClick={() => onEdit(piece.file)}>
                 <Pencil size={15} />
               </IconButton>
             )}
@@ -110,6 +110,7 @@ export function Pieces({
                   <label className="row">
                     <input
                       type="checkbox"
+                      role="switch"
                       checked={piece.is_on}
                       onChange={(e) => onTurn(piece.hook, e.target.checked)}
                     />

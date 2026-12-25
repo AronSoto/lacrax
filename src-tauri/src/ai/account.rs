@@ -21,6 +21,9 @@ pub struct Model {
     /// What its AI says of it, in English.
     pub note: String,
     pub efforts: Vec<String>,
+    /// The one it works with when nobody chooses. Empty: it takes none, or nobody knows.
+    #[serde(default)]
+    pub default_effort: String,
 }
 
 /// One of the windows of the plan.

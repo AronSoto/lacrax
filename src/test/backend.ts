@@ -39,6 +39,7 @@ export const settings: Settings = {
   stay_open: true,
   sidebar_width: 236,
   queue_width: 340,
+  cleared: 0,
   folded: ['elsewhere'],
   seen: [],
 };
@@ -47,6 +48,7 @@ export const task = (status: Status, change: Partial<Task> = {}): Task => ({
   id: status,
   project: 'shop',
   title: `A task in ${status}`,
+  is_named: true,
   status,
   decision: null,
   branch: `lacrax/${status}`,
@@ -106,9 +108,15 @@ export const account = (change: Partial<Account> = {}): Account => ({
   email: 'ana@example.com',
   plan: 'Max',
   models: [
-    { id: 'opus', name: 'Opus 5.5', note: 'Best', efforts: ['low', 'high', 'max', 'unheard'] },
-    { id: 'haiku', name: 'Haiku 4.5', note: 'Fast', efforts: [] },
-    { id: 'nova', name: 'Nova 1', note: 'A new one', efforts: [] },
+    {
+      id: 'opus',
+      name: 'Opus 5.5',
+      note: 'Best',
+      efforts: ['low', 'high', 'max', 'unheard'],
+      default_effort: 'high',
+    },
+    { id: 'haiku', name: 'Haiku 4.5', note: 'Fast', efforts: [], default_effort: '' },
+    { id: 'nova', name: 'Nova 1', note: 'A new one', efforts: [], default_effort: '' },
   ],
   ...change,
 });
@@ -125,8 +133,14 @@ export const codex = (change: Partial<Account> = {}, limits: AiAccount['limits']
     email: 'ana@example.org',
     plan: 'free',
     models: [
-      { id: 'gpt-6-luna', name: 'GPT-6-Luna', note: 'Fast', efforts: ['low', 'high'] },
-      { id: 'gpt-7', name: 'GPT-7', note: 'A new one', efforts: [] },
+      {
+        id: 'gpt-6-luna',
+        name: 'GPT-6-Luna',
+        note: 'Fast',
+        efforts: ['low', 'high'],
+        default_effort: 'low',
+      },
+      { id: 'gpt-7', name: 'GPT-7', note: 'A new one', efforts: [], default_effort: '' },
     ],
     ...change,
   }),
@@ -134,15 +148,17 @@ export const codex = (change: Partial<Account> = {}, limits: AiAccount['limits']
 });
 
 // The programs of this PC. Without Codex, unless the test says so: the most common.
-type Program = { path: string; version: string; error: unknown };
+type Program = { path: string; version: string; days: number | null; error: unknown };
 export const program = (version: string): Program => ({
   path: 'C:/bin/ai.exe',
   version,
+  days: 0,
   error: null,
 });
 export const missing = (reason: string): Program => ({
   path: '',
   version: '',
+  days: null,
   error: { reason, detail: '' },
 });
 export const programs =
@@ -157,8 +173,11 @@ export const aiInfo = (change: Partial<AiInfo> = {}): AiInfo => ({
   account: account(),
   limits: [],
   checking: false,
+  updating: false,
+  isOld: false,
   error: null,
   refresh: () => Promise.resolve(),
+  update: () => Promise.resolve(),
   find: () => {},
   ...change,
 });

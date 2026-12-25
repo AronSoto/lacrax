@@ -7,6 +7,7 @@ import {
   ListChecks,
   LoaderCircle,
   Lock,
+  MessageCircle,
   TriangleAlert,
 } from 'lucide-react';
 import type { Status } from '@lacrax/lib/api';
@@ -19,6 +20,7 @@ const ICONS = {
   review: [ListChecks, 'green'],
   stopped: [TriangleAlert, 'red'],
   limit: [Hourglass, 'amber'],
+  idle: [MessageCircle, 'muted'],
   done: [Check, 'muted'],
   cancelled: [CircleSlash, 'muted'],
 } as const;

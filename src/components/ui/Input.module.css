@@ -1,8 +1,10 @@
-.input {
-  height: var(--control);
-  padding: 0 10px;
-  border: 1px solid var(--field);
-  border-radius: var(--radius);
-  background: var(--sheet);
-  user-select: text;
+@layer ui {
+  .input {
+    height: var(--control);
+    padding: 0 10px;
+    border: 1px solid var(--field);
+    border-radius: var(--radius);
+    background: var(--sheet);
+    user-select: text;
+  }
 }

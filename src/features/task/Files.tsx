@@ -92,14 +92,14 @@ export function Files({ task, changes }: { task: Task; changes: FileChange[] }) 
           key={n.path}
           dense
           style={indent}
-          title={n.path}
+          tip={n.path}
           aria-current={n.path === selected}
           onClick={() => setSelected(n.path)}
         >
           <FileText size={16} aria-hidden />
           <span className="grow truncate">{n.name}</span>
           {touched.has(n.path) && (
-            <span className="amber" title={t`Changed`} aria-label={t`Changed`}>
+            <span className="amber" data-tip={t`Changed`} aria-label={t`Changed`}>
               M
             </span>
           )}

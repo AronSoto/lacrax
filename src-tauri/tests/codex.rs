@@ -44,6 +44,18 @@ fn turn_of(t: &Task) -> Value {
 }
 
 #[test]
+fn without_a_session_of_codex_the_same_message_goes_again() {
+    let m = bench(4);
+    let t = m.wait_for(&create(&m, "expired one").id, Status::Stopped);
+    assert_eq!(t.decision["reason"], "codex_signed_out");
+    fs::write(Path::new(&t.folder).join("signed-in"), "").unwrap();
+    m.engine.resume(&t.id, Prompt { ai: Ai::Codex, ..Default::default() }, "Go on").unwrap();
+    m.wait_for(&t.id, Status::Review);
+    let told: Vec<_> = m.engine.conversation(&t.id).unwrap().into_iter().map(|x| x.text).collect();
+    assert_eq!(told, ["expired one", "Got: expired one, with 0 images"]);
+}
+
+#[test]
 fn a_task_from_beginning_to_end_and_then_on() {
     let m = bench(4);
     let t = m.wait_for(&create(&m, "fix the cart").id, Status::Review);
@@ -289,6 +301,20 @@ fn if_it_would_not_ask_for_everything_it_does_not_start() {
     let t = m.wait_for(&create(&m, "permission rm all").id, Status::Stopped);
     assert_eq!(t.decision["reason"], "codex_unguarded");
     assert!(!has_run(&t));
+}
+
+#[test]
+fn what_it_did_before_being_cut_off_stays_in_the_conversation() {
+    let m = bench(4);
+    let t = m.wait_for(&create(&m, "surprise npm test").id, Status::Permission);
+    m.engine.answer(&t.id, t.decision["id"].as_str().unwrap(), true, None, false).unwrap();
+    let t = m.wait_for(&t.id, Status::Stopped);
+    assert_eq!(t.decision["reason"], "codex_unguarded");
+    m.engine.resume(&t.id, Prompt { ai: Ai::Codex, ..Default::default() }, "Go on").unwrap();
+    m.wait_for(&t.id, Status::Review);
+    let told: Vec<_> = m.engine.conversation(&t.id).unwrap().into_iter().map(|x| x.text).collect();
+    let ran = shown("npm test");
+    assert_eq!(told, ["surprise npm test", &ran, "Go on", "Got: Go on, with 0 images"]);
 }
 
 #[test]

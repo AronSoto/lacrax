@@ -1,23 +1,37 @@
 import { useT } from '@verbaly/react';
-import { Copy, Ellipsis, Trash2 } from 'lucide-react';
+import { Copy, Ellipsis, FolderOpen, Pencil, Repeat, Trash2, Undo2 } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { useApp } from '@lacrax/app/context';
 import { IconButton } from '@lacrax/components/ui/IconButton';
 import { Option } from '@lacrax/components/ui/Option';
-import type { Task } from '@lacrax/lib/api';
-import { isActive } from '@lacrax/utils/tasks';
+import { api, type Task } from '@lacrax/lib/api';
+import { emptyPrompt, isActive, isChat, isClosed } from '@lacrax/utils/tasks';
+import { DeleteDialog } from './DeleteDialog';
 import { DiscardDialog } from './DiscardDialog';
 import { TaskFacts } from './TaskFacts';
 import styles from './TaskMenu.module.css';
 
 // What is not needed every time: the facts of a task, and what can be done with its branch.
-export function TaskMenu({ task }: { task: Task }) {
+export function TaskMenu({ task, onRename }: { task: Task; onRename: () => void }) {
   const app = useApp();
   const t = useT();
   const panel = useRef<HTMLDivElement>(null);
-  const [isDiscarding, setDiscarding] = useState(false);
+  const [asks, setAsks] = useState<'discard' | 'delete' | ''>('');
+  const inChat = isChat(task);
+  // Until a task is closed, part of its work may be only in its copy.
+  const canDelete = inChat ? !isActive(task) : isClosed(task);
+  // What it was asked for at the beginning, for whoever does it now.
+  const save = async () => {
+    const [first] = await api.conversation(task.id);
+    await api.saveTask(task.project, {
+      ...emptyPrompt(task),
+      agent: task.agent,
+      text: first?.text ?? '',
+    });
+    await app.reload();
+  };
   const { branch } = task;
-  const name = t`More about this task`;
+  const name = inChat ? t`More about this chat` : t`More about this task`;
   // The tests have no popovers, and there it is always in sight
   const choose = (action: () => void) => () => {
     panel.current?.hidePopover?.();
@@ -28,7 +42,6 @@ export function TaskMenu({ task }: { task: Task }) {
       <IconButton
         className={styles.button}
         name={name}
-        title={name}
         popoverTarget="task-menu"
         aria-haspopup="dialog"
       >
@@ -45,7 +58,22 @@ export function TaskMenu({ task }: { task: Task }) {
         <div className={styles.facts}>
           <TaskFacts task={task} />
         </div>
-        {!task.discarded && (
+        <Option onClick={choose(onRename)}>
+          <Pencil size={16} aria-hidden />
+          {t`Change the title`}
+        </Option>
+        {inChat ? (
+          <Option onClick={choose(() => void app.run(() => api.openFolder(task.id)))}>
+            <FolderOpen size={16} aria-hidden />
+            {t`Open its folder`}
+          </Option>
+        ) : (
+          <Option onClick={choose(() => void app.run(save, t`Saved. It is at the start.`))}>
+            <Repeat size={16} aria-hidden />
+            {t`Save it to repeat it`}
+          </Option>
+        )}
+        {!inChat && !task.discarded && (
           <Option
             onClick={choose(
               () => void app.run(() => navigator.clipboard.writeText(branch), t`Copied: ${branch}`),
@@ -55,14 +83,21 @@ export function TaskMenu({ task }: { task: Task }) {
             {t`Copy the name of the branch`}
           </Option>
         )}
-        {!task.discarded && !isActive(task) && (
-          <Option onClick={choose(() => setDiscarding(true))}>
-            <Trash2 size={16} aria-hidden />
+        {!inChat && !task.discarded && !isActive(task) && (
+          <Option onClick={choose(() => setAsks('discard'))}>
+            <Undo2 size={16} aria-hidden />
             {t`Discard the work…`}
           </Option>
         )}
+        {canDelete && (
+          <Option onClick={choose(() => setAsks('delete'))}>
+            <Trash2 size={16} aria-hidden />
+            {t`Delete…`}
+          </Option>
+        )}
       </div>
-      {isDiscarding && <DiscardDialog task={task} onClose={() => setDiscarding(false)} />}
+      {asks === 'discard' && <DiscardDialog task={task} onClose={() => setAsks('')} />}
+      {asks === 'delete' && <DeleteDialog task={task} onClose={() => setAsks('')} />}
     </>
   );
 }

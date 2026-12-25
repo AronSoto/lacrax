@@ -1,6 +1,8 @@
+/* As tall as the tallest one next to it, with the foot of all of them on the same line. */
 .card {
   display: grid;
-  gap: 12px;
+  grid-template-rows: auto 1fr auto;
+  gap: 14px;
   padding: 16px;
   border-radius: var(--radius-l);
   background: var(--panel);
@@ -10,7 +12,6 @@
 .card footer {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
   gap: 12px;
   min-width: 0;
 }
@@ -18,7 +19,25 @@
   font-size: var(--text-l);
   font-weight: 600;
 }
+.card footer {
+  min-height: 41px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+  font-size: var(--text-s);
+  color: var(--muted);
+}
+.body {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
 .plan {
+  flex: none;
   padding: 2px 8px;
   border: 1px solid var(--border);
   border-radius: 5px;

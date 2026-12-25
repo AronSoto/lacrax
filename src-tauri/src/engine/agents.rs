@@ -1,8 +1,8 @@
 //! The agents of the person: an AI puts them together by talking, and the person says yes or no.
 
-use super::{Engine, Event, Prompt, turns};
+use super::{Engine, Event, Prompt, chats::rules_of, turns};
 use crate::{
-    ai::{self, Ai, EventReader, Launch, RULES, permissions::diff_lines},
+    ai::{self, Ai, EventReader, Launch, permissions::diff_lines},
     claude::{self, Piece, plugin, plugin::Files},
     common::{Problem, Reason, Res, now},
     db::{Agent, AgentTurn, Proposal, SavedTask, Task},
@@ -314,6 +314,9 @@ impl Engine {
         let limits = reader.new_limits();
         if !limits.is_empty() {
             self.learn_limits(turn.ai, limits)?;
+        }
+        if let Some(f) = &reader.finish {
+            self.learn_session(turn.ai, f)?;
         }
         let (said, draft) = match (stopped, reader.finish.take()) {
             (Some(problem), _) => (String::new(), Some(Err(problem))),
@@ -628,8 +631,9 @@ impl Engine {
         let place = folder.join("skills").to_string_lossy().replace('\\', "/");
         let skills =
             if own.is_empty() { String::new() } else { t.ai.about_skills(&plugin, &own, &place) };
+        let general = rules_of(t);
         let rules = format!(
-            "{RULES}\n\nYou are {name}, an agent that this person put together.{skills} This is how \
+            "{general}\n\nYou are {name}, an agent that this person put together.{skills} This is how \
              you work, unless it goes against what is said above:\n\n{how}"
         );
         Ok(Some((rules, folder)))

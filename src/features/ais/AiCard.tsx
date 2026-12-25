@@ -1,8 +1,9 @@
 import { useT } from '@verbaly/react';
-import { LoaderCircle } from 'lucide-react';
+import { LoaderCircle, RefreshCw } from 'lucide-react';
 import { useApp } from '@lacrax/app/context';
 import { AiOrb } from '@lacrax/components/AiOrb';
 import { Button } from '@lacrax/components/ui/Button';
+import { IconButton } from '@lacrax/components/ui/IconButton';
 import { useNow } from '@lacrax/hooks/useNow';
 import { api } from '@lacrax/lib/api';
 import { type AiInfo, aiNames, aiState, planName, programNames } from '@lacrax/utils/ais';
@@ -30,7 +31,7 @@ export function AiCard({ ai }: { ai: AiInfo }) {
   const note = isNew
     ? t`Not connected`
     : signedOut
-      ? t`${programName} is installed, without a session.`
+      ? t`Without a session`
       : account?.email || (account ? t`It pays by use, with a key.` : programName);
   return (
     <article className={styles.card} aria-label={name}>
@@ -44,52 +45,79 @@ export function AiCard({ ai }: { ai: AiInfo }) {
           <span className={styles.plan}>{planName(t, account.plan)}</span>
         )}
       </header>
-      {!missing &&
-        !signedOut &&
-        ai.limits.map((x) => <LimitMeter key={x.kind + x.scope} limit={x} />)}
-      {isNew ? (
-        <p>{t`Install ${programName} to give it tasks too. If it is already on this PC, say where in Settings.`}</p>
-      ) : (
-        problem && (
-          <p className="red selectable" role="alert">
-            {explain(t, problem)}
-          </p>
-        )
-      )}
-      {signedOut && (
-        <p>{t`You sign in with ${programName}, in its own window and on the page of ${company}. Lacrax does not see your password.`}</p>
-      )}
-      <footer>
-        {isNew && (
-          <Button onClick={() => void app.run(() => api.openLink(INSTALL_AI[id]))}>
-            {t`How to install ${programName}`}
-          </Button>
-        )}
-        {missing && (
-          <Button
-            variant={isNew ? undefined : 'primary'}
-            onClick={() => app.openDialog('settings')}
-          >
-            {t`Open settings`}
-          </Button>
+      <div className={styles.body}>
+        {!missing &&
+          !signedOut &&
+          ai.limits.map((x) => <LimitMeter key={x.kind + x.scope} limit={x} />)}
+        {isNew ? (
+          <p>{t`Install ${programName} to give it tasks too. If it is already on this PC, say where in Settings.`}</p>
+        ) : (
+          problem && (
+            <p className="red selectable" role="alert">
+              {explain(t, problem)}
+            </p>
+          )
         )}
         {signedOut && (
-          <Button variant="primary" onClick={() => void app.run(() => api.signIn(id))}>
-            {t`Sign in`}
-          </Button>
+          <p>{t`You sign in with ${programName}, in its own window and on the page of ${company}. Lacrax does not see your password.`}</p>
         )}
-        {missing ? (
-          <Button onClick={ai.find}>{t`Look for it again`}</Button>
-        ) : (
-          <Button disabled={ai.checking} onClick={() => void ai.refresh()}>
-            {ai.checking && <LoaderCircle size={14} className="spin" aria-hidden />}
-            {ai.checking ? t`Checking…` : t`Check now`}
-          </Button>
+        {(missing || signedOut) && (
+          <div className={styles.actions}>
+            {isNew && (
+              <Button onClick={() => void app.run(() => api.openLink(INSTALL_AI[id]))}>
+                {t`How to install ${programName}`}
+              </Button>
+            )}
+            {signedOut ? (
+              <Button variant="primary" onClick={() => void app.run(() => api.signIn(id))}>
+                {t`Sign in`}
+              </Button>
+            ) : (
+              <>
+                <Button
+                  variant={isNew ? undefined : 'primary'}
+                  onClick={() => app.openDialog('settings')}
+                >
+                  {t`Open settings`}
+                </Button>
+                <Button onClick={ai.find}>{t`Look for it again`}</Button>
+              </>
+            )}
+          </div>
         )}
-        {!missing && !signedOut && (
-          <span className="muted">{t`Checking spends nothing of your plan.`}</span>
-        )}
-      </footer>
+      </div>
+      {!missing && <Foot ai={ai} />}
     </article>
+  );
+}
+
+// Which program does the work. An old one does not know the newest models.
+function Foot({ ai }: { ai: AiInfo }) {
+  const t = useT();
+  const [name, version, days] = [
+    programNames[ai.id],
+    ai.program?.version ?? '',
+    ai.program?.days ?? 0,
+  ];
+  return (
+    <footer>
+      <span className="grow truncate selectable">
+        {ai.isOld ? t`${name} ${version}, ${days} days old` : `${name} ${version}`}
+      </span>
+      {ai.isOld && (
+        <Button disabled={ai.updating} onClick={() => void ai.update()}>
+          {ai.updating && <LoaderCircle size={14} className="spin" aria-hidden />}
+          {ai.updating ? t`Updating…` : t`Update`}
+        </Button>
+      )}
+      <IconButton
+        name={ai.checking ? t`Checking…` : t`Check now`}
+        tip={t`Check now. It spends nothing of your plan.`}
+        disabled={ai.checking}
+        onClick={() => void ai.refresh()}
+      >
+        <RefreshCw size={14} className={ai.checking ? 'spin' : undefined} />
+      </IconButton>
+    </footer>
   );
 }

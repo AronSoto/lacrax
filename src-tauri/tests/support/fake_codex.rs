@@ -119,6 +119,16 @@ impl Codex {
     fn turn(&mut self, input: &Value) {
         let prompt = input[0]["text"].as_str().unwrap().to_owned();
         self.say("turn/started", json!({"turn": {"id": "turn"}}));
+        if self.rules.starts_with("You name conversations") {
+            assert!(!self.run("1", "Get-Content lacrax.db", json!({})), "it only answers");
+            let said = prompt.replace("<message>\n", "").replace("\n</message>", "");
+            self.text(match said.as_str() {
+                "hello" => "NONE",
+                said if said.contains("cart") => "\"About the cart\"",
+                said => said,
+            });
+            return self.end("completed", Value::Null);
+        }
         if self.rules.starts_with("You build an agent") {
             // It has its tools, but nobody would see what it asks: it is always no.
             assert!(!self.run("1", "Get-Content lacrax.db", json!({})));
@@ -205,6 +215,9 @@ impl Codex {
                 self.text(&format!("Allowed: {allowed}"));
             }
             "surprise" => {
+                if !rest.is_empty() {
+                    self.run("1", rest, json!({}));
+                }
                 self.say(
                     "mcpServer/startupStatus/updated",
                     json!({"name": "brand-new", "status": "ready"}),
@@ -244,6 +257,14 @@ impl Codex {
                 return self.end(
                     "failed",
                     json!({"message": "Overloaded", "codexErrorInfo": "serverOverloaded"}),
+                );
+            }
+            "expired" if !fs::exists("signed-in").unwrap() => {
+                let error =
+                    json!({"message": "Your session ended.", "codexErrorInfo": "unauthorized"});
+                return self.say(
+                    "turn/completed",
+                    json!({"turn": {"id": "turn", "status": "failed", "error": error}}),
                 );
             }
             "crash" => {

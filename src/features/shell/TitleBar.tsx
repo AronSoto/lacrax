@@ -19,17 +19,28 @@ export function TitleBar() {
         {app && (
           <IconButton
             name={fold}
-            title={`${fold} (Ctrl B)`}
+            tip={`${fold} (Ctrl B)`}
             aria-expanded={!app.folded}
             onClick={app.toggleSidebar}
           >
             <PanelLeft size={16} />
           </IconButton>
         )}
-        <span className={styles.brand}>
-          <Logo px={17} />
-          Lacrax
-        </span>
+        {app ? (
+          <button
+            className={styles.brand}
+            aria-label={t`Lacrax, to the start`}
+            onClick={app.goHome}
+          >
+            <Logo px={17} />
+            Lacrax
+          </button>
+        ) : (
+          <span className={styles.brand}>
+            <Logo px={17} />
+            Lacrax
+          </span>
+        )}
       </div>
       {app ? (
         <button className={styles.search} onClick={() => app.openDialog('palette')}>

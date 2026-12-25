@@ -6,6 +6,7 @@ import {
   type AiInfo,
   aiState,
   effortFor,
+  effortOf,
   effortsOf,
   firstChoice,
   limitName,
@@ -40,10 +41,35 @@ test('the models are those of the account, and the known ones until it answers',
   expect(modelsOf(t, aiInfo({ id: 'codex', account: null }))).toEqual([]);
 });
 
+test('each AI has its own scale, with the names of its app', () => {
+  const every = ['minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'ultra'];
+  const models = [{ id: 'm', name: 'M', note: '', efforts: every, default_effort: 'medium' }];
+  const names = (id: 'claude' | 'codex') =>
+    effortsOf(t, aiInfo({ id, account: account({ models }) }), 'm').map((x) => x.name);
+  expect(names('claude')).toEqual(['Low', 'Medium', 'High', 'Extra', 'Max']);
+  expect(names('codex')).toEqual([
+    'Minimal',
+    'Light',
+    'Medium',
+    'High',
+    'Extra high',
+    'Max',
+    'Ultra',
+  ]);
+});
+
+test('without a choice, the effort is the one its app starts with', () => {
+  const of = (effort: string, model = 'opus') => effortOf(t, aiInfo(), model, effort)?.id;
+  expect(of('')).toBe('high');
+  expect(of('max')).toBe('max');
+  expect(of('ultra')).toBe('high');
+  expect(of('', 'haiku')).toBeUndefined();
+});
+
 test('a model offers only the efforts it takes', () => {
-  const ids = (model: string) => effortsOf(t, aiInfo(), model).map(([id]) => id);
-  expect(ids('opus')).toEqual(['', 'low', 'high', 'max']);
-  expect(ids('haiku')).toEqual(['']);
+  const ids = (model: string) => effortsOf(t, aiInfo(), model).map((x) => x.id);
+  expect(ids('opus')).toEqual(['low', 'high', 'max']);
+  expect(ids('haiku')).toEqual([]);
   expect(effortFor(t, aiInfo(), 'opus', 'max')).toBe('max');
   expect(effortFor(t, aiInfo(), 'haiku', 'max')).toBe('');
 });

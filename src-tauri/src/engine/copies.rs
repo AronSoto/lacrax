@@ -156,23 +156,32 @@ impl Engine {
         self.guard("releasing copies", || {
             let mut tasks = self.db().tasks()?;
             tasks.retain(has_copy);
-            let gone = self.home.join("gone");
-            fs::create_dir_all(&gone).map_err(|e| Reason::HomeUnavailable.with(e))?;
+            let gone = self.gone().map_err(|e| Reason::HomeUnavailable.with(e))?;
             for t in tasks {
                 if let Err(e) = self.release(&t.id, &gone) {
                     // Nothing for the person to solve: the work is safe and it is tried again.
                     self.log.write(&format!("copy of {}: {e}", t.id));
                 }
             }
-            // With no lock taken: a large one takes a while.
-            for old in fs::read_dir(&gone).into_iter().flatten().flatten() {
-                let _ = fs::remove_dir_all(old.path());
-            }
+            self.empty(&gone);
             Ok(())
         });
     }
 
-    fn release(&self, id: &str, gone: &Path) -> Result<(), String> {
+    /// Where what is not needed any more waits to be deleted.
+    pub(super) fn gone(&self) -> std::io::Result<PathBuf> {
+        let gone = self.home.join("gone");
+        fs::create_dir_all(&gone).map(|()| gone)
+    }
+
+    /// With no lock taken: a large one takes a while.
+    pub(super) fn empty(&self, gone: &Path) {
+        for old in fs::read_dir(gone).into_iter().flatten().flatten() {
+            let _ = fs::remove_dir_all(old.path());
+        }
+    }
+
+    pub(super) fn release(&self, id: &str, gone: &Path) -> Result<(), String> {
         let _copies = self.lock_copies();
         // Read with the lock taken: somebody may have picked it up again.
         let t = self.db().task(id).map_err(|e| e.detail)?;
@@ -199,6 +208,9 @@ impl Engine {
 
     /// Gives a closed task its copy back, in the same place: Claude looks its session up by folder.
     pub(super) fn restore_copy(&self, t: &Task) -> Res<()> {
+        if t.is_chat() {
+            return fs::create_dir_all(&t.folder).map_err(|e| Reason::TaskNotPrepared.with(e));
+        }
         if has_copy(t) {
             return Ok(());
         }

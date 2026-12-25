@@ -1,7 +1,7 @@
 //! What the events of a turn of Claude Code mean.
 
 use crate::ai::{
-    EventReader, Finish, Limit, Message, MessageKind, Verb, permissions, relative_path,
+    Ai, EventReader, Finish, Limit, Message, MessageKind, Verb, permissions, relative_path,
     truncate_text,
 };
 use serde_json::Value;
@@ -19,10 +19,14 @@ pub fn on_event(r: &mut EventReader, e: &Value) {
         }
         "stream_event" => {
             if let Some(t) = e["event"]["delta"]["text"].as_str() {
+                r.answered = true;
                 r.partial.push_str(t);
             }
         }
+        // Said by the program and not by its AI: the window tells it with its own words.
+        "assistant" if e["error"] == "authentication_failed" => r.signed_out = true,
         "assistant" => {
+            r.answered |= e["error"].is_null();
             let says_so = |c: &Value| c["text"].as_str().is_some_and(|t| t.contains("hit your"));
             let mut said = e["message"]["content"].as_array().into_iter().flatten();
             // Of the server in a hurry it says the same error, and that one is not of the plan.
@@ -102,7 +106,8 @@ pub fn on_event(r: &mut EventReader, e: &Value) {
             let text = e["result"].as_str().map(str::to_owned).or(errors).unwrap_or_default();
             let error = e["is_error"] == true || e["subtype"] != "success";
             let limit = r.spent.take().filter(|_| error);
-            r.finish = Some(Finish { error, text, limit, reason: None });
+            let reason = (error && r.signed_out).then(|| Ai::Claude.signed_out());
+            r.finish = Some(Finish { error, text, limit, reason });
         }
         _ => {}
     }
@@ -156,7 +161,7 @@ fn text_of(v: &Value) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{ai::Ai, common::TestFolder};
+    use crate::common::TestFolder;
     use serde_json::json;
 
     #[test]

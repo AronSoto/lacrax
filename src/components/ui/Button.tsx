@@ -5,13 +5,20 @@ import styles from './Button.module.css';
 // Neutral on purpose, also the primary one: orange is only for what waits for the person.
 export function Button({
   variant,
+  tip,
   className,
   ...rest
-}: ComponentProps<'button'> & { variant?: 'primary' | 'quiet' | 'faint' | 'danger' }) {
+}: Omit<ComponentProps<'button'>, 'title'> & {
+  variant?: 'primary' | 'quiet' | 'faint' | 'danger';
+  // What it does, when its text is not enough.
+  tip?: string;
+}) {
   return (
     <button
       type="button"
       data-variant={variant}
+      data-tip={tip}
+      aria-description={tip === rest['aria-label'] ? undefined : tip}
       className={classes(styles.button, className)}
       {...rest}
     />

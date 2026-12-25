@@ -1,0 +1,20 @@
+.list {
+  flex-direction: column;
+  gap: 10px;
+  padding-block: 9px;
+}
+.row {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 10px;
+  width: 100%;
+}
+/* Its bar, under its name. */
+.row > :nth-child(4) {
+  grid-column: 2 / -1;
+}
+[data-folded] .row {
+  grid-template-columns: auto;
+  justify-content: center;
+}

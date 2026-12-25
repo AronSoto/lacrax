@@ -1,55 +1,57 @@
-.button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  height: var(--control);
-  padding: 0 12px;
-  border: 1px solid transparent;
-  border-radius: var(--radius);
-  background: var(--panel);
-  box-shadow: var(--shadow-s);
-  font-weight: 500;
-  white-space: nowrap;
-  transition: background var(--fast);
-}
-.button:hover {
-  background: var(--panel-hover);
-}
-.button:disabled {
-  opacity: 0.55;
-  pointer-events: none;
-}
-.button[data-variant='primary'] {
-  background: var(--button);
-  box-shadow: none;
-  color: var(--on-button);
-}
-.button[data-variant='primary']:hover {
-  background: var(--button-hover);
-}
-.button[data-variant='quiet'] {
-  background: transparent;
-  box-shadow: none;
-}
-.button[data-variant='quiet']:hover {
-  background: var(--hover);
-}
-/* What can be done with a text, under it: it never competes with what is read. */
-.button[data-variant='faint'] {
-  gap: 6px;
-  height: 28px;
-  padding: 0 8px;
-  background: transparent;
-  box-shadow: none;
-  font-size: var(--text-s);
-  font-weight: 400;
-  color: var(--muted);
-}
-.button[data-variant='faint']:hover {
-  background: var(--hover);
-  color: var(--text);
-}
-.button[data-variant='danger'] {
-  color: var(--red);
+@layer ui {
+  .button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    height: var(--control);
+    padding: 0 12px;
+    border: 1px solid transparent;
+    border-radius: var(--radius);
+    background: var(--panel);
+    box-shadow: var(--shadow-s);
+    font-weight: 500;
+    white-space: nowrap;
+    transition: background var(--fast);
+  }
+  .button:hover {
+    background: var(--panel-hover);
+  }
+  .button:disabled {
+    opacity: 0.55;
+    pointer-events: none;
+  }
+  .button[data-variant='primary'] {
+    background: var(--button);
+    box-shadow: none;
+    color: var(--on-button);
+  }
+  .button[data-variant='primary']:hover {
+    background: var(--button-hover);
+  }
+  .button[data-variant='quiet'] {
+    background: transparent;
+    box-shadow: none;
+  }
+  .button[data-variant='quiet']:hover {
+    background: var(--hover);
+  }
+  /* What can be done with a text, under it: it never competes with what is read. */
+  .button[data-variant='faint'] {
+    gap: 6px;
+    height: 28px;
+    padding: 0 8px;
+    background: transparent;
+    box-shadow: none;
+    font-size: var(--text-s);
+    font-weight: 400;
+    color: var(--muted);
+  }
+  .button[data-variant='faint']:hover {
+    background: var(--hover);
+    color: var(--text);
+  }
+  .button[data-variant='danger'] {
+    color: var(--red);
+  }
 }

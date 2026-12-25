@@ -49,3 +49,6 @@
   border-radius: 50%;
   background: var(--panel);
 }
+.images button:hover {
+  background: var(--panel-hover);
+}

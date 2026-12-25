@@ -1,6 +1,7 @@
 import { useT } from '@verbaly/react';
 import { useApp } from '@lacrax/app/context';
 import { AiOrb } from '@lacrax/components/AiOrb';
+import { EffortChoice } from '@lacrax/components/EffortChoice';
 import { Select } from '@lacrax/components/ui/Select';
 import { aiNames, canWork, effortFor, effortsOf, modelsOf } from '@lacrax/utils/ais';
 import { SettingRow } from './SettingRow';
@@ -47,17 +48,17 @@ export function ModelSettings() {
           </div>
         ))}
       </fieldset>
-      <SettingRow
-        name={t`Effort`}
-        note={t`More effort improves the result and uses more of your plan`}
-      >
-        <Select
-          aria-label={t`Effort`}
-          options={effortsOf(t, own, model)}
-          value={effort}
-          onChange={(e) => app.updateSettings({ effort: e.target.value })}
-        />
-      </SettingRow>
+      {effortsOf(t, own, model).length > 0 && (
+        <div className={styles.effort}>
+          <EffortChoice
+            ai={own}
+            model={model}
+            effort={effort}
+            forEveryTask
+            onChange={(next) => app.updateSettings({ effort: next })}
+          />
+        </div>
+      )}
       <SettingRow
         name={t`Agents at once`}
         note={t`The tasks beyond this number wait for their turn. One that waits for you does not count.`}

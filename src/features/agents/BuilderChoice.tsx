@@ -33,7 +33,6 @@ export function BuilderChoice({ ai, all, choose }: Omit<ReturnType<typeof useBui
       <AiOrb ai={ai} />
       {all.length > 1 ? (
         <Select
-          variant="quiet"
           aria-label={t`Which AI builds it`}
           options={all.map((id) => [id, aiNames[id]])}
           value={ai}

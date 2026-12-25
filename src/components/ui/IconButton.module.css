@@ -1,17 +1,19 @@
-.button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--control);
-  height: var(--control);
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius);
-  background: transparent;
-  color: var(--muted);
-  transition: background var(--fast);
-}
-.button:hover {
-  background: var(--hover);
-  color: var(--text);
+@layer ui {
+  .button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--control);
+    height: var(--control);
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius);
+    background: transparent;
+    color: var(--muted);
+    transition: background var(--fast);
+  }
+  .button:hover {
+    background: var(--hover);
+    color: var(--text);
+  }
 }

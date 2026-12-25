@@ -11,10 +11,10 @@
   gap: 12px;
   padding: 10px 12px 4px 20px;
 }
-.header h1 {
-  font-size: var(--text-xl);
-  font-weight: 600;
-  line-height: 20px;
+/* With no parts to choose from, the line goes under it. */
+.header:not(:has(+ .tabs)) {
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
 }
 .about {
   display: flex;

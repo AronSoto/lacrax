@@ -1,0 +1,61 @@
+.home {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+  padding: 24px;
+  overflow-y: auto;
+}
+/* In the middle, and from the top when it does not fit. */
+.middle {
+  width: 100%;
+  max-width: 720px;
+  margin: auto;
+}
+.middle h1 {
+  margin-bottom: 18px;
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  text-align: center;
+}
+.box {
+  width: 100%;
+}
+.send {
+  width: var(--control);
+  padding: 0;
+}
+.note {
+  margin-top: 10px;
+  padding: 0 4px;
+}
+.saved {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  max-height: 84px;
+  margin-top: 14px;
+  padding: 1px 4px;
+  overflow-y: auto;
+}
+.one {
+  max-width: 240px;
+}
+.one[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 1px var(--field);
+}
+.waiting {
+  margin-top: 24px;
+}
+.title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 0 4px 8px;
+  color: var(--muted);
+}
+.title h2 {
+  font-size: var(--text-s);
+  font-weight: 500;
+}

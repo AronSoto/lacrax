@@ -16,7 +16,6 @@ export function CodeBlock({ text, language }: { text: string; language: string }
         <span className="grow truncate">{language}</span>
         <IconButton
           name={name}
-          title={name}
           onClick={() => void run(() => navigator.clipboard.writeText(text), t`Copied.`)}
         >
           <Copy size={14} />

@@ -25,7 +25,7 @@ export const AgentText = memo(function AgentText({
           a: ({ href, children }) => (
             <a
               href={href}
-              title={href}
+              data-tip={href}
               onClick={(e) => {
                 e.preventDefault();
                 if (href) void run(() => api.openLink(href));

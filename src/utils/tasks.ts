@@ -18,14 +18,27 @@ export const statusLabels = (t: T): Record<Status, string> => ({
   review: t`Review`,
   stopped: t`Stopped`,
   limit: t`Limit reached`,
+  idle: t`Chat`,
   done: t`Done`,
   cancelled: t`Cancelled`,
 });
+
+// With no project: nothing to review, to merge or to close.
+export const isChat = (t: Pick<Task, 'project'>) => !t.project;
+
+// Its AI gives it a title once there is a subject: until then, nobody has to read "hello".
+export const titleOf = (t: T, task: Task) =>
+  task.is_named ? task.title : isChat(task) ? t`New chat` : t`New task`;
 
 export const needsYou = (t: Task) =>
   ['permission', 'question', 'review', 'stopped', 'limit'].includes(t.status);
 
 export const isActive = (t: Task) => ['queued', 'running', 'permission'].includes(t.status);
+
+// Its AI let nothing through: signing in again is what it takes.
+export const isSignedOut = (t: Task) =>
+  t.status === 'stopped' &&
+  ['claude_signed_out', 'codex_signed_out'].includes(t.decision?.reason ?? '');
 
 // In the queue until its AI has plan left again.
 export const waitsForLimit = (t: Task) => t.status === 'queued' && t.starts_at > 0;
@@ -131,14 +144,16 @@ function doingLine(t: T, { verb, text }: NonNullable<Task['doing']>) {
 // The second line of a task in the queue: what it needs and where, or what its agent is on.
 export function taskLine(t: T, x: Task, project: string): string {
   switch (x.status) {
+    case 'idle':
+      return t`Chat`;
     case 'permission':
-      return t`Permission in ${project}`;
+      return isChat(x) ? t`Permission in a chat` : t`Permission in ${project}`;
     case 'question':
       return t`Question in ${project}`;
     case 'review':
       return t`To review in ${project}`;
     case 'stopped':
-      return t`Stopped in ${project}`;
+      return isChat(x) ? t`Stopped in a chat` : t`Stopped in ${project}`;
     case 'limit': {
       const name = aiNames[x.ai];
       return t`Limit reached on ${name}`;
@@ -149,7 +164,9 @@ export function taskLine(t: T, x: Task, project: string): string {
       const [name, moment] = [aiNames[x.ai], formatMoment(x.starts_at)];
       return waitsForLimit(x)
         ? t`Waits for ${name} until ${moment}`
-        : t`Waits its turn in ${project}`;
+        : isChat(x)
+          ? t`Waits its turn`
+          : t`Waits its turn in ${project}`;
     }
     case 'done':
     case 'cancelled': {

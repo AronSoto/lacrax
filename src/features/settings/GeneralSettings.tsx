@@ -42,6 +42,7 @@ export function GeneralSettings() {
       >
         <input
           type="checkbox"
+          role="switch"
           aria-label={t`Stay open when you close the window`}
           checked={app.settings.stay_open}
           onChange={(e) => app.updateSettings({ stay_open: e.target.checked })}
@@ -53,6 +54,7 @@ export function GeneralSettings() {
       >
         <input
           type="checkbox"
+          role="switch"
           aria-label={t`Keep Lacrax up to date`}
           checked={app.settings.check_updates}
           onChange={(e) => app.updateSettings({ check_updates: e.target.checked })}

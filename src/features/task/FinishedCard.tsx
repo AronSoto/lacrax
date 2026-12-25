@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useApp } from '@lacrax/app/context';
 import { IconButton } from '@lacrax/components/ui/IconButton';
 import type { Task } from '@lacrax/lib/api';
+import { titleOf } from '@lacrax/utils/tasks';
 import { MergeOffer } from './MergeOffer';
 import styles from './FinishedCard.module.css';
 
@@ -20,6 +21,7 @@ export function FinishedCard({ task, onClose }: { task: Task; onClose: () => voi
     return () => clearTimeout(i);
   }, [isSettled, onClose]);
   const { merged_into, pull_request } = task;
+  const own = titleOf(t, task);
   const title = !isSettled
     ? ''
     : merged_into
@@ -31,8 +33,8 @@ export function FinishedCard({ task, onClose }: { task: Task; onClose: () => voi
       aria-label={t`Task done`}
       style={{ width: settings.queue_width - 20 }}
     >
-      <h2 className="truncate" title={task.title}>
-        {title || t`Done: ${task.title}`}
+      <h2 className="truncate" data-tip={own}>
+        {title || t`Done: ${own}`}
       </h2>
       <MergeOffer task={task} onSettled={() => setSettled(true)} />
       <IconButton name={t`Close notice`} className={styles.close} onClick={onClose}>

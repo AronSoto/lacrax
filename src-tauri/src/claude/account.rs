@@ -1,22 +1,13 @@
 //! Whose Claude it is, its models and what is left of the plan: it says so without spending any.
 
-use super::command;
+use super::control::Control;
 use crate::{
     ai::{Account, Limit, Model},
     common::{Reason, Res},
 };
 use serde_json::{Value, json};
-use std::{
-    io::{BufRead, BufReader, Write},
-    path::Path,
-    process::Stdio,
-    sync::mpsc,
-    thread,
-    time::{Duration, Instant},
-};
+use std::path::Path;
 use time::{OffsetDateTime, format_description::well_known::Rfc3339};
-
-const PATIENCE: Duration = Duration::from_secs(30);
 
 fn text(v: &Value, key: &str) -> String {
     v[key].as_str().unwrap_or_default().to_owned()
@@ -24,11 +15,15 @@ fn text(v: &Value, key: &str) -> String {
 
 fn read_model(v: &Value) -> Model {
     let efforts = v["supportedEffortLevels"].as_array().into_iter().flatten();
+    let efforts: Vec<_> = efforts.filter_map(|e| e.as_str().map(str::to_owned)).collect();
+    // It does not say which: this is the one of today's models, by its documentation.
+    let default_effort = efforts.iter().find(|e| *e == "medium").cloned().unwrap_or_default();
     Model {
         id: text(v, "value"),
         name: text(v, "displayName"),
         note: text(v, "description"),
-        efforts: efforts.filter_map(|e| e.as_str().map(str::to_owned)).collect(),
+        efforts,
+        default_effort,
     }
 }
 
@@ -75,39 +70,17 @@ fn read_limits(report: &Value) -> Vec<Limit> {
 
 /// Opens a Claude that is asked for nothing: no turn, no history, and none of its hooks.
 pub fn account(claude: &Path, folder: &Path) -> Res<(Account, Vec<Limit>)> {
-    let mut child = command(claude)
-        .args(["-p", "--input-format", "stream-json", "--output-format", "stream-json"])
-        .args(["--verbose", "--no-session-persistence", "--strict-mcp-config"])
-        .args(["--settings", r#"{"disableAllHooks":true}"#])
-        .current_dir(folder)
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .spawn()
-        .map_err(|e| Reason::ClaudeNotOpened.with(e))?;
-    let (mut ask, answers) = (child.stdin.take(), child.stdout.take());
-    let (tell, told) = mpsc::channel();
-    thread::spawn(move || {
-        for line in
-            answers.into_iter().flat_map(|a| BufReader::new(a).lines()).map_while(Result::ok)
-        {
-            if serde_json::from_str::<Value>(&line).is_ok_and(|v| tell.send(v).is_err()) {
-                break;
-            }
-        }
-    });
-    let mut say = |v: Value| ask.as_mut().map(|a| writeln!(a, "{v}"));
-    say(
-        json!({"type": "control_request", "request_id": "account", "request": {"subtype": "initialize"}}),
+    let mut control = Control::open(claude, folder, &[])?;
+    control.say(
+        &json!({"type": "control_request", "request_id": "account", "request": {"subtype": "initialize"}}),
     );
     let (mut account, mut limits) = (None, Vec::new());
-    let until = Instant::now() + PATIENCE;
-    while let Ok(v) = told.recv_timeout(until.saturating_duration_since(Instant::now())) {
+    while let Some(v) = control.next() {
         match v["type"].as_str() {
             Some("control_response") if v["response"]["subtype"] != "success" => break,
             Some("control_response") => {
                 account = Some(read_account(&v["response"]["response"]));
-                say(json!({"type": "user", "session_id": "", "parent_tool_use_id": null,
+                control.say(&json!({"type": "user", "session_id": "", "parent_tool_use_id": null,
                     "message": {"role": "user", "content": "/usage"}}));
             }
             Some("assistant") => limits.extend(read_limits(&v["usage_report"])),
@@ -115,8 +88,6 @@ pub fn account(claude: &Path, folder: &Path) -> Res<(Account, Vec<Limit>)> {
             _ => {}
         }
     }
-    let _ = child.kill();
-    let _ = child.wait();
     account.map(|a| (a, limits)).ok_or(Reason::ClaudeSilent.into())
 }
 
@@ -130,7 +101,7 @@ mod tests {
             "account": {"email": "a@b.c", "subscriptionType": "Claude Team", "apiProvider": "firstParty"},
             "models": [
                 {"value": "default", "displayName": "Default (recommended)"},
-                {"value": "opus", "displayName": "Opus 5.5", "description": "Best", "supportedEffortLevels": ["low", "max"]},
+                {"value": "opus", "displayName": "Opus 5.5", "description": "Best", "supportedEffortLevels": ["low", "medium", "max"]},
                 {"value": "haiku", "displayName": "Haiku 4.5"},
                 {"value": "claude-opus-4-8", "displayName": "Opus 4.8"},
             ],
@@ -140,8 +111,9 @@ mod tests {
             a.models.iter().map(|m| m.name.as_str()).collect::<Vec<_>>(),
             ["Opus 5.5", "Haiku 4.5"]
         );
-        assert_eq!(a.models[0].efforts, ["low", "max"]);
-        assert!(a.models[1].efforts.is_empty());
+        assert_eq!(a.models[0].efforts, ["low", "medium", "max"]);
+        assert!(a.models[1].efforts.is_empty() && a.models[1].default_effort.is_empty());
+        assert_eq!(a.models[0].default_effort, "medium");
     }
 
     #[test]

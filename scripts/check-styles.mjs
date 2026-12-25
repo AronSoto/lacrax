@@ -39,6 +39,15 @@ export function checkStyles(files) {
       problems.push(`${path}: its styles go last, or those of what it uses win`);
     users.get(styles)?.push(new Set([...code.matchAll(/\bstyles\.(\w+)/g)].map((m) => m[1])));
   }
+  for (const [path, css] of files) {
+    // Two windows share them, and the order they load in would decide who wins
+    if (
+      path.includes('components/ui/') &&
+      isModule(path) &&
+      !/^@layer ui \{[\s\S]*\}\s*$/.test(css)
+    )
+      problems.push(`${path}: goes inside @layer ui, or it can win over who uses it`);
+  }
   for (const [path, [used]] of users) {
     if (!used) {
       problems.push(`${path}: nobody uses it`);

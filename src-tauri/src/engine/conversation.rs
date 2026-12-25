@@ -103,6 +103,7 @@ mod tests {
                 id: id.into(),
                 project: "p".into(),
                 title: id.into(),
+                is_named: true,
                 status: Status::Queued,
                 decision: Value::Null,
                 branch: String::new(),
