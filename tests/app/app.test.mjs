@@ -77,8 +77,8 @@ describe.for([
     await app.decide('Deny and send');
     await app.see('Finished and waits for your review');
     expect(ran(await app.task('permission rm all', 'review'))).toBeNull();
-    await app.press('Asked rm all');
-    await app.see('You denied it and asked: leave it as it is');
+    await app.see('Denied');
+    await app.see('leave it as it is');
     await app.decide('Mark as done');
   });
 

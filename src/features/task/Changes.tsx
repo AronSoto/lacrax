@@ -1,6 +1,5 @@
 import { useT } from '@verbaly/react';
 import { FileText } from 'lucide-react';
-import { useState } from 'react';
 import { EmptyState } from '@lacrax/components/ui/EmptyState';
 import { Option } from '@lacrax/components/ui/Option';
 import { useLoad } from '@lacrax/hooks/useLoad';
@@ -14,13 +13,17 @@ export function Changes({
   task,
   changes,
   error,
+  selected,
+  onSelect,
 }: {
   task: Task;
   changes?: FileChange[];
   error?: Problem;
+  // The path of the file that is open. The first one, if there is none with it.
+  selected: string;
+  onSelect: (path: string) => void;
 }) {
   const t = useT();
-  const [selected, setSelected] = useState('');
   const current = changes?.find((c) => c.path === selected) ?? changes?.[0];
   const key = current ? `${task.id} ${current.path} ${current.added} ${current.removed}` : '';
   const diff = useLoad(key, () =>
@@ -51,7 +54,7 @@ export function Changes({
           dense
           title={c.path}
           aria-current={c === current}
-          onClick={() => setSelected(c.path)}
+          onClick={() => onSelect(c.path)}
         >
           <FileText size={16} aria-hidden />
           <span className="grow truncate">{c.path.split('/').pop()}</span>

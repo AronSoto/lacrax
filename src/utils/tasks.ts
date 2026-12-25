@@ -103,7 +103,7 @@ const EDITS: (RequestKind | undefined)[] = ['edit', 'write', 'delete', 'changes'
 export const isEdit = (d: Decision) => EDITS.includes(d.kind);
 
 // Present tense while it runs, past once done.
-const verbs = (t: T): Record<Verb, [now: string, done: string]> => ({
+export const verbs = (t: T): Record<Verb, [now: string, done: string]> => ({
   read: [t`Reads`, t`Read`],
   edit: [t`Edits`, t`Edited`],
   write: [t`Writes`, t`Wrote`],

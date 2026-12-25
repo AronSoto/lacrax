@@ -35,6 +35,21 @@
 .button[data-variant='quiet']:hover {
   background: var(--hover);
 }
+/* What can be done with a text, under it: it never competes with what is read. */
+.button[data-variant='faint'] {
+  gap: 6px;
+  height: 28px;
+  padding: 0 8px;
+  background: transparent;
+  box-shadow: none;
+  font-size: var(--text-s);
+  font-weight: 400;
+  color: var(--muted);
+}
+.button[data-variant='faint']:hover {
+  background: var(--hover);
+  color: var(--text);
+}
 .button[data-variant='danger'] {
   color: var(--red);
 }

@@ -7,7 +7,7 @@ export function Button({
   variant,
   className,
   ...rest
-}: ComponentProps<'button'> & { variant?: 'primary' | 'quiet' | 'danger' }) {
+}: ComponentProps<'button'> & { variant?: 'primary' | 'quiet' | 'faint' | 'danger' }) {
   return (
     <button
       type="button"

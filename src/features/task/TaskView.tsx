@@ -1,11 +1,12 @@
 import { useT } from '@verbaly/react';
-import { useRef } from 'react';
+import { CodeXml } from 'lucide-react';
+import { useRef, useState } from 'react';
 import { type TabName, useApp } from '@lacrax/app/context';
+import { Face } from '@lacrax/components/Face';
 import { Button } from '@lacrax/components/ui/Button';
 import { useBackendEvent } from '@lacrax/hooks/useBackendEvent';
 import { useLoad } from '@lacrax/hooks/useLoad';
 import { api, type Task } from '@lacrax/lib/api';
-import { classes } from '@lacrax/utils/classes';
 import { isClosed, modelName, statusLabels } from '@lacrax/utils/tasks';
 import { Changes } from './Changes';
 import { Conversation } from './Conversation';
@@ -25,6 +26,17 @@ export function TaskView({ task }: { task: Task }) {
   // A closed one has no copy to open: its work is in its branch.
   const hasCopy = !isClosed(task);
   const editor = app.settings.editor === 'cursor' ? 'Cursor' : 'VS Code';
+  const openIn = t`Open in ${editor}`;
+  const model = modelName(t, task);
+  const project = app.project(task.project)?.name ?? '';
+  // Its prefix is the same in every task: it is whole in the menu.
+  const branch = task.branch.replace(/^lacrax\//, '');
+  // The one that is open in the changes. On coming back to them, the first one again.
+  const [file, setFile] = useState('');
+  const show = (next: TabName, path = '') => {
+    if (next !== tab) setFile(path);
+    app.openTask(task.id, next);
+  };
   const thread = useLoad(task.id, () => api.conversation(task.id));
   const changes = useLoad(`${task.id} ${task.since}`, () => api.changes(task.id));
   const lastRefresh = useRef(0);
@@ -41,27 +53,30 @@ export function TaskView({ task }: { task: Task }) {
   return (
     <main className={styles.task}>
       <header className={styles.header}>
-        <div className="row">
-          <h1 className="grow truncate selectable" title={task.title}>
+        <Face ai={task.ai} size={32} works={task.status === 'running'} />
+        <div className="grow">
+          <h1 className="truncate selectable" title={task.title}>
             {task.title}
           </h1>
-          {hasCopy && (
-            <Button onClick={() => void app.run(() => api.openEditor(task.id))}>
-              {t`Open in ${editor}`}
-            </Button>
-          )}
-          <TaskMenu task={task} />
+          <p className={styles.about}>
+            <span className={styles.status}>
+              <StatusIcon status={task.status} />
+              {statusLabels(t)[task.status]}
+            </span>
+            <span className="truncate muted">{t`${model} in ${project}, branch ${branch}`}</span>
+          </p>
         </div>
-        <p className={classes(styles.about, 'muted')}>
-          <span className="row">
-            <StatusIcon status={task.status} />
-            <b>{statusLabels(t)[task.status]}</b>
-          </span>
-          <span>{modelName(t, task)}</span>
-          <span className="truncate">
-            {app.project(task.project)?.name}, {task.branch}
-          </span>
-        </p>
+        {hasCopy && (
+          <Button
+            aria-label={openIn}
+            title={openIn}
+            onClick={() => void app.run(() => api.openEditor(task.id))}
+          >
+            <CodeXml size={16} aria-hidden />
+            <span className={styles.editor}>{openIn}</span>
+          </Button>
+        )}
+        <TaskMenu task={task} />
       </header>
       <div
         className={styles.tabs}
@@ -71,7 +86,7 @@ export function TaskView({ task }: { task: Task }) {
           const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
           if (!step) return;
           const i = (TABS.indexOf(tab) + step + 3) % 3;
-          app.openTask(task.id, TABS[i]);
+          show(TABS[i]!);
           (e.currentTarget.children[i] as HTMLElement).focus();
         }}
       >
@@ -83,7 +98,7 @@ export function TaskView({ task }: { task: Task }) {
             aria-controls="task-panel"
             aria-selected={tab === id}
             tabIndex={tab === id ? 0 : -1}
-            onClick={() => app.openTask(task.id, id)}
+            onClick={() => show(id)}
           >
             {tabNames[id]}
             {id === 'changes' && changes.data?.length ? ` ${changes.data.length}` : ''}
@@ -92,9 +107,27 @@ export function TaskView({ task }: { task: Task }) {
       </div>
       <div className={styles.part} role="tabpanel" id="task-panel" aria-labelledby={`tab-${tab}`}>
         {tab === 'conversation' && (
-          <Conversation task={task} messages={thread.data} error={thread.error} />
+          <Conversation
+            task={task}
+            messages={thread.data}
+            error={thread.error}
+            changes={changes.data ?? []}
+            openChanges={(path) => {
+              show('changes', path);
+              // What was pressed leaves with the conversation, and the keyboard goes on from here.
+              document.getElementById('tab-changes')?.focus();
+            }}
+          />
         )}
-        {tab === 'changes' && <Changes task={task} changes={changes.data} error={changes.error} />}
+        {tab === 'changes' && (
+          <Changes
+            task={task}
+            changes={changes.data}
+            error={changes.error}
+            selected={file}
+            onSelect={setFile}
+          />
+        )}
         {tab === 'files' && <Files task={task} changes={changes.data ?? []} />}
       </div>
       <Dock task={task} />
