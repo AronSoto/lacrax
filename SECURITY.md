@@ -40,5 +40,6 @@ The agents you put together are plugins of Claude Code. The AI that builds one h
 ## Downloads
 
 - Installers are built by GitHub Actions from the tagged commit, and published only in [Releases](https://github.com/Lacraxx/lacrax/releases).
+- Each release brings a `SHA256SUMS.txt` written by the same run that built the installer. To check a download, open PowerShell in its folder: `Get-FileHash .\Lacrax_*_x64-setup.exe` has to give the same number.
 - An update is installed only if it carries our signature for that exact version. A changed file, or an old one announced as new, is refused.
 - They are not signed for Windows yet, so you will see the unknown publisher warning.
