@@ -5,15 +5,18 @@ import type { AppState, Decision, Message, Task, TrayWords } from '@lacrax/lib/a
 import {
   backend,
   claude,
+  codex,
   failure,
   missing,
   permission,
+  program,
   programs,
   pullCheck,
   settings,
   state,
   task,
 } from '@lacrax/test/backend';
+import { formatMoment } from '@lacrax/utils/format';
 import { App } from './App';
 
 // Clicks wait 700 ms after a decision: this clock moves on its own, and never back between tests
@@ -887,17 +890,17 @@ const limits = [
   { kind: 'weekly_all', scope: '', used: 20, resets_at: Date.now() + 90000000, days: 0 },
 ];
 
-test('the foot of the sidebar says what is left of Claude, and opens its page', async () => {
+test('the foot of the sidebar says what is used of Claude, and opens its page', async () => {
   const { person, rust } = await open({
     load_state: state([task('review')], { accounts: [claude({}, limits)] }),
   });
   expect(rust.asked('refresh_account')).toHaveLength(1);
   // The window that ends first, and not the week.
-  const row = screen.getByRole('button', { name: /Claude.*38%? ?%? left/ });
+  const row = screen.getByRole('button', { name: /Claude.*62% used/ });
   await person.click(row);
   expect(screen.getByRole('heading', { level: 1, name: 'Your AIs' })).toBeTruthy();
   expect(screen.getByText('ana@example.com')).toBeTruthy();
-  expect(screen.getByRole('meter', { name: 'Week' }).getAttribute('aria-valuenow')).toBe('80');
+  expect(screen.getByRole('meter', { name: 'Week' }).getAttribute('aria-valuenow')).toBe('20');
   await person.click(screen.getByRole('button', { name: 'Check now' }));
   expect(rust.asked('refresh_account')).toHaveLength(2);
   // Whatever opens a task leaves this page.
@@ -987,17 +990,35 @@ test('a narrow window folds the sidebar by itself, without changing what was cho
   expect(rust.asked('save_settings')).toEqual([]);
 });
 
-test('the icon next to the clock says what waits, in order and by its title', async () => {
-  const titles = ['Prices & taxes', 'Two', 'Three', 'Four'];
-  const tasks = titles.map((title, since) => permission({ id: title, title, since }));
-  const { rust } = await open({ load_state: state([...tasks, task('running')]) });
+test('next to the clock it says how many wait, who works and what is used of each plan', async () => {
+  const tasks = ['One', 'Two'].map((id) => permission({ id }));
+  const accounts = [
+    claude({}, [{ ...limits[0]!, used: 82 }, limits[1]!]),
+    codex({}, [{ ...limits[1]!, used: 12 }]),
+  ];
+  const { rust } = await open({
+    load_state: state([...tasks, task('running')], { accounts }),
+    program_info: programs({ codex: program('0.180.0') }),
+  });
   const said = () => rust.asked('update_tray').at(-1)!.words as TrayWords;
   await waitFor(() => expect(rust.asked('update_tray')).not.toEqual([]));
   expect(said()).toEqual({
-    tip: 'Lacrax: 4 tasks wait for you',
-    waiting: titles.slice(0, 3).map((title) => ({ id: title, text: `Permission: ${title}` })),
+    tip: 'Lacrax: 2 tasks wait for you, 1 agent working',
+    theme: 'dark',
+    waiting: '2 waiting',
     open: 'Open Lacrax',
     new_task: 'New task',
+    plans: [
+      {
+        ai: 'claude',
+        name: 'Claude',
+        used: 0.82,
+        // Near the end, also when it is back: with its hour if it is today.
+        words: `82% used, back ${formatMoment(limits[0]!.resets_at, true)}`,
+        tone: 'amber',
+      },
+      { ai: 'codex', name: 'Codex', used: 0.12, words: '12% used', tone: 'muted' },
+    ],
     update: '',
     quit: 'Quit Lacrax',
   });
@@ -1008,7 +1029,7 @@ test('the icon next to the clock says what waits, in order and by its title', as
   rust.answer('load_state', state([task('running')]));
   await rust.tell('tasks');
   await waitFor(() =>
-    expect(said()).toMatchObject({ tip: 'Lacrax: 1 agent working', waiting: [] }),
+    expect(said()).toMatchObject({ tip: 'Lacrax: 1 agent working', waiting: '' }),
   );
 });
 
@@ -1026,7 +1047,7 @@ test('what the icon says last is what happened last, however slow Windows is', a
   expect(shown).toHaveLength(1);
   await act(async () => shown[0]!());
   await waitFor(() => expect(shown).toHaveLength(2));
-  expect(rust.asked('update_tray').at(-1)).toMatchObject({ words: { waiting: [] } });
+  expect(rust.asked('update_tray').at(-1)).toMatchObject({ words: { waiting: '' } });
 });
 
 test('a version that is ready can be asked for next to the clock', async () => {
@@ -1051,6 +1072,12 @@ test('from the clock it opens on what waits, and leaves alone who is already on 
   expect(opened()).toBe('Two');
   await rust.tell('cue', 'new_task');
   expect(await screen.findByRole('dialog', { name: 'New task' })).toBeTruthy();
+});
+
+test('from the plan of an AI next to the clock, its page opens', async () => {
+  const { rust } = await open({ load_state: state([permission()]) });
+  await rust.tell('cue', 'ais');
+  expect(await screen.findByRole('heading', { level: 1, name: 'Your AIs' })).toBeTruthy();
 });
 
 test('the first time the window closes, a notice says that Lacrax is still there', async () => {

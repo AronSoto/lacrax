@@ -3,11 +3,11 @@ import type { ReactNode } from 'react';
 import { useApp } from '@lacrax/app/context';
 import { Face } from '@lacrax/components/Face';
 import { Option } from '@lacrax/components/ui/Option';
-import { useLeft } from '@lacrax/hooks/useLeft';
-import { useNow } from '@lacrax/hooks/useNow';
+import { useLeftOut } from '@lacrax/hooks/useLeftOut';
+import { useUsage } from '@lacrax/hooks/useUsage';
 import type { Prompt } from '@lacrax/lib/api';
 import { askedOf, crewOf, invitesToAgents } from '@lacrax/utils/agents';
-import { type AiInfo, aiNames, canWork, choiceFor, tightest } from '@lacrax/utils/ais';
+import { type AiInfo, aiNames, canWork, choiceFor } from '@lacrax/utils/ais';
 import { classes } from '@lacrax/utils/classes';
 import styles from './WhoChoice.module.css';
 
@@ -25,8 +25,8 @@ export function WhoChoice({
   const app = useApp();
   const t = useT();
   const ready = app.ais.filter(canWork);
-  // They are plugins of Claude Code: without it, nobody can be one of them.
-  const crew = ready.some((ai) => ai.id === 'claude') ? crewOf(app.agents) : [];
+  const crew = ready.length ? crewOf(app.agents) : [];
+  const leavesOut = useLeftOut(prompt.agent)(prompt.ai);
   const invites = invitesToAgents(app);
   if (ready.length + crew.length < 2 && !invites) return null;
   const chosen = app.agent(prompt.agent);
@@ -67,9 +67,9 @@ export function WhoChoice({
               key={agent.id}
               className={styles.one}
               aria-pressed={agent.id === prompt.agent}
-              onClick={() => onChange(askedOf({ prompt }, agent).prompt)}
+              onClick={() => onChange(askedOf(t, app.ais, { prompt }, agent).prompt)}
             >
-              <Face ai="claude" seed={agent.face} />
+              <Face ai={agent.ai} seed={agent.face} />
               <span>
                 <b className="truncate">{agent.name}</b>
                 <small className="muted truncate">{agent.job}</small>
@@ -80,7 +80,10 @@ export function WhoChoice({
       )}
       {chosen && (
         <p className="muted">
-          {t`${chosen.name} brings its instructions, its skills and its hooks, and reads what the project already has.`}
+          {leavesOut
+            ? t`${chosen.name} brings its instructions, its skills and its connections, and reads what the project already has.`
+            : t`${chosen.name} brings its instructions, its skills and its hooks, and reads what the project already has.`}{' '}
+          {leavesOut?.whole}
         </p>
       )}
     </div>
@@ -97,7 +100,7 @@ const Group = ({ name, children }: { name: string; children: ReactNode }) => (
 );
 
 function One({ ai, chosen, onChoose }: { ai: AiInfo; chosen: boolean; onChoose: () => void }) {
-  const { words, tone } = useLeft(tightest(ai.limits, useNow(60000)));
+  const { words, tone } = useUsage(ai);
   return (
     <Option className={styles.one} aria-pressed={chosen} onClick={onChoose}>
       <Face ai={ai.id} />

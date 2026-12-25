@@ -6,6 +6,7 @@ import { IconButton } from '@lacrax/components/ui/IconButton';
 import { Option } from '@lacrax/components/ui/Option';
 import type { Piece, PieceKind } from '@lacrax/lib/api';
 import { kindNames, whenRuns } from '@lacrax/utils/agents';
+import { classes } from '@lacrax/utils/classes';
 import { fileName } from '@lacrax/utils/turns';
 import styles from './Pieces.module.css';
 
@@ -24,6 +25,7 @@ export function Pieces({
   pieces,
   general,
   note,
+  idle,
   onEdit,
   onTurn,
 }: {
@@ -31,6 +33,8 @@ export function Pieces({
   // What the instructions are called, since their file does not say it.
   general: string;
   note?: ReactNode;
+  // Those that do not run now, and why.
+  idle?: { has: (piece: Piece) => boolean; label: string; note: string };
   // Without it there is no file yet.
   onEdit?: (file: string) => void;
   // Turns a hook on and off, where that is of the person.
@@ -60,11 +64,13 @@ export function Pieces({
                       key={at}
                       title={nameOf(p)}
                       aria-current={p === piece}
+                      className={classes(styles.one, idle?.has(p) && 'muted')}
                       onClick={() => choose(at)}
                     >
                       <Icon size={15} aria-hidden />
                       <span className="grow truncate">{nameOf(p)}</span>
                       {!p.is_on && <small className="muted">{t`Off`}</small>}
+                      {idle?.has(p) && <small className={styles.idle}>{idle.label}</small>}
                     </Option>
                   );
                 })}
@@ -128,6 +134,7 @@ export function Pieces({
               ))}
             </>
           )}
+          {idle?.has(piece) && <p className={styles.note}>{idle.note}</p>}
           {piece.kind === 'hook' && (
             <p className={styles.note}>
               {t`A hook runs on its own, without asking you each time. That is why you approve it, and if its command changes, you are asked again.`}

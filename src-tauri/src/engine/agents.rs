@@ -175,10 +175,11 @@ fn edits(a: &Agent, files: &Files, p: &Proposal) -> Vec<FileEdit> {
     all
 }
 
-fn new_agent() -> Agent {
+/// It works with the AI that put it together, until the person says another one.
+fn new_agent(ai: Ai) -> Agent {
     let id = Uuid::new_v4().to_string();
     let permissions = "default".into();
-    Agent { face: id.clone(), id, permissions, is_draft: true, ..Default::default() }
+    Agent { face: id.clone(), id, ai, permissions, is_draft: true, ..Default::default() }
 }
 
 impl Engine {
@@ -209,7 +210,7 @@ impl Engine {
     /// Starts an agent from what the person wants it for. It comes to be when they say yes.
     pub fn build_agent(&self, p: Prompt) -> Res<String> {
         let _step = self.lock_step();
-        let agent = new_agent();
+        let agent = new_agent(p.ai);
         self.db().create_agent(&agent, now())?;
         if let Err(problem) = self.ask_builder(&agent, &p) {
             self.db().forget_agent(&agent.id)?;
@@ -488,11 +489,18 @@ impl Engine {
         Ok(())
     }
 
-    /// With which model it works, how hard it tries and what it can do on its own.
-    pub fn set_agent_options(&self, id: &str, model: &str, effort: &str, how: &str) -> Res<()> {
+    /// With which AI and model it works, how hard it tries and what it can do on its own.
+    pub fn set_agent_options(
+        &self,
+        id: &str,
+        ai: Ai,
+        model: &str,
+        effort: &str,
+        how: &str,
+    ) -> Res<()> {
         let _step = self.lock_step();
         self.live_agent(id)?;
-        self.db().set_agent_options(id, model, effort, turns::valid_mode(how)?)?;
+        self.db().set_agent_options(id, ai, model, effort, turns::valid_mode(how)?)?;
         (self.notify)(Event::Tasks);
         Ok(())
     }
@@ -521,7 +529,8 @@ impl Engine {
         } else {
             name
         };
-        let agent = new_agent();
+        let is_here = |ai: &Ai| self.program(*ai).is_ok();
+        let agent = new_agent(Ai::ALL.into_iter().find(is_here).unwrap_or_default());
         let proposal = Proposal {
             id: Uuid::new_v4().to_string(),
             name: ai::truncate_text(&name, 40),
@@ -588,10 +597,6 @@ impl Engine {
         if agent.is_draft {
             return Err(Reason::AgentDraft.into());
         }
-        // Nobody has seen yet how to give one to Codex for a single conversation.
-        if p.ai != Ai::Claude {
-            return Err(Reason::AgentNeedsClaude.into());
-        }
         let files = self.files_of(&agent)?;
         plugin::check(&files)?;
         if plugin::acts_alone(&files) != agent.approved {
@@ -619,17 +624,10 @@ impl Engine {
         let plugin = plugin::name_of(&turns::slug(name));
         let own =
             crew.files.keys().filter_map(|p| p.strip_prefix("skills/")?.strip_suffix("/SKILL.md"));
-        let own: Vec<_> = own.map(|skill| format!("{plugin}:{skill}")).collect();
-        let skills = if own.is_empty() {
-            String::new()
-        } else {
-            let place = folder.join("skills").to_string_lossy().replace('\\', "/");
-            format!(
-                " Your own skills are {}: when one fits what is asked, use it before you begin. \
-                 Their documents are in {place}, also those named below without saying where.",
-                own.join(", ")
-            )
-        };
+        let own: Vec<_> = own.collect();
+        let place = folder.join("skills").to_string_lossy().replace('\\', "/");
+        let skills =
+            if own.is_empty() { String::new() } else { t.ai.about_skills(&plugin, &own, &place) };
         let rules = format!(
             "{RULES}\n\nYou are {name}, an agent that this person put together.{skills} This is how \
              you work, unless it goes against what is said above:\n\n{how}"

@@ -26,6 +26,8 @@ pub struct EventReader {
     position: u64,
     rest: Vec<u8>,
     pub folder: String,
+    /// Where the files of its agent are, when it reads them with commands.
+    pub agent: String,
     pub messages: Vec<Message>,
     pub partial: String,
     pub model: String,

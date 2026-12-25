@@ -1,5 +1,6 @@
 import type { Account, Ai, Limit, Model, ProgramInfo, Task } from '@lacrax/lib/api';
 import type { T } from '@lacrax/lib/i18n';
+import { formatMoment } from './format';
 import type { Problem } from './problems';
 
 // Everything the window knows of one AI.
@@ -117,13 +118,45 @@ export function limitTitle(t: T, ai: Ai, limit?: Limit) {
 export const planName = (t: T, plan: string) =>
   plan === 'free' ? t`Free account` : `${plan.slice(0, 1).toUpperCase()}${plan.slice(1)}`;
 
-// From 0 to 1. The figure is of the last answer: once its window has renewed, it is whole again.
-export const leftOf = ({ used, resets_at }: Limit, now: number) =>
-  resets_at > 0 && resets_at < now ? 1 : Math.max(0, 1 - used / 100);
+// From 0 to 1. The figure is of the last answer: once its window has renewed, it starts again.
+export const usedOf = ({ used, resets_at }: Limit, now: number) =>
+  resets_at > 0 && resets_at < now ? 0 : Math.min(1, used / 100);
 
 // The one that will stop the work first.
 export const tightest = (limits: Limit[], now: number): Limit | undefined =>
-  [...limits].sort((a, b) => leftOf(a, now) - leftOf(b, now))[0];
+  [...limits].sort((a, b) => usedOf(b, now) - usedOf(a, now))[0];
+
+interface Usage {
+  // From 0 to 1. Nothing when it is not known.
+  used?: number;
+  words: string;
+  tone: string;
+}
+
+// What is used of a window of the plan, in a few words, or when it is back.
+export function usageOf(t: T, limit: Limit | undefined, now: number): Usage {
+  if (!limit) return { words: '', tone: 'muted' };
+  const used = usedOf(limit, now);
+  if (used < 1) return { used, words: t`{${used}:percent} used`, tone: 'muted' };
+  const moment = formatMoment(limit.resets_at);
+  return { used, words: limit.resets_at ? t`Back ${moment}` : t`Limit reached`, tone: 'amber' };
+}
+
+// Those the person has. With none, the first one says what is missing.
+export function ownAis(ais: AiInfo[]) {
+  const here = ais.filter(isHere);
+  return here.length ? here : ais.slice(0, 1);
+}
+
+// Whether an AI can work and, if it can, how much of its plan is used.
+export function standingOf(t: T, ai: AiInfo, now: number): Usage {
+  if (ai.program?.error) return { words: t`Missing`, tone: 'red' };
+  const usage = usageOf(t, tightest(ai.limits, now), now);
+  if (ai.account && !ai.account.signed_in) return { ...usage, words: t`Sign in`, tone: 'amber' };
+  if (usage.used === undefined)
+    return { words: planName(t, ai.account?.plan ?? ''), tone: 'muted' };
+  return usage;
+}
 
 export type AiState = 'working' | 'rest' | 'spent' | 'off';
 
@@ -132,5 +165,5 @@ export function aiState(ai: AiInfo, tasks: Task[], now: number): AiState {
   if (!canWork(ai) && (ai.program || ai.account)) return 'off';
   if (tasks.some((task) => task.ai === ai.id && task.status === 'running')) return 'working';
   const limit = tightest(ai.limits, now);
-  return limit && leftOf(limit, now) <= 0 ? 'spent' : 'rest';
+  return limit && usedOf(limit, now) >= 1 ? 'spent' : 'rest';
 }

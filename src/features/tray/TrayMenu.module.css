@@ -1,0 +1,56 @@
+/* Its window measures this too: src-tauri/src/desktop/menu.rs */
+.around {
+  display: flow-root;
+  height: 100%;
+}
+.menu {
+  width: 336px;
+  margin: 64px;
+  padding: 6px;
+  border-radius: var(--radius-l);
+  background: var(--panel);
+  box-shadow: var(--shade-l);
+}
+/* The line that is chosen has it, not all of them. */
+.menu:focus-visible {
+  outline: none;
+}
+.menu hr {
+  height: 1px;
+  margin: 6px 10px;
+  border: 0;
+  background: var(--border);
+}
+.line {
+  min-height: 36px;
+}
+.line:hover,
+.line:focus-visible {
+  background: var(--selected);
+}
+.icon {
+  display: flex;
+  flex: none;
+  justify-content: center;
+  width: 20px;
+  color: var(--muted);
+}
+.waiting {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: var(--text-s);
+  white-space: nowrap;
+}
+.name {
+  width: 46px;
+}
+.meter {
+  flex: none;
+  width: 36px;
+}
+.words {
+  margin-left: auto;
+  font-size: var(--text-s);
+  white-space: nowrap;
+}

@@ -18,6 +18,16 @@
   gap: 4px 10px;
   margin: 8px 0 0 -12px;
 }
+.leftOut {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+  color: var(--muted);
+}
+.leftOut svg {
+  flex: none;
+  margin-top: 1px;
+}
 .tabs {
   display: flex;
   gap: 22px;

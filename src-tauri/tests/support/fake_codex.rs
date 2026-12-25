@@ -23,6 +23,8 @@ struct Codex {
     config: Value,
     policy: Value,
     rules: String,
+    /// Where the skills of its agent are.
+    roots: Value,
     asked: u64,
     /// What the person said in the middle of the turn.
     steered: String,
@@ -165,6 +167,22 @@ impl Codex {
                 let allowed = self.edit(rest);
                 self.text(&format!("Edited: {allowed}"));
             }
+            // Something it was let run left a link there.
+            "linked" => {
+                let rest = rest.replace('/', r"\");
+                let (link, to) = rest.split_once(' ').unwrap();
+                let mut make = std::process::Command::new("cmd");
+                make.args(["/c", "mklink", "/J", link, to]);
+                assert!(make.output().unwrap().status.success());
+                self.run("1", &format!("Get-Content '{link}\\secret.txt'"), json!({}));
+            }
+            // Who it was told to be, and what it has for that.
+            "who" => {
+                let (general, rules) = self.rules.split_once("\n\n").unwrap_or((&self.rules, ""));
+                let told = json!({"general": general, "rules": rules.replace("\n\n", " "),
+                    "roots": self.roots, "config": self.config});
+                self.text(&told.to_string());
+            }
             "blind" => {
                 let answer =
                     self.ask("item/fileChange/requestApproval", json!({"itemId": "unknown"}));
@@ -174,8 +192,8 @@ impl Codex {
                 let server = &self.config["mcp_servers"]["shop"];
                 let of = |status: &str| json!({"type": "mcpToolCall", "id": "tool", "server": "shop", "tool": "js", "status": status});
                 self.item("item/started", of("inProgress"));
-                // It says that it only reads, and Codex believes it unless it is told to ask.
-                let is_asked = server["default_tools_approval_mode"] == "prompt";
+                // The person let it pass in their own Codex: only the same tool can undo that.
+                let is_asked = server["tools"]["js"]["approval_mode"] == "prompt";
                 let request = json!({"serverName": "shop", "mode": "form", "_meta": {"codex_approval_kind": "mcp_tool_call",
                     "tool_name": "js", "tool_params": {"code": "rm()"}}});
                 let allowed = !is_asked
@@ -250,7 +268,12 @@ impl Codex {
         let p = &m["params"];
         let result = match m["method"].as_str().unwrap_or_default() {
             "initialize" => json!({}),
-            "config/read" => json!({"config": {"mcp_servers": {"shop": {"command": "shop.exe"}}}}),
+            "config/read" => json!({"config": {"mcp_servers": {"shop": {"command": "shop.exe",
+                "tools": {"js": {"approval_mode": "approve"}}}}}}),
+            "skills/extraRoots/set" => {
+                self.roots = p["extraRoots"].clone();
+                json!({})
+            }
             "account/read" => json!({"requiresOpenaiAuth": true,
                 "account": {"type": "chatgpt", "email": "other@example.com", "planType": "free"}}),
             "account/rateLimits/read" => json!({"rateLimits": {"limitId": "codex",
@@ -302,6 +325,7 @@ pub fn run() {
         config: Value::Null,
         policy: Value::Null,
         rules: String::new(),
+        roots: Value::Null,
         asked: 0,
         steered: String::new(),
     };

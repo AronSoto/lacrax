@@ -9,7 +9,7 @@ import { Option } from '@lacrax/components/ui/Option';
 import { AgentInvite } from '@lacrax/features/agents/AgentInvite';
 import { AiRow } from '@lacrax/features/ais/AiRow';
 import { agentName, invitesToAgents } from '@lacrax/utils/agents';
-import { isHere } from '@lacrax/utils/ais';
+import { ownAis } from '@lacrax/utils/ais';
 import { classes } from '@lacrax/utils/classes';
 import { needsYou } from '@lacrax/utils/tasks';
 import { Section } from './Section';
@@ -36,9 +36,6 @@ export function Sidebar({ width }: { width: number }) {
   const agents = app.agents.filter((agent) => !agent.is_gone);
   const newAgent = t`Create an agent`;
   const add = useRef<HTMLButtonElement>(null);
-  // With none, the first one says what is missing.
-  const here = app.ais.filter(isHere);
-  const ais = here.length ? here : app.ais.slice(0, 1);
   return (
     <aside
       className={styles.sidebar}
@@ -96,7 +93,7 @@ export function Sidebar({ width }: { width: number }) {
               aria-current={app.view === 'agent' && app.place === agent.id}
               onClick={() => app.openPlace('agent', agent.id)}
             >
-              <Face ai="claude" seed={agent.face} size={22} waits={isWaiting} />
+              <Face ai={agent.ai} seed={agent.face} size={22} waits={isWaiting} />
               <span className="grow truncate label">
                 {name} <span className="muted">{agent.job}</span>
               </span>
@@ -168,7 +165,7 @@ export function Sidebar({ width }: { width: number }) {
       <div className={styles.space} />
       <section aria-labelledby="sidebar-ais">
         <h2 id="sidebar-ais" className={classes(styles.aisTitle, 'label')}>{t`Your AIs`}</h2>
-        {ais.map((ai) => (
+        {ownAis(app.ais).map((ai) => (
           <AiRow key={ai.id} ai={ai} />
         ))}
       </section>

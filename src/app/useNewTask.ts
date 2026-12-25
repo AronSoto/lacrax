@@ -23,7 +23,7 @@ export function useEmptyTask(): NewTask {
       (app.view === 'project' && app.place) || app.selected?.project || app.projects[0]?.id || '',
   };
   const agent = app.view === 'agent' ? app.agent(app.place) : undefined;
-  return agent && !agent.is_draft ? askedOf(task, agent) : task;
+  return agent && !agent.is_draft ? askedOf(t, app.ais, task, agent) : task;
 }
 
 // What was written, for whoever can still do it: its agent may have been deleted meanwhile.
@@ -47,7 +47,7 @@ export function useSaved() {
   return (draft: NewTask, saved: SavedTask): NewTask => {
     const next = { prompt: { ...draft.prompt, text: saved.instruction }, project: saved.project };
     const agent = app.agent(saved.agent);
-    if (agent && !agent.is_gone) return possible(askedOf(next, agent));
+    if (agent && !agent.is_gone) return possible(askedOf(t, app.ais, next, agent));
     const { permissions } = app.settings;
     const ai = app.ais.find((x) => x.id === saved.ai) ?? app.ais[0]!;
     const choice = choiceFor(t, ai, app.settings);

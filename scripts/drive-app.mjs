@@ -1,4 +1,4 @@
-// Drives the open app: node scripts/drive-app.mjs "<js>" [screenshot.png]
+// Drives the open app: node scripts/drive-app.mjs "<js>" [screenshot.png] [--menu]
 import { writeFileSync } from 'node:fs';
 import { connect, sleep } from './lib/browser.mjs';
 
@@ -27,8 +27,10 @@ const type = (selector, text) => {
 const invoke = (command, args) => window.__TAURI_INTERNALS__.invoke(command, args);
 `;
 
-const [code, image] = process.argv.slice(2);
-const app = await connect(9333);
+// With --menu, the one it has next to the clock
+const args = process.argv.slice(2);
+const [code, image] = args.filter((arg) => arg !== '--menu');
+const app = await connect(9333, 1, args.includes('--menu'));
 try {
   if (code) console.log(JSON.stringify(await app.run(`${HELPERS}\n${code}`), null, 1) ?? 'ok');
   if (image) {

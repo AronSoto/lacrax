@@ -6,14 +6,15 @@ import { join } from 'node:path';
 const EDGE = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
 export const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 
-// Talks to a page through the debugging port of Edge, or of the WebView2 inside Lacrax
-export async function connect(port, attempts = 1) {
+// Talks to a page by the debugging port of Edge, or of Lacrax: `isMenu`, to its menu by the clock
+export async function connect(port, attempts = 1, isMenu = false) {
+  const wanted = (p) => p.type === 'page' && p.url.endsWith('/menu.html') === isMenu;
   let page;
   for (let i = 0; i < attempts && !page; i++) {
     if (i > 0) await sleep(200);
     page = await fetch(`http://127.0.0.1:${port}/json`)
       .then((answer) => answer.json())
-      .then((pages) => pages.find((p) => p.type === 'page'))
+      .then((pages) => pages.find(wanted))
       .catch(() => null);
   }
   if (!page) throw new Error(`nothing answers on port ${port}`);

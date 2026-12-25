@@ -102,6 +102,8 @@ pub struct Agent {
     pub about: String,
     /// What its face is drawn from.
     pub face: String,
+    /// The one that does its tasks.
+    pub ai: Ai,
     pub model: String,
     pub effort: String,
     pub permissions: String,

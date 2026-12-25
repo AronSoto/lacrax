@@ -1,21 +1,19 @@
 //! Lacrax next to the clock: its icon, which has the piece when somebody waits, and its menu.
 
-use super::{Cue, closing, window};
-use crate::common::lock;
-use serde::Deserialize;
+use super::{Cue, closing, menu, window};
+use crate::{ai::Ai, common::lock};
+use serde::{Deserialize, Serialize};
 use std::sync::Mutex;
 use tauri::{
     AppHandle, Emitter, Manager, Wry,
     image::Image,
-    menu::{IconMenuItem, Menu, MenuItem, PredefinedMenuItem},
+    menu::{Menu, MenuItem, PredefinedMenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
 };
 
 const ID: &str = "lacrax";
 /// What the icon measures before the scale of the screen.
 const SIZE: f64 = 16.0;
-/// Before the id of a task, in the menu.
-const TASK: &str = "task:";
 
 /// The rectangles of assets/logo.svg: left, top, right and bottom, of the 98 it measures.
 type Shape = [u32; 4];
@@ -29,31 +27,57 @@ const DARK: Ink = [0x1a, 0x1c, 0x22, 0xff];
 const ORANGE: Ink = [0xff, 0x8f, 0x1f, 0xff];
 const DEEP_ORANGE: Ink = [0xe8, 0x75, 0x00, 0xff];
 
-#[derive(Deserialize, Clone, Debug)]
+/// How much of the plan of an AI is used, or why nobody knows.
+#[derive(Serialize, Deserialize, Clone, Debug)]
 #[cfg_attr(test, derive(ts_rs::TS))]
-pub struct TrayTask {
-    pub id: String,
-    pub text: String,
+pub struct TrayPlan {
+    pub ai: Ai,
+    pub name: String,
+    /// From 0 to 1.
+    pub used: Option<f64>,
+    pub words: String,
+    /// "muted", "amber" or "red".
+    pub tone: String,
 }
 
 /// What it says, written by the window in the language of the person.
-#[derive(Deserialize, Clone, Debug)]
+#[derive(Serialize, Deserialize, Clone, Debug)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 pub struct TrayWords {
     /// With the mouse on the icon.
     pub tip: String,
-    /// The first tasks that wait for the person. With one, the icon has its piece.
-    pub waiting: Vec<TrayTask>,
+    /// "dark" or "light": that of Lacrax, which may not be the one of Windows.
+    pub theme: String,
+    /// How many tasks wait for the person. Empty with none, and then the icon has no piece.
+    pub waiting: String,
     pub open: String,
     pub new_task: String,
+    pub plans: Vec<TrayPlan>,
     /// Empty: there is no new version ready to go in.
     pub update: String,
     pub quit: String,
 }
 
+/// What each line of the menu does.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[serde(rename_all = "snake_case")]
+pub enum TrayLine {
+    Open,
+    NewTask,
+    Ais,
+    Update,
+    Quit,
+}
+
 /// The last words that came. Without them there is no window to talk to.
 #[derive(Default)]
 pub struct Tray(Mutex<Option<TrayWords>>);
+
+/// For the menu, when it opens for the first time.
+pub fn words(app: &AppHandle) -> Option<TrayWords> {
+    lock(&app.state::<Tray>().0).clone()
+}
 
 /// The window is alive: it can ask, and hear the answer.
 pub fn speaks(app: &AppHandle) -> bool {
@@ -68,7 +92,9 @@ pub fn show(app: &AppHandle, words: TrayWords) -> tauri::Result<()> {
     let tray = app.state::<Tray>();
     // Held to the end: two that arrive together leave the icon of one with the menu of the other.
     let mut last = lock(&tray.0);
-    draw(app, last.insert(words))
+    let words = last.insert(words);
+    let _ = app.emit_to(menu::LABEL, "tray-words", &*words);
+    draw(app, words)
 }
 
 /// Windows went from dark to light, or back.
@@ -81,76 +107,94 @@ pub fn repaint(app: &AppHandle) {
 }
 
 fn draw(app: &AppHandle, words: &TrayWords) -> tauri::Result<()> {
-    let (menu, icon) = (menu(app, words)?, icon(app, !words.waiting.is_empty()));
+    let icon = icon(app, !words.waiting.is_empty());
+    let menu = if menu::IS_OURS { None } else { Some(system_menu(app, words)?) };
     if let Some(shown) = app.tray_by_id(ID) {
         shown.set_icon(Some(icon))?;
         shown.set_tooltip(Some(&words.tip))?;
-        return shown.set_menu(Some(menu));
+        return if menu.is_some() { shown.set_menu(menu) } else { Ok(()) };
     }
     // Not kept anywhere: a copy of it would leave the icon there after closing.
-    TrayIconBuilder::with_id(ID)
+    let mut new = TrayIconBuilder::with_id(ID)
         .icon(icon)
         .tooltip(&words.tip)
-        .menu(&menu)
         .show_menu_on_left_click(false)
-        .on_menu_event(|app, e| press(app, e.id().as_ref()))
-        .on_tray_icon_event(|tray, e| {
-            if let TrayIconEvent::Click {
-                button: MouseButton::Left,
-                button_state: MouseButtonState::Up,
-                ..
-            } = e
-            {
-                press(tray.app_handle(), "open");
+        .on_menu_event(|app, e| {
+            if let Some(line) = LINES.into_iter().find(|line| id(*line) == e.id().as_ref()) {
+                press(app, line);
             }
         })
-        .build(app)
-        .map(drop)
+        .on_tray_icon_event(|tray, e| touch(tray.app_handle(), &e));
+    if let Some(menu) = &menu {
+        new = new.menu(menu);
+    }
+    new.build(app).map(drop)
 }
 
-fn press(app: &AppHandle, what: &str) {
-    if what == "quit" {
-        return closing::leave(app);
+fn touch(app: &AppHandle, e: &TrayIconEvent) {
+    match e {
+        TrayIconEvent::Click { button, button_state: MouseButtonState::Up, rect, .. } => {
+            match button {
+                MouseButton::Left => press(app, TrayLine::Open),
+                MouseButton::Right if menu::IS_OURS => menu::toggle(app, *rect),
+                _ => {}
+            }
+        }
+        TrayIconEvent::Enter { .. } if menu::IS_OURS => menu::prepare(app),
+        _ => {}
     }
-    if what == "update" {
+}
+
+pub fn press(app: &AppHandle, line: TrayLine) {
+    let cue = match line {
+        TrayLine::Quit => return closing::leave(app),
+        TrayLine::Open => Cue::Open,
+        TrayLine::NewTask => Cue::NewTask,
+        TrayLine::Ais => Cue::Ais,
         // The window knows which task to come back to, and tells what went wrong.
-        let _ = app.emit("cue", Cue::Update);
-        return;
-    }
-    window::bring_to_front(app);
-    let _ = match what.strip_prefix(TASK) {
-        Some(task) => app.emit("open-task", task),
-        None if what == "new" => app.emit("cue", Cue::NewTask),
-        None => app.emit("cue", Cue::Open),
+        TrayLine::Update => Cue::Update,
     };
+    if line != TrayLine::Update {
+        window::bring_to_front(app);
+    }
+    let _ = app.emit("cue", cue);
 }
 
-fn menu(app: &AppHandle, words: &TrayWords) -> tauri::Result<Menu<Wry>> {
+const LINES: [TrayLine; 5] =
+    [TrayLine::Open, TrayLine::NewTask, TrayLine::Ais, TrayLine::Update, TrayLine::Quit];
+
+fn id(line: TrayLine) -> String {
+    format!("{line:?}")
+}
+
+/// The same lines, where the menu is that of the system.
+fn system_menu(app: &AppHandle, words: &TrayWords) -> tauri::Result<Menu<Wry>> {
     let menu = Menu::new(app)?;
-    let line = || PredefinedMenuItem::separator(app);
-    let item = |id: &str, text: &str| MenuItem::with_id(app, id, literal(text), true, None::<&str>);
-    // Windows draws the pictures of a menu at this size, whatever the screen.
-    let square = || paint(16, &[([4, 4, 12, 12], ORANGE)], 16.0);
-    for task in &words.waiting {
-        let id = format!("{TASK}{}", task.id);
-        let text = literal(&task.text);
-        let square = Some(square());
-        menu.append(&IconMenuItem::with_id(app, id, text, true, square, None::<&str>)?)?;
+    let add = |line: TrayLine, text: &str| {
+        menu.append(&MenuItem::with_id(app, id(line), literal(text), true, None::<&str>)?)
+    };
+    let end_group = || menu.append(&PredefinedMenuItem::separator(app)?);
+    if words.waiting.is_empty() {
+        add(TrayLine::Open, &words.open)?;
+    } else {
+        add(TrayLine::Open, &format!("{} ({})", words.open, words.waiting))?;
     }
-    if !words.waiting.is_empty() {
-        menu.append(&line()?)?;
+    add(TrayLine::NewTask, &words.new_task)?;
+    end_group()?;
+    for plan in &words.plans {
+        add(TrayLine::Ais, &format!("{}: {}", plan.name, plan.words))?;
     }
-    menu.append(&item("open", &words.open)?)?;
-    menu.append(&item("new", &words.new_task)?)?;
-    menu.append(&line()?)?;
+    if !words.plans.is_empty() {
+        end_group()?;
+    }
     if !words.update.is_empty() {
-        menu.append(&item("update", &words.update)?)?;
+        add(TrayLine::Update, &words.update)?;
     }
-    menu.append(&item("quit", &words.quit)?)?;
+    add(TrayLine::Quit, &words.quit)?;
     Ok(menu)
 }
 
-/// In a menu of Windows, an "&" alone underlines the next letter.
+/// In a menu of the system, an "&" alone underlines the next letter.
 fn literal(text: &str) -> String {
     text.replace('&', "&&")
 }

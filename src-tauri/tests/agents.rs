@@ -15,7 +15,7 @@ use lacrax_lib::{
 use serde_json::Value;
 use std::{
     fs,
-    path::PathBuf,
+    path::{Path, PathBuf},
     thread::sleep,
     time::{Duration, Instant},
 };
@@ -57,9 +57,13 @@ fn folder(m: &Bench, id: &str) -> PathBuf {
     m.dir.join("home/agents").join(id)
 }
 
-fn ask(m: &Bench, id: &str, text: &str) -> Task {
-    let p = Prompt { agent: id.into(), ..prompt(Ai::Claude, text) };
+fn ask_with(m: &Bench, ai: Ai, id: &str, text: &str) -> Task {
+    let p = Prompt { agent: id.into(), ..prompt(ai, text) };
     m.engine.create(&m.project, p).unwrap()
+}
+
+fn ask(m: &Bench, id: &str, text: &str) -> Task {
+    ask_with(m, Ai::Claude, id, text)
 }
 
 /// What the agent of a task says that it was told to be.
@@ -79,6 +83,8 @@ fn an_agent_is_built_by_talking_and_exists_when_the_person_says_yes() {
         // Until then there is nothing of it on disk, and it takes no tasks.
         let a = agent(&m, &id);
         assert!(a.is_draft && a.is_waiting && !folder(&m, &id).exists());
+        // It starts working with whoever put it together.
+        assert_eq!(a.ai, ai);
         let p = Prompt { agent: id.clone(), ..prompt(Ai::Claude, "who") };
         assert_eq!(m.engine.create(&m.project, p).unwrap_err().reason, Reason::AgentDraft);
         let kinds: Vec<_> = page.pieces.iter().map(|p| p.kind).collect();
@@ -279,23 +285,147 @@ fn a_plugin_of_the_person_is_looked_at_before_it_is_an_agent() {
         (agent(&m, &id).name, agent(&m, &id).about),
         ("seo".into(), "Finds what to fix.".into())
     );
+    // It works with the AI that there is: without Claude Code, with the other one.
+    assert_eq!(agent(&m, &id).ai, Ai::Claude);
+    let mut settings = m.engine.db().settings();
+    settings.claude = m.dir.join("gone.exe").display().to_string();
+    m.engine.db().set_data("settings", &settings).unwrap();
+    let id = m.engine.bring_agent(&theirs).unwrap();
+    assert_eq!(agent(&m, &id).ai, Ai::Codex);
     write("commands/run.md", "!`rm all`");
     assert_eq!(m.engine.bring_agent(&theirs).unwrap_err().detail, "commands/run.md");
 }
 
 #[test]
-fn an_agent_works_only_with_claude_and_never_without_permissions() {
+fn an_agent_works_with_the_ai_it_was_told_and_never_without_permissions() {
     let m = bench(4);
     let id = mara(&m);
-    let p = Prompt { agent: id.clone(), ..prompt(Ai::Codex, "who") };
-    assert_eq!(m.engine.create(&m.project, p).unwrap_err().reason, Reason::AgentNeedsClaude);
-    let off = m.engine.set_agent_options(&id, "opus", "", "bypassPermissions").unwrap_err();
+    let set = |ai: Ai, model: &str, how: &str| m.engine.set_agent_options(&id, ai, model, "", how);
+    let off = set(Ai::Claude, "opus", "bypassPermissions").unwrap_err();
     assert_eq!(off.reason, Reason::PermissionMode);
-    m.engine.set_agent_options(&id, "haiku", "", "plan").unwrap();
-    assert_eq!((agent(&m, &id).model, agent(&m, &id).permissions), ("haiku".into(), "plan".into()));
+    set(Ai::Codex, "gpt-small", "plan").unwrap();
+    let a = agent(&m, &id);
+    assert_eq!((a.ai, a.model.as_str(), a.permissions.as_str()), (Ai::Codex, "gpt-small", "plan"));
     // What it asks for waits for the person, as with anybody else.
-    let t = m.wait_for(&ask(&m, &id, "permission rm all").id, Status::Permission);
-    assert_eq!(t.agent, id);
+    for ai in Ai::ALL {
+        let t = m.wait_for(&ask_with(&m, ai, &id, "permission rm all").id, Status::Permission);
+        assert_eq!((t.agent.as_str(), t.ai), (id.as_str(), ai));
+    }
+}
+
+#[test]
+fn with_codex_an_agent_brings_its_instructions_its_skills_and_its_servers() {
+    let m = bench(4);
+    let id = mara(&m);
+    let servers = r#"{"mcpServers": {"shop": {"command": "node", "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/shop.mjs"]},
+        "web": {"type": "http", "url": "https://example.com", "headers": {"X-Who": "me"}}}}"#;
+    fs::write(folder(&m, &id).join(".mcp.json"), servers).unwrap();
+    say_yes(&m, &id);
+    let t = ask_with(&m, Ai::Codex, &id, "who are you");
+    let told = who(&m, &t);
+    // As the app does: the folder of the tests has two names on a Mac.
+    let home = lacrax_lib::common::make_home(m.dir.join("home"));
+    let crew = home.join("crew").join(&t.id);
+    let slashed = |p: &Path| p.to_string_lossy().replace('\\', "/");
+    let rules = told["rules"].as_str().unwrap();
+    assert!(rules.starts_with("You are Mara,") && rules.contains("One idea per text."), "{rules}");
+    assert!(rules.contains(&slashed(&crew.join("skills/post/SKILL.md"))), "{rules}");
+    // How asking works goes before: what the person wrote cannot change it.
+    assert!(told["general"].as_str().unwrap().contains("Permissions work on their own here"));
+    assert!(!rules.contains("Permissions work on their own here"), "{rules}");
+    // Only its skills: what acts by itself is not for Codex to find.
+    let root = told["roots"][0].as_str().unwrap();
+    assert_eq!(
+        (slashed(Path::new(root)), &told["roots"][1]),
+        (slashed(&crew.join("skills")), &Value::Null)
+    );
+    assert!(told["config"]["hooks"].is_null(), "{told}");
+    // The person has another one called like that: neither takes the place of the other.
+    let all = &told["config"]["mcp_servers"];
+    assert!(all["shop"]["command"].is_null(), "{all}");
+    let (shop, web) = (&all["agent-shop"], &all["agent-web"]);
+    assert_eq!(shop["args"][0].as_str().unwrap(), slashed(&crew.join("scripts/shop.mjs")));
+    assert_eq!(
+        (&web["url"], &web["http_headers"]["X-Who"]),
+        (&"https://example.com".into(), &"me".into())
+    );
+    for (name, server) in all.as_object().unwrap() {
+        assert_eq!(server["default_tools_approval_mode"], "prompt", "{name}");
+    }
+    // As with Claude, it goes on as it began.
+    fs::write(folder(&m, &id).join("instructions.md"), "Something new.").unwrap();
+    m.engine.send(&t.id, prompt(Ai::Codex, "who are you now")).unwrap();
+    assert_eq!(who(&m, &t), told);
+}
+
+#[test]
+fn a_task_of_codex_without_an_agent_has_nothing_of_one() {
+    let m = bench(4);
+    let t = m.engine.create(&m.project, prompt(Ai::Codex, "who are you")).unwrap();
+    let told = who(&m, &t);
+    assert!(told["roots"].is_null() && told["rules"] == "", "{told}");
+    assert!(told["general"].as_str().unwrap().contains("Permissions work on their own here"));
+    assert_eq!(told["config"]["mcp_servers"].as_object().unwrap().len(), 1);
+}
+
+#[test]
+#[cfg(windows)]
+fn with_codex_only_the_skills_of_its_own_agent_are_read_without_asking() {
+    let m = bench(8);
+    let id = mara(&m);
+    let agents = m.dir.join("home/crew");
+    let begin = |text: &str| {
+        let t = ask_with(&m, Ai::Codex, &id, text);
+        m.wait_for(&t.id, Status::Review);
+        t
+    };
+    let (t, other) = (begin("who"), begin("who"));
+    let send = |text: &str, how: &str| {
+        let p = Prompt { permissions: how.into(), ..prompt(Ai::Codex, text) };
+        m.engine.send(&t.id, p).unwrap();
+    };
+    let own = agents.join(&t.id);
+    let read = |file: &Path| format!("permission Get-Content '{}'", file.display());
+    for how in ["default", "acceptEdits", "plan"] {
+        send(&read(&own.join("skills/post/SKILL.md")), how);
+        m.wait_for(&t.id, Status::Review);
+    }
+    // It is told as what it is.
+    let told = m.engine.conversation(&t.id).unwrap();
+    let last = told.iter().rfind(|x| x.verb.is_some()).unwrap();
+    let read_it = (Some(lacrax_lib::ai::Verb::Read), "skills/post/SKILL.md");
+    assert_eq!((last.verb, last.text.as_str()), read_it);
+    let post = own.join("skills/post/SKILL.md").display().to_string();
+    for text in [
+        // The rest of the agent, those of another task, and the agent itself.
+        read(&own.join("hooks/hooks.json")),
+        read(&agents.join(&other.id).join("skills/post/SKILL.md")),
+        read(&folder(&m, &id).join("skills/post/SKILL.md")),
+        // More than reading.
+        format!("permission git diff '{post}' README.md"),
+        format!("edit {post}"),
+    ] {
+        send(&text, "acceptEdits");
+        let asks = m.wait_for(&t.id, Status::Permission);
+        m.engine.answer(&t.id, &Bench::id(&asks), false, None, false).unwrap();
+        m.wait_for(&t.id, Status::Review);
+    }
+}
+
+#[test]
+#[cfg(windows)]
+fn what_a_link_inside_of_its_skills_leads_to_is_asked_for() {
+    let m = bench(4);
+    let id = mara(&m);
+    let t = ask_with(&m, Ai::Codex, &id, "who");
+    m.wait_for(&t.id, Status::Review);
+    fs::write(m.dir.join("secret.txt"), "x").unwrap();
+    let link = m.dir.join("home/crew").join(&t.id).join("skills/out");
+    let text = format!("linked {} {}", link.display(), m.dir.display());
+    m.engine.send(&t.id, prompt(Ai::Codex, &text)).unwrap();
+    m.wait_for(&t.id, Status::Permission);
+    // Before the folder of the test goes away, with everything behind the link.
+    fs::remove_dir(link).unwrap();
 }
 
 #[test]

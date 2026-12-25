@@ -1,6 +1,6 @@
-import type { Agent, AppState, Piece, PieceKind, Prompt, Task } from '@lacrax/lib/api';
+import type { Agent, Ai, AppState, Piece, PieceKind, Prompt, Task } from '@lacrax/lib/api';
 import type { T } from '@lacrax/lib/i18n';
-import { type AiInfo, aiNames, canWork } from './ais';
+import { type AiInfo, aiNames, canWork, firstChoice } from './ais';
 
 // How the settings call what was explained once, and the invitation that was put away.
 export const EXPLAINED = 'agents';
@@ -18,20 +18,43 @@ export const whoDoes = (
 // Those that can be asked for something, in the order they were created.
 export const crewOf = (agents: Agent[]) => agents.filter((a) => !a.is_draft && !a.is_gone);
 
-// Lacrax invites to build the first one. Only Claude can be one of them, so it has to be here.
+// Lacrax invites to build the first one, if there is an AI that can be it.
 export const invitesToAgents = (app: Pick<AppState, 'agents' | 'settings'> & { ais: AiInfo[] }) =>
-  !app.agents.length &&
-  !app.settings.seen.includes(INVITATION) &&
-  app.ais.some((ai) => ai.id === 'claude' && canWork(ai));
+  !app.agents.length && !app.settings.seen.includes(INVITATION) && app.ais.some(canWork);
 
-// A new task for that agent, the way it works. What was written stays.
-export const askedOf = <D extends { prompt: Prompt }>(draft: D, agent: Agent): D => {
-  const { id, model, effort, permissions } = agent;
-  return {
-    ...draft,
-    prompt: { ...draft.prompt, ai: 'claude', agent: id, model, effort, permissions },
-  };
+// A new task for that agent, the way it works or with the AI there is. What was written stays.
+export const askedOf = <D extends { prompt: Prompt }>(
+  t: T,
+  ais: AiInfo[],
+  draft: D,
+  agent: Agent,
+): D => {
+  const { id, permissions } = agent;
+  const choice = firstChoice(t, ais, agent);
+  return { ...draft, prompt: { ...draft.prompt, ...choice, agent: id, permissions } };
 };
+
+// They are plugins of Claude Code: another AI does not run everything that is in them.
+const LEFT_OUT: Record<Ai, PieceKind[]> = { claude: [], codex: ['hook', 'helper'] };
+
+// One that the person turned off does not run with anybody.
+export const isLeftOut = (ai: Ai, { kind, is_on }: Piece) => is_on && LEFT_OUT[ai].includes(kind);
+
+// The same in words: short to choose, and whole where there is room for it.
+export function leftOut(t: T, ai: Ai, pieces: Piece[]) {
+  const kinds = new Set(pieces.filter((piece) => isLeftOut(ai, piece)).map((piece) => piece.kind));
+  const name = aiNames[ai];
+  if (kinds.has('hook') && kinds.has('helper'))
+    return {
+      short: t`Without its hooks or its helpers`,
+      whole: t`With ${name}, its hooks and its helpers do not run.`,
+    };
+  if (kinds.has('hook'))
+    return { short: t`Without its hooks`, whole: t`With ${name}, its hooks do not run.` };
+  if (kinds.has('helper'))
+    return { short: t`Without its helpers`, whole: t`With ${name}, its helpers do not run.` };
+  return undefined;
+}
 
 export const kindNames = (t: T): Record<PieceKind, string> => ({
   instructions: t`Instructions`,

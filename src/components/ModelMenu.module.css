@@ -19,7 +19,11 @@
   overflow-y: auto;
   position-anchor: --model;
   position-area: top span-right;
-  position-try-fallbacks: flip-inline;
+  /* To where there is more room: over the box of a task, and under the name of an agent. */
+  position-try:
+    most-height flip-block,
+    flip-inline,
+    flip-block flip-inline;
 }
 .choice {
   padding: 6px 10px;
@@ -30,11 +34,18 @@
 }
 .heading {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 2px 8px;
   padding: 8px 10px 4px;
   font-size: var(--text-s);
   color: var(--muted);
+}
+/* Under its name, past its sphere. */
+.heading small {
+  flex-basis: 100%;
+  padding-left: 22px;
+  font-size: inherit;
 }
 .setting {
   display: flex;

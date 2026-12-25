@@ -11,7 +11,7 @@ import { explain } from '@lacrax/utils/problems';
 import { LimitMeter } from './LimitMeter';
 import styles from './AiCard.module.css';
 
-// One account: whose it is, what is left of it and what it takes to connect it.
+// One account: whose it is, how much of it is used and what it takes to connect it.
 export function AiCard({ ai }: { ai: AiInfo }) {
   const app = useApp();
   const t = useT();

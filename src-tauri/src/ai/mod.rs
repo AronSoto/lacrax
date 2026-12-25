@@ -89,6 +89,14 @@ impl Ai {
         }
     }
 
+    /// How an agent is told which skills it has. `own` are their folders, inside `place`.
+    pub fn about_skills(self, plugin: &str, own: &[&str], place: &str) -> String {
+        match self {
+            Self::Claude => claude::plugin::about_skills(plugin, own, place),
+            Self::Codex => codex::about_skills(plugin, own, place),
+        }
+    }
+
     pub(crate) fn on_event(self, reader: &mut EventReader, e: &Value) {
         match self {
             Self::Claude => claude::on_event(reader, e),

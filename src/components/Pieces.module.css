@@ -101,6 +101,15 @@
   .pieces nav {
     padding-left: 8px;
   }
+  /* Under its name, past its icon: next to it, there is no room for the two. */
+  .one {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+  .idle {
+    flex-basis: 100%;
+    padding: 0 0 4px 23px;
+  }
   .piece {
     padding-inline: 18px;
   }

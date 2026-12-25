@@ -69,8 +69,9 @@ fn types() -> String {
         engine::Talk,
         engine::AgentPage,
         engine::ProjectPage,
-        tray::TrayTask,
+        tray::TrayPlan,
         tray::TrayWords,
+        tray::TrayLine,
         Cue,
     ];
     let mut text = String::from(

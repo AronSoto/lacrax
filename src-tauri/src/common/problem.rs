@@ -86,7 +86,6 @@ pub enum Reason {
     AgentUnsafe,
     /// What acts by itself is not what the person approved.
     AgentChanged,
-    AgentNeedsClaude,
     ProcessClosed,
     StoppedByPerson,
     EditorMissing,

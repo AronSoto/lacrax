@@ -48,6 +48,7 @@ const MIGRATIONS: &[&str] = &[
        project text not null references projects (id), ai text not null, agent text not null default '');
      alter table tasks add column agent text not null default '';
      alter table tasks add column plugin text not null default '';",
+    "alter table agents add column ai text not null default 'claude';",
 ];
 
 fn cannot_open(path: &Path, x: rusqlite::Error) -> Problem {
@@ -223,6 +224,22 @@ mod tests {
             assert!(t.agent.is_empty() && db.plugin_of("t1").unwrap().is_empty());
             assert!(db.agents().unwrap().is_empty() && db.saved_tasks().unwrap().is_empty());
         }
+    }
+
+    #[test]
+    fn an_agent_of_before_goes_on_with_claude() {
+        let h = History::version_1(1);
+        // The version where agents were born, and only Claude could be one of them.
+        let old = h.open(&MIGRATIONS[..6]).unwrap();
+        let sql = "insert into agents (id, name, job, about, face, model, effort, permissions, is_draft, created_at)
+             values ('a1', 'Mara', 'Texts', '', 'a1', 'haiku', 'low', 'plan', 0, 1)";
+        old.0.execute(sql, []).unwrap();
+        drop(old);
+        let db = Db::open(&h.path()).unwrap();
+        assert_nothing_lost(&db);
+        let a = db.agent("a1").unwrap().unwrap();
+        assert_eq!((a.ai, a.name.as_str(), a.model.as_str()), (Ai::Claude, "Mara", "haiku"));
+        assert_eq!((a.effort.as_str(), a.permissions.as_str(), a.is_draft), ("low", "plan", false));
     }
 
     #[test]

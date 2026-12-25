@@ -38,14 +38,14 @@ const sidebar = () =>
   within(within(screen.getByRole('complementary')).getByRole('region', { name: 'Your AIs' }));
 const decision = () => within(screen.getByRole('region', { name: 'Pending decision' }));
 
-test('each AI has its place, with what is left of it', async () => {
+test('each AI has its place, with what is used of it', async () => {
   const { person, rust } = await open([task('running', { ai: 'codex' })]);
   expect(sidebar().getAllByRole('button')).toHaveLength(2);
-  await person.click(sidebar().getByRole('button', { name: /Codex.*18% left/ }));
+  await person.click(sidebar().getByRole('button', { name: /Codex.*82% used/ }));
   const card = within(screen.getByRole('article', { name: 'Codex' }));
   expect(card.getByText('ana@example.org')).toBeTruthy();
   expect(card.getByText('Free account')).toBeTruthy();
-  expect(card.getByRole('meter', { name: '30 days' }).getAttribute('aria-valuenow')).toBe('18');
+  expect(card.getByRole('meter', { name: '30 days' }).getAttribute('aria-valuenow')).toBe('82');
   const before = rust.asked('refresh_account').length;
   await person.click(card.getByRole('button', { name: 'Check now' }));
   expect(rust.asked('refresh_account').slice(before)).toEqual([{ ai: 'codex' }]);
@@ -95,7 +95,7 @@ test('who does a new task is chosen, with a model of its own', async () => {
   const who = within(dialog.getByRole('group', { name: 'Who does it' }));
   expect(who.getByRole('button', { name: /Claude/ }).getAttribute('aria-pressed')).toBe('true');
   await person.type(dialog.getByRole('textbox'), 'Fix the cart');
-  await person.click(who.getByRole('button', { name: /Codex.*18% left/ }));
+  await person.click(who.getByRole('button', { name: /Codex.*82% used/ }));
   expect(dialog.getByRole('button', { name: 'Model: GPT-6-Luna' })).toBeTruthy();
   // From the menu too, where the models go by their AI.
   const models = within(dialog.getByRole('menu', { name: 'Model' }));
@@ -121,7 +121,9 @@ test('if the AI of the settings cannot work, a new task is offered to the other'
   await person.click(screen.getByRole('button', { name: 'New task' }));
   const dialog = within(screen.getByRole('dialog', { name: 'New task' }));
   expect(dialog.getByRole('button', { name: 'Model: GPT-6-Luna' })).toBeTruthy();
-  expect(dialog.queryByRole('group', { name: 'Who does it' })).toBeNull();
+  // Next to it, only the invitation to build an agent, that can work with this one too
+  const who = within(dialog.getByRole('group', { name: 'Who does it' })).getAllByRole('button');
+  expect(who.map((x) => x.querySelector('b')!.textContent)).toEqual(['Codex', 'Create an agent']);
 });
 
 test('with only Codex, the first task can start too', async () => {

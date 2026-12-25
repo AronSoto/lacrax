@@ -7,6 +7,7 @@ mod events;
 mod permissions;
 mod reads;
 mod server;
+mod servers;
 
 pub use account::account;
 pub use bridge::run;

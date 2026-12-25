@@ -292,7 +292,7 @@ export async function open({ home, complaints }, size) {
       spawn(PROGRAM, { env: { ...process.env, LACRAX_HOME: home }, stdio: 'ignore' });
       await until('the window back', app.isOpen);
     },
-    // What its menu next to the clock does: that one is of Windows, and cannot be pressed from here
+    // What its menu next to the clock ends up doing
     quit: async () => {
       app.ask('quit').catch(() => {});
       await ended();

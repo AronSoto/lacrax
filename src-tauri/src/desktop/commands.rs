@@ -1,8 +1,8 @@
 //! What the window can ask for. `src/lib/api.ts` is its other half.
 
 use super::{
-    closing, diagnosis, notices,
-    tray::{self, TrayWords},
+    closing, diagnosis, menu, notices,
+    tray::{self, TrayLine, TrayWords},
     update::{self, Back, FoundUpdate},
     window,
 };
@@ -129,11 +129,12 @@ pub fn delete_agent(engine: Backend, agent: String) -> Res<()> {
 pub fn set_agent_options(
     engine: Backend,
     agent: String,
+    ai: Ai,
     model: String,
     effort: String,
     permissions: String,
 ) -> Res<()> {
-    engine.set_agent_options(&agent, &model, &effort, &permissions)
+    engine.set_agent_options(&agent, ai, &model, &effort, &permissions)
 }
 
 #[tauri::command(async)]
@@ -381,6 +382,31 @@ pub fn update_tray(app: AppHandle, words: TrayWords) {
     if tray::show(&app, words).is_err() && !tray::is_there(&app) {
         window::show_if_hidden(&app);
     }
+}
+
+/// What the menu next to the clock says. Nothing until the window has written it.
+#[tauri::command(async)]
+pub fn tray_words(app: AppHandle) -> Option<TrayWords> {
+    tray::words(&app)
+}
+
+/// The menu is painted, and measures this.
+#[tauri::command]
+pub fn fit_tray_menu(app: AppHandle, height: f64) {
+    menu::fit(&app, height);
+}
+
+#[tauri::command]
+pub fn close_tray_menu(app: AppHandle) {
+    menu::close(&app);
+}
+
+/// A line of the menu next to the clock.
+#[tauri::command]
+pub fn press_tray(app: AppHandle, line: TrayLine) {
+    // Before the menu goes: the window that comes next takes its place in front.
+    tray::press(&app, line);
+    menu::close(&app);
 }
 
 /// Closes the window and nothing else, whatever the settings say.

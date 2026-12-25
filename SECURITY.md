@@ -22,9 +22,9 @@ Lacrax's promise in one line: **an agent does nothing that asks for permission u
 - Work of an agent that reaches your folder without you pressing Merge, or that writes over something of yours there.
 - Something of a task that reaches GitHub without you pressing Create PR or Upload, or that is not what the window showed before you pressed it.
 
-What Claude Code or Codex allows through its own settings, without asking, does not go through Lacrax. Codex is told to ask every time, and Lacrax answers in your place only the commands that plainly read files of the copy. The plugins and apps of Codex are off in the tasks of Lacrax, because some run code without asking.
+What Claude Code or Codex allows through its own settings, without asking, does not go through Lacrax. Codex is told to ask every time, also for the tools that you let pass in your own Codex, and Lacrax answers in your place only the commands that plainly read files of the copy or the skills of the agent that does the task. The plugins and apps of Codex are off in the tasks of Lacrax, because some run code without asking.
 
-The agents you put together are plugins of Claude Code. The AI that builds one has no tools: it answers with a proposal, and Lacrax writes its files only after you press Create it or Apply. Their skills cannot carry anything that grants tools or runs commands. Hooks and servers do run on their own, so you see what they run before saying yes, and if a file of theirs changes, that agent takes no more tasks until you approve it again. Approve one as you would a program: a hook that runs the tests of a project also runs what an agent wrote in them.
+The agents you put together are plugins of Claude Code, and they work with Codex too: there they bring their instructions, their skills and their servers, and their hooks and helpers do not run. The AI that builds one has no tools: it answers with a proposal, and Lacrax writes its files only after you press Create it or Apply. Their skills cannot carry anything that grants tools or runs commands. Hooks and servers do run on their own, so you see what they run before saying yes, and if a file of theirs changes, that agent takes no more tasks until you approve it again. Approve one as you would a program: a hook that runs the tests of a project also runs what an agent wrote in them.
 
 ## Your data
 

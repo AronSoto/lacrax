@@ -8,7 +8,7 @@ use crate::{
 use rusqlite::{OptionalExtension, Params, Row, params};
 use serde_json::json;
 
-const AGENT_COLUMNS: &str = "id, name, job, about, face, model, effort, permissions, is_draft, is_gone, approved, hooks_off, proposal, problem, \
+const AGENT_COLUMNS: &str = "id, name, job, about, face, model, effort, permissions, is_draft, is_gone, approved, hooks_off, proposal, problem, ai, \
 (select ai from agent_turns where agent = agents.id and closed = 0 limit 1)";
 
 fn read_agent(r: &Row) -> rusqlite::Result<Agent> {
@@ -16,13 +16,14 @@ fn read_agent(r: &Row) -> rusqlite::Result<Agent> {
     let proposal: Option<Proposal> = serde_json::from_str(&json(12)?).unwrap_or_default();
     let problem: Option<Problem> = serde_json::from_str(&json(13)?).unwrap_or_default();
     let is_draft: bool = r.get(8)?;
-    let builder = r.get::<_, Option<String>>(14)?.map(|ai| Ai::from_text(&ai).unwrap_or_default());
+    let builder = r.get::<_, Option<String>>(15)?.map(|ai| Ai::from_text(&ai).unwrap_or_default());
     Ok(Agent {
         id: r.get(0)?,
         name: r.get(1)?,
         job: r.get(2)?,
         about: r.get(3)?,
         face: r.get(4)?,
+        ai: Ai::from_text(&json(14)?).unwrap_or_default(),
         model: r.get(5)?,
         effort: r.get(6)?,
         permissions: r.get(7)?,
@@ -69,8 +70,8 @@ impl Db {
 
     pub fn create_agent(&self, a: &Agent, now: i64) -> Res<()> {
         self.change(
-            "insert into agents (id, name, job, about, face, model, effort, permissions, created_at) values (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
-            params![a.id, a.name, a.job, a.about, a.face, a.model, a.effort, a.permissions, now],
+            "insert into agents (id, name, job, about, face, ai, model, effort, permissions, created_at) values (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+            params![a.id, a.name, a.job, a.about, a.face, a.ai.as_str(), a.model, a.effort, a.permissions, now],
         )
     }
 
@@ -108,10 +109,17 @@ impl Db {
         )
     }
 
-    pub fn set_agent_options(&self, id: &str, model: &str, effort: &str, how: &str) -> Res<()> {
+    pub fn set_agent_options(
+        &self,
+        id: &str,
+        ai: Ai,
+        model: &str,
+        effort: &str,
+        how: &str,
+    ) -> Res<()> {
         self.change(
-            "update agents set model = ?2, effort = ?3, permissions = ?4 where id = ?1",
-            [id, model, effort, how],
+            "update agents set ai = ?2, model = ?3, effort = ?4, permissions = ?5 where id = ?1",
+            [id, ai.as_str(), model, effort, how],
         )
     }
 

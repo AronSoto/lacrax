@@ -169,6 +169,7 @@ export const agent = (change: Partial<Agent> = {}): Agent => ({
   job: 'Texts',
   about: 'She writes the texts of the shop.',
   face: 'mara',
+  ai: 'claude',
   model: 'opus',
   effort: '',
   permissions: 'default',

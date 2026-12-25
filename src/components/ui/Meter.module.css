@@ -9,6 +9,6 @@
   background: var(--muted);
   transition: width 300ms;
 }
-.low > div {
+.high > div {
   background: var(--amber);
 }

@@ -23,6 +23,7 @@ import type {
   PullTarget,
   Settings,
   Task,
+  TrayLine,
   TrayWords,
 } from './backend';
 
@@ -47,8 +48,8 @@ export const api = {
     invoke<void>('approve_agent', { agent, proposal, seen }),
   discardProposal: (agent: string) => invoke<void>('discard_proposal', { agent }),
   deleteAgent: (agent: string) => invoke<void>('delete_agent', { agent }),
-  setAgentOptions: (agent: string, model: string, effort: string, permissions: string) =>
-    invoke<void>('set_agent_options', { agent, model, effort, permissions }),
+  setAgentOptions: (agent: string, ai: Ai, model: string, effort: string, permissions: string) =>
+    invoke<void>('set_agent_options', { agent, ai, model, effort, permissions }),
   turnHook: (agent: string, hook: string, on: boolean) =>
     invoke<void>('turn_hook', { agent, hook, on }),
   openAgentFile: (agent: string, file: string) => invoke<void>('open_agent_file', { agent, file }),
@@ -94,6 +95,10 @@ export const api = {
   installUpdate: (task: string) => invoke<void>('install_update', { task }),
   dismissNews: () => invoke<void>('dismiss_news'),
   updateTray: (words: TrayWords) => invoke<void>('update_tray', { words }),
+  trayWords: () => invoke<TrayWords | null>('tray_words'),
+  fitTrayMenu: (height: number) => invoke<void>('fit_tray_menu', { height }),
+  closeTrayMenu: () => invoke<void>('close_tray_menu'),
+  pressTray: (line: TrayLine) => invoke<void>('press_tray', { line }),
   stayOpen: () => invoke<void>('stay_open'),
   quit: () => invoke<void>('quit'),
   diagnosis: () => invoke<string>('diagnosis'),

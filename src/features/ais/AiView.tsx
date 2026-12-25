@@ -8,14 +8,14 @@ import { modelLabel } from '@lacrax/utils/tasks';
 import { AiCard } from './AiCard';
 import styles from './AiView.module.css';
 
-// The accounts the agents work with: what is left in each, and how their models do.
+// The accounts the agents work with: what is used of each, and how their models do.
 export function AiView() {
   const app = useApp();
   const t = useT();
   return (
     <section className={styles.ais} aria-labelledby="ais">
       <h1 id="ais">{t`Your AIs`}</h1>
-      <p className="muted">{t`The accounts your agents work with, and what is left in each one.`}</p>
+      <p className="muted">{t`The accounts your agents work with, and how much of each one you have used.`}</p>
       <div className={styles.cards}>
         {app.ais.map((ai) => (
           <AiCard key={ai.id} ai={ai} />

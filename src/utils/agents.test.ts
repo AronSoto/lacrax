@@ -1,7 +1,7 @@
 import { verbaly } from 'verbaly/app';
 import { expect, test } from 'vitest';
 import { agent, emptyPrompt, piece } from '@lacrax/test/backend';
-import { agentName, askedOf, guideOf, nearChanges, whenRuns, whoDoes } from './agents';
+import { agentName, askedOf, guideOf, leftOut, nearChanges, whenRuns, whoDoes } from './agents';
 
 const { t } = verbaly;
 
@@ -15,7 +15,7 @@ test('a task says who does it, also when that agent is gone', () => {
 
 test('a task for an agent is done its way, with what was already written', () => {
   const mara = agent({ model: 'haiku', permissions: 'plan' });
-  const { prompt } = askedOf({ prompt: { ...emptyPrompt, ai: 'codex', text: 'Hi' } }, mara);
+  const { prompt } = askedOf(t, [], { prompt: { ...emptyPrompt, ai: 'codex', text: 'Hi' } }, mara);
   expect(prompt).toMatchObject({
     ai: 'claude',
     agent: 'mara',
@@ -23,6 +23,16 @@ test('a task for an agent is done its way, with what was already written', () =>
     permissions: 'plan',
   });
   expect(prompt.text).toBe('Hi');
+});
+
+test('what an AI leaves out of an agent is only what is there and is on', () => {
+  const [hook, helper] = [piece({ kind: 'hook' }), piece({ kind: 'helper' })];
+  const said = (...pieces: Parameters<typeof leftOut>[2]) => leftOut(t, 'codex', pieces)?.whole;
+  expect(leftOut(t, 'claude', [hook, helper])).toBeUndefined();
+  expect(said(hook, helper)).toBe('With Codex, its hooks and its helpers do not run.');
+  expect(said(piece(), hook)).toBe('With Codex, its hooks do not run.');
+  expect(said({ ...hook, is_on: false }, helper)).toBe('With Codex, its helpers do not run.');
+  expect(said(piece(), { ...hook, is_on: false })).toBeUndefined();
 });
 
 test('a hook says when it runs, and one that nobody knows says its name', () => {

@@ -5,6 +5,7 @@ pub mod commands;
 #[cfg(test)]
 mod contract;
 mod diagnosis;
+pub mod menu;
 #[cfg_attr(target_os = "linux", path = "notices_linux.rs")]
 #[cfg_attr(target_os = "macos", path = "notices_macos.rs")]
 pub mod notices;
@@ -36,6 +37,8 @@ pub enum Cue {
     /// The person pressed the icon next to the clock.
     Open,
     NewTask,
+    /// The accounts, with what is used of each plan.
+    Ais,
     /// Restart with the version that is ready.
     Update,
     /// The person wants to quit, with agents at work: they stop, and it is asked first.

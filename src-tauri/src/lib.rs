@@ -9,7 +9,7 @@ pub mod git;
 pub mod github;
 
 use common::{Problem, Reason, Res};
-use desktop::{closing, commands, notices, tray, update, window};
+use desktop::{closing, commands, menu, notices, tray, update, window};
 use engine::{Engine, Event};
 use std::{path::PathBuf, sync::Arc, thread, time::Duration};
 use tauri::{Emitter, Manager};
@@ -92,6 +92,7 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(update::FoundUpdate::default())
         .manage(tray::Tray::default())
+        .manage(menu::Menu::default())
         .setup(|app| start(app))
         .invoke_handler(tauri::generate_handler![
             commands::load_state,
@@ -150,6 +151,10 @@ pub fn run() {
             commands::dismiss_news,
             commands::notify,
             commands::update_tray,
+            commands::tray_words,
+            commands::fit_tray_menu,
+            commands::close_tray_menu,
+            commands::press_tray,
             commands::stay_open,
             commands::quit,
             commands::install_update

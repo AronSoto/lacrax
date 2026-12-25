@@ -344,14 +344,16 @@ impl Reader {
         Some(all)
     }
 
-    fn reads(&self, words: &[Token], place: &dyn Fn(&str) -> bool) -> bool {
+    fn reads(&self, words: &[Token], place: &dyn Fn(Takes, &str) -> bool) -> bool {
         let fits = |takes: Takes, text: &str| match takes {
             Text => true,
-            Place => place(text),
+            Place => place(takes, text),
             Revision => match text.split_once(':') {
                 // One letter is a drive, and that is a place.
-                Some((commit, path)) if commit.len() > 1 => place(commit) && place(path),
-                _ => place(text),
+                Some((commit, path)) if commit.len() > 1 => {
+                    place(takes, commit) && place(takes, path)
+                }
+                _ => place(takes, text),
             },
             Number => text.chars().all(|c| c.is_ascii_digit()),
             Name => text.chars().all(|c| c.is_ascii_alphanumeric()),
@@ -400,21 +402,44 @@ pub fn is_inside(copy: &Path, from: &Path, path: &str) -> bool {
     real.zip(copy.canonicalize().ok()).is_some_and(|(real, copy)| real.starts_with(copy))
 }
 
-/// True for a command line that does nothing but read files of the copy.
-pub fn only_reads(line: &str, from: &Path, copy: &Path, with_git: bool) -> bool {
+/// What a task can read without asking: its copy and, with an agent, the skills it was given.
+pub struct Reach<'a> {
+    pub copy: &'a Path,
+    /// By its real name when the turn began.
+    pub skills: Option<PathBuf>,
+    /// Where the command would run.
+    pub from: &'a Path,
+}
+
+impl Reach<'_> {
+    fn has(&self, takes: Takes, path: &str) -> bool {
+        // Never for git: given a file that is not of the copy, it looks at other repositories.
+        let skills = self.skills.as_deref().filter(|_| takes == Place);
+        // Changed for a link, what it leads to is not what the person gave it.
+        let skills = skills.filter(|s| s.canonicalize().is_ok_and(|real| real == *s));
+        // PowerShell takes "[" as a pattern, which could be hiding a link.
+        !path.contains('[')
+            && std::iter::once(self.copy)
+                .chain(skills)
+                .any(|folder| is_inside(folder, self.from, path))
+    }
+}
+
+/// True for a command line that does nothing but read files that the task has.
+pub fn only_reads(line: &str, reach: &Reach, with_git: bool) -> bool {
     // A shell that the agent could have left in its copy is not the one of Windows.
-    let is_own = |words: Vec<String>| words.first().is_none_or(|p| is_inside(copy, from, p));
-    script(line).is_some_and(|s| is_plain_read(&s, from, copy, with_git))
+    let is_own =
+        |words: Vec<String>| words.first().is_none_or(|p| is_inside(reach.copy, reach.from, p));
+    script(line).is_some_and(|s| is_plain_read(&s, reach, with_git))
         && !split(line).is_none_or(is_own)
 }
 
-fn is_plain_read(script: &str, from: &Path, copy: &Path, with_git: bool) -> bool {
-    if !is_inside(copy, from, ".") {
+fn is_plain_read(script: &str, reach: &Reach, with_git: bool) -> bool {
+    if !is_inside(reach.copy, reach.from, ".") {
         return false;
     }
     let Some(all) = tokens(script) else { return false };
-    // PowerShell takes "[" as a pattern, which could be hiding a link.
-    let place = |path: &str| !path.contains('[') && is_inside(copy, from, path);
+    let place = |takes: Takes, path: &str| reach.has(takes, path);
     all.split(|t| *t == Token::End).all(|statement| {
         let mut commands = statement.split(|t| *t == Token::Pipe).enumerate();
         commands.all(|(i, command)| {
@@ -447,10 +472,13 @@ fn reader_of(
 }
 
 /// What it only looks at, by its words alone: its copy may be gone. Empty when it is a command.
-pub fn looked_at(line: &str, from: &str, copy: &str) -> Vec<(Verb, String)> {
+pub fn looked_at(line: &str, from: &str, copy: &str, agent: &str) -> Vec<(Verb, String)> {
     let all = script(line).and_then(|s| tokens(&s)).unwrap_or_default();
-    let name = |path: &str| name_inside(copy, from, path);
-    let place = |path: &str| name(path).is_some();
+    let of_a_skill = |path: &str| {
+        name_inside(agent, from, path).filter(|n| !agent.is_empty() && n.starts_with("skills/"))
+    };
+    let name = |path: &str| name_inside(copy, from, path).or_else(|| of_a_skill(path));
+    let place = |_: Takes, path: &str| name(path).is_some();
     let look = |statement: &[Token]| {
         let mut commands = statement.split(|t| *t == Token::Pipe);
         let (reader, rest) = reader_of(commands.next()?, true, false)?;
@@ -524,7 +552,11 @@ mod tests {
     }
 
     fn reads(script: &str, from: &Path, copy: &Path) -> bool {
-        is_plain_read(script, from, copy, true)
+        is_plain_read(script, &Reach { copy, skills: None, from }, true)
+    }
+
+    fn alone(line: &str, copy: &Path) -> bool {
+        only_reads(line, &Reach { copy, skills: None, from: copy }, true)
     }
 
     #[test]
@@ -535,7 +567,7 @@ mod tests {
         for shell in [shell, SHELL, "/bin/bash"] {
             let line = format!("{shell} -Command 'rg --files'");
             assert_eq!(script(&line), None, "{shell}");
-            assert!(!only_reads(&line, &copy, &copy, true), "{shell}");
+            assert!(!alone(&line, &copy), "{shell}");
         }
     }
 
@@ -693,10 +725,76 @@ mod tests {
     }
 
     #[test]
+    fn with_an_agent_its_skills_are_read_too_and_nothing_next_to_them() {
+        let (place, copy) = copy();
+        let crew = place.join("crew");
+        let skills = crew.join("skills");
+        fs::create_dir_all(skills.join("post")).unwrap();
+        fs::create_dir_all(crew.join("hooks")).unwrap();
+        fs::write(skills.join("post/SKILL.md"), "").unwrap();
+        let of = |path: &str| crew.join(path).display().to_string();
+        let reads_from = |from: &Path, skills: Option<PathBuf>, script: &str| {
+            let skills = skills.and_then(|s| s.canonicalize().ok());
+            is_plain_read(script, &Reach { copy: &copy, skills, from }, true)
+        };
+        let reads = |script: &str| reads_from(&copy, Some(skills.clone()), script);
+        let (post, all) = (of("skills/post/SKILL.md"), of("skills"));
+        for s in [
+            format!("Get-Content -Raw -LiteralPath '{post}'"),
+            format!("Get-Content '{post}'; Get-Content src/cart.ts"),
+            format!("Get-ChildItem -Recurse '{all}'"),
+            format!("rg --files '{all}'"),
+            format!("Select-String -Path '{post}' -Pattern title"),
+        ] {
+            assert!(reads(&s), "{s}");
+            assert!(!reads_from(&copy, None, &s), "a task without an agent: {s}");
+        }
+        for path in ["", "hooks", "instructions.md", "skills/../hooks", "skills.old/a.md", "skill*"]
+        {
+            assert!(!reads(&format!("Get-ChildItem '{}'", of(path))), "{path}");
+        }
+        for s in [
+            format!("Set-Content '{post}' x"),
+            format!("Get-Content '{post}' | Out-File a.md"),
+            // It looks for a repository above, and what it runs there nobody saw.
+            format!("git status '{all}'"),
+            format!("git diff '{post}' src/cart.ts"),
+            format!("git show 'HEAD:{post}'"),
+        ] {
+            assert!(!reads(&s), "{s}");
+        }
+        assert!(!reads_from(&skills, Some(skills.clone()), "rg --files"), "from outside its copy");
+        assert!(!reads_from(&copy, Some(crew.join("gone")), &format!("rg --files '{all}'")));
+    }
+
+    #[test]
+    #[cfg(windows)]
+    fn skills_that_became_a_link_are_no_longer_those_it_was_given() {
+        let (place, copy) = copy();
+        let skills = place.join("crew/skills");
+        fs::create_dir_all(&skills).unwrap();
+        let reach = Reach { copy: &copy, skills: skills.canonicalize().ok(), from: &copy };
+        let secret = format!("Get-Content '{}'", skills.join("secret.txt").display());
+        assert!(is_plain_read(&secret, &reach, true), "a file that is not there yet");
+        fs::remove_dir(&skills).unwrap();
+        let link = skills.display().to_string().replace('/', "\\");
+        let mut make = std::process::Command::new("cmd");
+        make.args(["/c", "mklink", "/J", &link]).arg(&*place);
+        assert!(make.output().unwrap().status.success());
+        assert!(!is_plain_read(&secret, &reach, true), "it reads whatever the link leads to");
+        fs::remove_dir(&skills).unwrap();
+    }
+
+    #[test]
     #[cfg(windows)]
     fn a_reading_is_told_by_its_files_also_when_its_copy_is_gone() {
         let told = |script: &str| {
-            looked_at(&format!("{SHELL} -Command \"{script}\""), r"C:\gone\src", r"C:\gone")
+            looked_at(
+                &format!("{SHELL} -Command \"{script}\""),
+                r"C:\gone\src",
+                r"C:\gone",
+                r"C:\crew",
+            )
         };
         let read = |name: &str| (Verb::Read, name.to_owned());
         let searched = |text: &str| (Verb::Search, text.to_owned());
@@ -706,6 +804,8 @@ mod tests {
             ("cat a.ts, b.ts | Select-Object -First 5", vec![read("src/a.ts"), read("src/b.ts")]),
             ("Write-Output '--- cart'; Get-Content cart.ts", vec![read("src/cart.ts")]),
             ("Get-Content app/[id].ts", vec![]),
+            (r"Get-Content C:\crew\skills\post\SKILL.md", vec![read("skills/post/SKILL.md")]),
+            (r"Get-Content C:\crew\hooks\hooks.json", vec![]),
             ("Get-Content *.ts", vec![searched("Get-Content *.ts")]),
             ("rg -n 'total|sum' .", vec![searched("rg -n 'total|sum' .")]),
             (
@@ -723,16 +823,16 @@ mod tests {
         ] {
             assert_eq!(told(script), expected, "{script}");
         }
-        assert_eq!(looked_at("./powershell.exe -Command 'rg x'", r"C:\gone", r"C:\gone"), []);
+        assert_eq!(looked_at("./powershell.exe -Command 'rg x'", r"C:\gone", r"C:\gone", ""), []);
     }
 
     #[test]
     fn a_shell_that_comes_from_the_copy_is_not_trusted() {
         let (_place, copy) = copy();
         let of_the_system = format!("{SHELL} -Command 'rg --files'");
-        assert_eq!(only_reads(&of_the_system, &copy, &copy, true), cfg!(windows));
+        assert_eq!(alone(&of_the_system, &copy), cfg!(windows));
         let own = copy.join("powershell.exe").display().to_string().replace('\\', "/");
-        assert!(!only_reads(&format!("{own} -Command 'rg --files'"), &copy, &copy, true));
-        assert!(!only_reads("powershell.exe -Command 'rg --files'", &copy, &copy, true));
+        assert!(!alone(&format!("{own} -Command 'rg --files'"), &copy));
+        assert!(!alone("powershell.exe -Command 'rg --files'", &copy));
     }
 }

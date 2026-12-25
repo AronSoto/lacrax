@@ -110,7 +110,7 @@ export function AgentDock({
         <DecisionCard
           face={
             is_draft || !last ? (
-              <Face ai="claude" seed={agent.face} size={24} />
+              <Face ai={agent.ai} seed={agent.face} size={24} />
             ) : (
               <AiOrb ai={last} size={24} />
             )
@@ -174,7 +174,7 @@ export function AgentDock({
     return (
       <Dock>
         <DecisionCard
-          face={<Face ai="claude" seed={agent.face} size={24} />}
+          face={<Face ai={agent.ai} seed={agent.face} size={24} />}
           title={t`Somebody changed by hand what runs on its own in ${name}`}
           busy={busy}
           settled={settled}

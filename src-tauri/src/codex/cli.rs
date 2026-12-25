@@ -90,6 +90,17 @@ pub fn sign_in(codex: &Path) -> Res<()> {
     opened.map_err(|e| Reason::CodexNotOpened.with(e))
 }
 
+/// How an agent is told what it knows to do: here a skill is a file to open.
+pub fn about_skills(_plugin: &str, own: &[&str], place: &str) -> String {
+    let files: Vec<_> = own.iter().map(|skill| format!("{place}/{skill}/SKILL.md")).collect();
+    format!(
+        " Your own skills are {}: when one fits what is asked, open it whole before you begin, \
+         with its whole path and on its own. A document that a skill names, or that is named \
+         below without saying where, is in the folder of that skill and not in the project.",
+        files.join(", ")
+    )
+}
+
 /// Codex leaves as soon as nobody listens to it: `helper`, a copy of Lacrax, stays with it.
 pub fn launch(codex: &Path, helper: &Path, l: &Launch) -> Res<(u32, u64)> {
     let failed = |e: std::io::Error| Reason::TaskNotPrepared.with(e);

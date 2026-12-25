@@ -17,6 +17,7 @@ pub fn on_event(r: &mut EventReader, e: &Value) {
     let (method, p) = (e["method"].as_str().unwrap_or_default(), &e["params"]);
     if method == "lacrax/opened" {
         (r.session, r.model) = (text(&p["threadId"]), text(&p["model"]));
+        r.agent = text(&p["agent"]);
         return;
     }
     // What its helpers do, each in a conversation of its own, stays out of this one.
@@ -70,7 +71,7 @@ fn start(r: &mut EventReader, item: &Value) {
     if item["type"] == "agentMessage" {
         r.partial.clear();
     }
-    for (verb, text) in actions(&r.folder, item) {
+    for (verb, text) in actions(&r.folder, &r.agent, item) {
         r.messages.push(Message {
             kind: MessageKind::Action,
             text,
@@ -118,13 +119,13 @@ fn deny(r: &mut EventReader, p: &Value) {
 }
 
 /// What an item does: nothing when it only thinks, and several things when it is of several files.
-fn actions(folder: &str, item: &Value) -> Vec<(Verb, String)> {
+fn actions(folder: &str, agent: &str, item: &Value) -> Vec<(Verb, String)> {
     let one = |verb: Verb, text: String| vec![(verb, text)];
     match item["type"].as_str().unwrap_or_default() {
         "commandExecution" => {
             let line = text(&item["command"]);
             let from = item["cwd"].as_str().unwrap_or(folder);
-            match reads::looked_at(&line, from, folder) {
+            match reads::looked_at(&line, from, folder, agent) {
                 looks if !looks.is_empty() => looks,
                 _ => one(Verb::Run, reads::script(&line).unwrap_or(line)),
             }

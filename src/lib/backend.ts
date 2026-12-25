@@ -65,6 +65,8 @@ export type Agent = {
   about: string;
   // What its face is drawn from.
   face: string;
+  // The one that does its tasks.
+  ai: Ai;
   model: string;
   effort: string;
   permissions: string;
@@ -411,7 +413,6 @@ export type Reason =
   | 'agent_invalid'
   | 'agent_unsafe'
   | 'agent_changed'
-  | 'agent_needs_claude'
   | 'process_closed'
   | 'stopped_by_person'
   | 'editor_missing'
@@ -484,20 +485,33 @@ export type ProjectPage = {
   branch: string;
 };
 
-export type TrayTask = { id: string; text: string };
+export type TrayPlan = {
+  ai: Ai;
+  name: string;
+  // From 0 to 1.
+  used: number | null;
+  words: string;
+  // "muted", "amber" or "red".
+  tone: string;
+};
 
 export type TrayWords = {
   // With the mouse on the icon.
   tip: string;
-  // The first tasks that wait for the person. With one, the icon has its piece.
-  waiting: Array<TrayTask>;
+  // "dark" or "light": that of Lacrax, which may not be the one of Windows.
+  theme: string;
+  // How many tasks wait for the person. Empty with none, and then the icon has no piece.
+  waiting: string;
   open: string;
   new_task: string;
+  plans: Array<TrayPlan>;
   // Empty: there is no new version ready to go in.
   update: string;
   quit: string;
 };
 
-export type Cue = 'open' | 'new_task' | 'update' | 'leaving' | 'stays';
+export type TrayLine = 'open' | 'new_task' | 'ais' | 'update' | 'quit';
+
+export type Cue = 'open' | 'new_task' | 'ais' | 'update' | 'leaving' | 'stays';
 // What the person is asked for: which fields come depends on the status of the task
 export type Decision = Partial<PermissionRequest & Question & Review & SpentLimit & Problem>;

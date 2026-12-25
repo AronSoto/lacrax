@@ -16,6 +16,20 @@ const row = (change: Partial<AiInfo> = {}, tasks: Task[] = []) => (
 );
 const shown = () => vi.mocked(showOrb).mock.lastCall![0];
 
+test('the bar fills with what is used, and warns when little is left', () => {
+  const resets_at = Date.now() + 3600000;
+  const at = (used: number) =>
+    row({ limits: [{ kind: 'session', scope: '', used, resets_at, days: 0 }] });
+  const { rerender } = render(at(79));
+  const bar = () => screen.getByRole('meter', { name: 'How much of Claude is used' });
+  expect(bar().getAttribute('aria-valuenow')).toBe('79');
+  expect((bar().firstElementChild as HTMLElement).style.width).toBe('79%');
+  const calm = bar().className;
+  rerender(at(80));
+  expect(screen.getByRole('button').textContent).toBe('Claude80% used');
+  expect(bar().className).not.toBe(calm);
+});
+
 test('the sphere of each AI follows its agents and its limit', () => {
   const { rerender } = render(row());
   expect(shown()).toMatchObject({ ai: 'claude', state: 'rest' });

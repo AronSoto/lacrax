@@ -16,6 +16,7 @@ const agent = (id, name, job, about) => ({
   job,
   about,
   face: id,
+  ai: 'claude',
   model: 'opus',
   effort: '',
   permissions: 'default',

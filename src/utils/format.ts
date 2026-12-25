@@ -11,15 +11,14 @@ export function formatDuration(t: T, ms: number) {
   return t`${days} d`;
 }
 
-export function formatMoment(ms: number) {
+// The hour, and the day if it is another one. In short, that day alone.
+export function formatMoment(ms: number, isShort = false) {
   const d = new Date(ms);
-  const today = d.toDateString() === new Date().toDateString();
-  return d.toLocaleString(
-    currentLocale(),
-    today
-      ? { hour: '2-digit', minute: '2-digit' }
-      : { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' },
-  );
+  const isToday = d.toDateString() === new Date().toDateString();
+  return d.toLocaleString(currentLocale(), {
+    ...(!isToday && { day: 'numeric', month: 'short' }),
+    ...((isToday || !isShort) && { hour: '2-digit', minute: '2-digit' }),
+  });
 }
 
 export function formatTokens(t: T, n: number) {

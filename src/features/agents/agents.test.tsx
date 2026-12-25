@@ -209,10 +209,74 @@ test('without an agent it is the AI as it comes, and that is what is chosen', as
   });
 });
 
-test('without Claude nobody can be an agent, so none is offered', async () => {
-  const { person } = await open({ accounts: [claude({ signed_in: false }), codex()] });
+test('an agent works with the AI that there is, and without any none is offered', async () => {
+  const off = claude({ signed_in: false });
+  const { rust, person } = await open(
+    { accounts: [off, codex()] },
+    { create_task: task('queued') },
+  );
   await goTo(person, /^New task/);
+  await person.click(dialog('New task').getByRole('button', { name: /^Mara/ }));
+  await person.type(dialog('New task').getByRole('textbox'), 'The news');
+  await person.click(dialog('New task').getByRole('button', { name: 'Create task' }));
+  // Its model is of Claude: with the other one, the first that it has
+  const expected = { agent: 'mara', ai: 'codex', model: 'gpt-6-luna' };
+  expect(rust.asked('create_task')[0]!.prompt).toMatchObject(expected);
+  cleanup();
+  const nobody = await open({ accounts: [off, codex({ signed_in: false })] });
+  await goTo(nobody.person, /^New task/);
   expect(dialog('New task').queryByRole('button', { name: /^Mara/ })).toBeNull();
+});
+
+const helper = piece({ kind: 'helper', name: 'Editor', file: 'agents/editor.md' });
+const whole = agentPage({ pieces: [piece(), helper, hook] });
+
+test('what does not run with Codex is said where it is chosen, and on its page', async () => {
+  const mara = agent({ ai: 'codex', model: 'gpt-6-luna' });
+  const { rust, person } = await open({ agents: [mara] }, { agent_page: whole });
+  await goTo(person, /^Mara/);
+  const its = await page('Mara');
+  const said = 'With Codex, its hooks and its helpers do not run. Everything else, as with Claude.';
+  expect(await its.findByText(said)).toBeTruthy();
+  for (const name of [/^Editor/, /^Spelling/]) {
+    const one = its.getByRole('button', { name });
+    expect(within(one).getByText('Not with Codex')).toBeTruthy();
+    await person.click(one);
+    const again = 'Codex does not run it. It is back when Mara works with Claude.';
+    expect(its.getByText(again)).toBeTruthy();
+  }
+  // Both are offered, and the one that leaves something out says so before it is chosen
+  await person.click(its.getByRole('button', { name: 'Model: GPT-6-Luna' }));
+  const without = 'Codex: Without its hooks or its helpers';
+  expect(await its.findByRole('group', { name: without })).toBeTruthy();
+  await person.click(its.getByRole('menuitemradio', { name: /^Haiku/ }));
+  const options = { agent: 'mara', ai: 'claude', model: 'haiku', effort: '' };
+  expect(rust.asked('set_agent_options')[0]).toMatchObject(options);
+});
+
+test('a new task says what its agent leaves out, and only with the AI that does', async () => {
+  const mara = agent({ ai: 'codex', model: 'gpt-6-luna' });
+  const { person } = await open({ agents: [mara] }, { agent_page: whole });
+  await goTo(person, /^New task/);
+  const create = dialog('New task');
+  await person.click(create.getByRole('button', { name: /^Mara/ }));
+  const said = /With Codex, its hooks and its helpers do not run\.$/;
+  expect(await create.findByText(said)).toBeTruthy();
+  await person.click(create.getByRole('button', { name: 'Model: GPT-6-Luna' }));
+  await person.click(create.getByRole('menuitemradio', { name: /^Haiku/ }));
+  expect(create.queryByText(said)).toBeNull();
+  expect(create.getByRole('button', { name: /^Mara/, pressed: true })).toBeTruthy();
+  await person.click(create.getByRole('button', { name: 'Close' }));
+});
+
+test('one with nothing to leave out, or with its hook off, says nothing', async () => {
+  const pieces = [piece(), { ...hook, is_on: false }];
+  const mara = agent({ ai: 'codex', model: 'gpt-6-luna' });
+  const { person } = await open({ agents: [mara] }, { agent_page: agentPage({ pieces }) });
+  await goTo(person, /^Mara/);
+  const its = await page('Mara');
+  await its.findByRole('button', { name: /^Spelling/ });
+  expect(its.queryByText(/Not with Codex|do not run/)).toBeNull();
 });
 
 test('who asks is said by its name, also when it was deleted', async () => {
@@ -473,9 +537,14 @@ test('a new task offers to build the first agent next to who can do it', async (
 });
 
 test('nobody is invited to build what they could not use', async () => {
+  const none = programs({ claude: missing('claude_missing'), codex: missing('codex_missing') });
+  await open({ agents: [], accounts: [] }, { program_info: none });
+  await waitFor(() => expect(side().getByText('No agents yet.')).toBeTruthy());
+  cleanup();
+  // Any of the two is enough
   const only = programs({ claude: missing('claude_missing'), codex: program('0.180.0') });
   await open({ agents: [], accounts: [codex()] }, { program_info: only });
-  await waitFor(() => expect(side().getByText('No agents yet.')).toBeTruthy());
+  expect(await side().findByText('Create your first agent')).toBeTruthy();
   cleanup();
   // With one, also if it is not finished, there is nothing left to invite to
   await open({ agents: [agent({ is_draft: true })] });

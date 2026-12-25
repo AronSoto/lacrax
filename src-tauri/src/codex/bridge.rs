@@ -1,6 +1,11 @@
 //! `lacrax codex <run>`: stays with a turn of Codex, which leaves without acting if it dies.
 
-use super::{permissions::CHANGE, reads, server::Input, server::Server};
+use super::{
+    permissions::CHANGE,
+    reads,
+    server::{Input, Server},
+    servers,
+};
 use crate::{
     ai::{
         Launch,
@@ -54,6 +59,8 @@ pub(super) struct Job {
     permissions: String,
     seconds: u64,
     rules: String,
+    /// The files of its agent. It takes its skills and its servers: its hooks do not run here.
+    plugin: Option<PathBuf>,
     only_answers: bool,
 }
 
@@ -68,8 +75,13 @@ impl Job {
             permissions: l.permissions.into(),
             seconds: l.seconds,
             rules: l.rules.into(),
+            plugin: l.plugin.map(Path::to_owned),
             only_answers: l.only_answers,
         }
+    }
+
+    fn skills(&self) -> Option<PathBuf> {
+        self.plugin.as_ref().map(|plugin| plugin.join("skills")).filter(|skills| skills.exists())
     }
 
     pub(super) fn leave(&self, run: &Path) -> io::Result<()> {
@@ -98,12 +110,22 @@ fn serve(run: &Path) -> Res<()> {
     let job: Job = serde_json::from_slice(&job).map_err(|e| broken(&e))?;
     let text = io::read_to_string(io::stdin()).map_err(|e| broken(&e))?;
     let mut server = Server::open(&job.codex, &job.folder, Stdio::inherit())?;
-    let servers = own_servers(&mut server, &job)?;
+    let mut servers = servers::of_the_person(&mut server, &job.folder)?;
+    if let Some(plugin) = &job.plugin {
+        servers::add_own(&mut servers, plugin)?;
+    }
+    let skills = job.skills();
+    if let Some(skills) = &skills {
+        // Only for this program, that lasts a turn: the Codex of the person keeps nothing.
+        server.ask("skills/extraRoots/set", json!({"extraRoots": [skills]}))?;
+    }
     let thread = open_thread(&mut server, &job, &servers)?;
     start_turn(&mut server, &job, &thread, input(run, &text))?;
     let mut turn = Turn {
         run: run.into(),
         job: Arc::new(job),
+        // Now, before anything of this turn could have touched them.
+        skills: skills.and_then(|skills| skills.canonicalize().ok()),
         input: server.input.clone(),
         changes: HashMap::new(),
         gone: Arc::default(),
@@ -137,23 +159,21 @@ fn is_known(servers: &Map<String, Value>, name: &Value) -> bool {
     name.as_str().is_some_and(|n| servers.contains_key(n))
 }
 
-/// Those the person added, all asking first: some say that they only read, and run any code.
-fn own_servers(server: &mut Server, job: &Job) -> Res<Map<String, Value>> {
-    let read = server.ask("config/read", json!({"includeLayers": false, "cwd": job.folder}))?;
-    let names = read["config"]["mcp_servers"].as_object().into_iter().flat_map(Map::keys);
-    Ok(names.map(|n| (n.clone(), json!({"default_tools_approval_mode": "prompt"}))).collect())
-}
-
 fn open_thread(server: &mut Server, job: &Job, servers: &Map<String, Value>) -> Res<Value> {
     let asking = if job.only_answers { "" } else { ASKING };
     let plan = if job.permissions == "plan" { ONLY_PLAN } else { "" };
+    // What is of its agent goes last: it is told that the rest goes before what it says.
+    let (general, own) = match job.rules.split_once("\n\n") {
+        Some((general, own)) => (general, format!("\n\n{own}")),
+        None => (job.rules.as_str(), String::new()),
+    };
     let mut how = json!({
         "cwd": job.folder,
         "approvalPolicy": "untrusted",
         "approvalsReviewer": "user",
         // Another one trusts the person's repository for good, and leaves edits without an end.
         "sandbox": "read-only",
-        "developerInstructions": format!("{}{asking}{plan}", job.rules),
+        "developerInstructions": format!("{general}{asking}{plan}{own}"),
         // What the plugins and the apps bring does not always ask, and has no way to be told to.
         "config": {"features": {"plugins": false, "apps": false}, "mcp_servers": servers},
     });
@@ -172,9 +192,8 @@ fn open_thread(server: &mut Server, job: &Job, servers: &Map<String, Value>) -> 
         return Err(Reason::CodexUnguarded.with(&opened["approvalPolicy"]));
     }
     let id = opened["thread"]["id"].clone();
-    write(
-        &json!({"method": "lacrax/opened", "params": {"threadId": id, "model": opened["model"]}}),
-    );
+    write(&json!({"method": "lacrax/opened", "params": {
+        "threadId": id, "model": opened["model"], "agent": job.plugin}}));
     Ok(id)
 }
 
@@ -220,6 +239,7 @@ fn normal_effort(server: &mut Server, job: &Job) -> Value {
 struct Turn {
     run: PathBuf,
     job: Arc<Job>,
+    skills: Option<PathBuf>,
     input: Input,
     /// What each edit does: Codex says it before it asks, and not when it does.
     changes: HashMap<String, Value>,
@@ -313,7 +333,8 @@ impl Turn {
         let from = p["cwd"].as_str().map_or(self.job.folder.as_path(), Path::new);
         // There, nobody saw what it left in the copy, and git can run it: a hook, or a filter.
         let with_git = self.job.permissions != "acceptEdits";
-        line.is_some_and(|line| reads::only_reads(line, from, &self.job.folder, with_git))
+        let reach = reads::Reach { copy: &self.job.folder, skills: self.skills.clone(), from };
+        line.is_some_and(|line| reads::only_reads(line, &reach, with_git))
     }
 
     /// Files of the copy, but not the hidden ones: `.git` or `.husky` hold what runs by itself.

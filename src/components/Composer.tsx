@@ -135,7 +135,7 @@ export function Composer({
             </IconButton>
           </>
         )}
-        {!only && <ModelMenu prompt={prompt} note={note} onChange={onChange} />}
+        {!only && <ModelMenu prompt={prompt} note={note} keepsAi={!!note} onChange={onChange} />}
         {!before && <span className="grow" />}
         {after}
       </div>

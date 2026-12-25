@@ -8,12 +8,12 @@ import {
   effortFor,
   effortsOf,
   firstChoice,
-  leftOf,
   limitName,
   limitTitle,
   modelsOf,
   planName,
   tightest,
+  usedOf,
 } from './ais';
 
 const { t } = verbaly;
@@ -48,10 +48,10 @@ test('a model offers only the efforts it takes', () => {
   expect(effortFor(t, aiInfo(), 'haiku', 'max')).toBe('');
 });
 
-test('what is left counts from the last answer, and a renewed window is whole', () => {
-  expect(leftOf(limit('session', 62), 1000)).toBeCloseTo(0.38);
-  expect(leftOf(limit('session', 62, 500), 1000)).toBe(1);
-  expect(leftOf(limit('session', 104, 5000), 1000)).toBe(0);
+test('what is used counts from the last answer, and a renewed window starts again', () => {
+  expect(usedOf(limit('session', 62), 1000)).toBeCloseTo(0.62);
+  expect(usedOf(limit('session', 62, 500), 1000)).toBe(0);
+  expect(usedOf(limit('session', 104, 5000), 1000)).toBe(1);
   const limits = [limit('session', 90, 500), limit('weekly_all', 40, 5000)];
   expect(tightest(limits, 1000)!.kind).toBe('weekly_all');
   expect(tightest([], 1000)).toBeUndefined();

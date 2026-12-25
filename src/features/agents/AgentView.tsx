@@ -1,5 +1,5 @@
 import { useT } from '@verbaly/react';
-import { Ellipsis, Plus, Trash2 } from 'lucide-react';
+import { Ellipsis, Info, Plus, Trash2 } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { useApp } from '@lacrax/app/context';
 import { useNewTask } from '@lacrax/app/useNewTask';
@@ -14,7 +14,7 @@ import { Option } from '@lacrax/components/ui/Option';
 import { useBackendEvent } from '@lacrax/hooks/useBackendEvent';
 import { useLoad } from '@lacrax/hooks/useLoad';
 import { type Agent, api } from '@lacrax/lib/api';
-import { agentName, askedOf } from '@lacrax/utils/agents';
+import { agentName, askedOf, isLeftOut, leftOut } from '@lacrax/utils/agents';
 import { aiNames } from '@lacrax/utils/ais';
 import { emptyPrompt, permissionModes } from '@lacrax/utils/tasks';
 import { AgentDock } from './AgentDock';
@@ -39,10 +39,12 @@ export function AgentView({ agent }: { agent: Agent }) {
   const pieces = page.data?.pieces ?? [];
   const how = permissionModes(t).find(([mode]) => mode === agent.permissions)?.[1];
   const builder = agent.builder && aiNames[agent.builder];
+  const [ai, whole] = [aiNames[agent.ai], aiNames.claude];
+  const leavesOut = leftOut(t, agent.ai, pieces);
   return (
     <main className={styles.agent} aria-label={name}>
       <PageHeader
-        picture={<Face ai="claude" seed={agent.face} size={52} />}
+        picture={<Face ai={agent.ai} seed={agent.face} size={52} />}
         name={name}
         about={agent.job && <p className="muted">{agent.job}</p>}
         actions={
@@ -50,7 +52,7 @@ export function AgentView({ agent }: { agent: Agent }) {
             <span className="muted">{t`Not created yet`}</span>
           ) : (
             <>
-              <Button onClick={() => startTask((draft) => askedOf(draft, agent))}>
+              <Button onClick={() => startTask((draft) => askedOf(t, app.ais, draft, agent))}>
                 <Plus size={16} aria-hidden />
                 {t`New task`}
               </Button>
@@ -63,15 +65,21 @@ export function AgentView({ agent }: { agent: Agent }) {
         {!agent.is_draft && (
           <div className={styles.chips}>
             <ModelMenu
-              prompt={{ ...emptyPrompt({ ...agent, ai: 'claude' }), agent: id }}
-              note={t`It works with Claude. What you choose is for its next tasks.`}
+              prompt={{ ...emptyPrompt(agent), agent: id }}
+              note={t`What you choose is for its next tasks.`}
               onChange={(p) =>
-                void app.run(() => api.setAgentOptions(id, p.model, p.effort, p.permissions))
+                void app.run(() => api.setAgentOptions(id, p.ai, p.model, p.effort, p.permissions))
               }
             />
             <span className="muted">{how}</span>
             {pieces.length > 0 && <GuideMenu pieces={pieces} />}
           </div>
+        )}
+        {!agent.is_draft && leavesOut && (
+          <p className={styles.leftOut}>
+            <Info size={16} aria-hidden />
+            <span>{`${leavesOut.whole} ${t`Everything else, as with ${whole}.`}`}</span>
+          </p>
         )}
         <div
           className={styles.tabs}
@@ -111,6 +119,11 @@ export function AgentView({ agent }: { agent: Agent }) {
           <Pieces
             pieces={pieces}
             general={t`How it works`}
+            idle={{
+              has: (piece) => isLeftOut(agent.ai, piece),
+              label: t`Not with ${ai}`,
+              note: t`${ai} does not run it. It is back when ${name} works with ${whole}.`,
+            }}
             onEdit={
               agent.is_draft ? undefined : (file) => void app.run(() => api.openAgentFile(id, file))
             }

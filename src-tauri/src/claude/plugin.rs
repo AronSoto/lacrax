@@ -379,6 +379,16 @@ pub fn name_of(name: &str) -> String {
     name.trim_end_matches('-').to_owned()
 }
 
+/// How an agent is told what it knows to do, by the names that Claude Code gives to its skills.
+pub fn about_skills(plugin: &str, own: &[&str], place: &str) -> String {
+    let own: Vec<_> = own.iter().map(|skill| format!("{plugin}:{skill}")).collect();
+    format!(
+        " Your own skills are {}: when one fits what is asked, use it before you begin. \
+         Their documents are in {place}, also those named below without saying where.",
+        own.join(", ")
+    )
+}
+
 /// Whole, or as it was before. `name` goes before its skills: "mara:blog-post".
 pub fn save(folder: &Path, files: &Files, name: &str, about: &str) -> Res<()> {
     let failed =

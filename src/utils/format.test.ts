@@ -29,6 +29,9 @@ test('a moment says the day only when it is not today', () => {
   vi.setSystemTime(new Date(2027, 2, 5, 18, 0));
   expect(formatMoment(new Date(2027, 2, 5, 9, 30).getTime())).toBe('09:30 AM');
   expect(formatMoment(new Date(2027, 2, 4, 9, 30).getTime())).toContain('Mar 4');
+  // In short, one of the two is enough.
+  expect(formatMoment(new Date(2027, 2, 5, 9, 30).getTime(), true)).toBe('09:30 AM');
+  expect(formatMoment(new Date(2027, 2, 9, 9, 30).getTime(), true)).toBe('Mar 9');
   vi.useRealTimers();
 });
 

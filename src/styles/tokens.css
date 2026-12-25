@@ -30,7 +30,8 @@
   --scrim: rgb(8 9 11 / 0.55);
   --shadow-s: 0 0 0 1px var(--border), 0 1px 2px rgb(0 0 0 / 0.3);
   --shadow-m: 0 0 0 1px var(--edge), 0 8px 24px -8px rgb(0 0 0 / 0.5);
-  --shadow-l: 0 0 0 1px var(--border), 0 24px 64px -12px rgb(0 0 0 / 0.7);
+  --shade-l: 0 24px 64px -12px rgb(0 0 0 / 0.7);
+  --shadow-l: 0 0 0 1px var(--border), var(--shade-l);
 
   --code-keyword: #c49be0;
   --code-string: #9ccb8f;
@@ -81,7 +82,8 @@
   --scrim: rgb(27 29 33 / 0.35);
   --shadow-s: 0 0 0 1px var(--border), 0 1px 2px rgb(20 22 28 / 0.06);
   --shadow-m: 0 0 0 1px var(--edge), 0 8px 24px -8px rgb(20 22 28 / 0.14);
-  --shadow-l: 0 0 0 1px var(--border), 0 24px 64px -12px rgb(20 22 28 / 0.28);
+  --shade-l: 0 24px 64px -12px rgb(20 22 28 / 0.28);
+  --shadow-l: 0 0 0 1px var(--border), var(--shade-l);
 
   --code-keyword: #7a3aa8;
   --code-string: #2b6a2f;

@@ -1,23 +1,16 @@
 import { useT } from '@verbaly/react';
 import { Check, ChevronDown } from 'lucide-react';
-import { type KeyboardEvent, useId, useRef } from 'react';
+import { useId, useRef } from 'react';
 import { useApp } from '@lacrax/app/context';
 import { AiOrb } from '@lacrax/components/AiOrb';
 import { Button } from '@lacrax/components/ui/Button';
 import { Option } from '@lacrax/components/ui/Option';
 import { Select } from '@lacrax/components/ui/Select';
-import { useLeft } from '@lacrax/hooks/useLeft';
-import { useNow } from '@lacrax/hooks/useNow';
+import { useLeftOut } from '@lacrax/hooks/useLeftOut';
+import { useUsage } from '@lacrax/hooks/useUsage';
 import type { Prompt } from '@lacrax/lib/api';
-import {
-  type AiInfo,
-  aiNames,
-  canWork,
-  effortFor,
-  effortsOf,
-  modelsOf,
-  tightest,
-} from '@lacrax/utils/ais';
+import { type AiInfo, aiNames, canWork, effortFor, effortsOf, modelsOf } from '@lacrax/utils/ais';
+import { moveFocus } from '@lacrax/utils/focus';
 import { permissionModes } from '@lacrax/utils/tasks';
 import styles from './ModelMenu.module.css';
 
@@ -25,11 +18,13 @@ import styles from './ModelMenu.module.css';
 export function ModelMenu({
   prompt,
   note,
+  keepsAi,
   onChange,
 }: {
   prompt: Prompt;
-  // Only for a task that goes on, which does it with the AI that started it.
   note?: string;
+  // A task that goes on does it with the AI that started it.
+  keepsAi?: boolean;
   onChange: (p: Prompt) => void;
 }) {
   const { ais } = useApp();
@@ -37,19 +32,11 @@ export function ModelMenu({
   const id = useId();
   const panel = useRef<HTMLDivElement>(null);
   const own = ais.find((ai) => ai.id === prompt.ai) ?? ais[0]!;
-  // One that is of an agent is of Claude: with another AI, it would not be that agent.
-  const offered = note || prompt.agent ? [own] : ais.filter((ai) => ai === own || canWork(ai));
+  const offered = keepsAi ? [own] : ais.filter((ai) => ai === own || canWork(ai));
+  const leavesOut = useLeftOut(keepsAi ? '' : prompt.agent);
   const chosen = modelsOf(t, own).find((m) => m.id === prompt.model);
   const name = chosen?.name ?? (prompt.model || aiNames[own.id]);
   const about = t`Model, effort and permissions`;
-  const moveFocus = (e: KeyboardEvent<HTMLElement>) => {
-    const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
-    if (!step) return;
-    e.preventDefault();
-    const all = [...e.currentTarget.querySelectorAll<HTMLElement>('[role=menuitemradio]')];
-    const now = all.indexOf(document.activeElement as HTMLElement);
-    all[(now + step + all.length) % all.length]?.focus();
-  };
   return (
     <div className={styles.model}>
       <Button
@@ -76,10 +63,18 @@ export function ModelMenu({
             panel.current?.querySelector<HTMLElement>('[aria-checked=true]')?.focus();
         }}
       >
-        <div role="menu" aria-label={t`Model`} onKeyDown={moveFocus}>
+        <div
+          role="menu"
+          aria-label={t`Model`}
+          onKeyDown={(e) => moveFocus(e, '[role=menuitemradio]')}
+        >
           {offered.map((ai) => (
-            <div key={ai.id} role="group" aria-label={aiNames[ai.id]}>
-              {offered.length > 1 && <Heading ai={ai} />}
+            <div
+              key={ai.id}
+              role="group"
+              aria-label={[aiNames[ai.id], leavesOut(ai.id)?.short].filter(Boolean).join(': ')}
+            >
+              {offered.length > 1 && <Heading ai={ai} without={leavesOut(ai.id)?.short} />}
               {modelsOf(t, ai).map((m) => {
                 const isChosen = ai === own && m.id === prompt.model;
                 return (
@@ -132,14 +127,15 @@ export function ModelMenu({
   );
 }
 
-// With several AIs, which one the models under it are of, and what is left of it.
-function Heading({ ai }: { ai: AiInfo }) {
-  const { words, tone } = useLeft(tightest(ai.limits, useNow(60000)));
+// With several AIs, which one the models under it are of, and how much of it is used.
+function Heading({ ai, without }: { ai: AiInfo; without?: string }) {
+  const { words, tone } = useUsage(ai);
   return (
     <div className={styles.heading} aria-hidden>
       <AiOrb ai={ai.id} size={14} />
       <span className="grow">{aiNames[ai.id]}</span>
       <span className={tone}>{words}</span>
+      {without && <small>{without}</small>}
     </div>
   );
 }

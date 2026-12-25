@@ -243,6 +243,18 @@ describe.for([
     await app.opened('permission npm run build');
   });
 
+  walk('with its window closed, the menu next to the clock brings what is asked for', async () => {
+    const { waiting, plans } = await app.ask('tray_words');
+    expect(waiting).toBe('1 waiting');
+    expect(plans.map((plan) => plan.name)).toContain('Claude');
+    await app.hide();
+    await app.ask('press_tray', { line: 'ais' });
+    await app.see('Compare models');
+    expect(await app.isOpen()).toBe(true);
+    await app.ask('press_tray', { line: 'open' });
+    await app.opened('permission npm run build');
+  });
+
   walk('if Lacrax dies, its agents go on, and their requests wait for you', async () => {
     const left = await app.place();
     const { id } = (await app.task('permission npm run build', 'permission')).decision;
