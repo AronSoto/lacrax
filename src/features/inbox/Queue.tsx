@@ -60,7 +60,7 @@ export function Queue({ width }: { width: number }) {
               aria-current={app.selected?.id === task.id}
               onClick={() => app.openTask(task.id)}
             >
-              <Face works={task.status === 'running'} waits={needsYou(task)} />
+              <Face ai={task.ai} works={task.status === 'running'} waits={needsYou(task)} />
               <b>{task.title}</b>
               <small>
                 <span className="truncate">

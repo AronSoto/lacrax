@@ -7,7 +7,9 @@ use super::{
     window,
 };
 use crate::{
-    StartupProblem, claude,
+    StartupProblem,
+    ai::{Ai, Message},
+    claude,
     common::{Problem, Reason, Res, no_window},
     db::{ModelRecord, Project, Settings, Task},
     engine::{AppState, Engine, Loss, ProjectRepo, Prompt, PullCheck, PullOffer},
@@ -23,7 +25,7 @@ type Backend<'a> = State<'a, Arc<Engine>>;
 
 #[derive(Serialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
-pub struct ClaudeInfo {
+pub struct ProgramInfo {
     path: String,
     version: String,
     error: Option<Problem>,
@@ -45,24 +47,24 @@ pub fn diagnosis(app: AppHandle) -> String {
 }
 
 #[tauri::command(async)]
-pub fn claude_info(engine: Backend) -> ClaudeInfo {
-    let r = engine.claude().and_then(|p| Ok((p.display().to_string(), claude::version(&p)?)));
+pub fn program_info(engine: Backend, ai: Ai) -> ProgramInfo {
+    let r = engine.program(ai).and_then(|p| Ok((p.display().to_string(), ai.version(&p)?)));
     match r {
-        Ok((path, version)) => ClaudeInfo { path, version, error: None },
+        Ok((path, version)) => ProgramInfo { path, version, error: None },
         Err(error) => {
-            ClaudeInfo { path: String::new(), version: String::new(), error: Some(error) }
+            ProgramInfo { path: String::new(), version: String::new(), error: Some(error) }
         }
     }
 }
 
 #[tauri::command(async)]
-pub fn refresh_account(engine: Backend) -> Res<()> {
-    engine.refresh_account()
+pub fn refresh_account(engine: Backend, ai: Ai) -> Res<()> {
+    engine.refresh_account(ai)
 }
 
 #[tauri::command(async)]
-pub fn sign_in(engine: Backend) -> Res<()> {
-    claude::sign_in(&engine.claude()?)
+pub fn sign_in(engine: Backend, ai: Ai) -> Res<()> {
+    ai.sign_in(&engine.program(ai)?)
 }
 
 #[tauri::command(async)]
@@ -105,6 +107,11 @@ pub fn stop_task(engine: Backend, task: String) -> Res<()> {
 #[tauri::command(async)]
 pub fn resume_task(engine: Backend, task: String, prompt: Prompt, otherwise: String) -> Res<()> {
     engine.resume(&task, prompt, &otherwise)
+}
+
+#[tauri::command(async)]
+pub fn wait_for_limit(engine: Backend, task: String, prompt: Prompt, otherwise: String) -> Res<()> {
+    engine.wait_for_limit(&task, prompt, &otherwise)
 }
 
 #[tauri::command(async)]
@@ -182,7 +189,7 @@ pub fn discard_task(engine: Backend, task: String) -> Res<()> {
 }
 
 #[tauri::command(async)]
-pub fn conversation(engine: Backend, task: String) -> Res<Vec<claude::Message>> {
+pub fn conversation(engine: Backend, task: String) -> Res<Vec<Message>> {
     engine.conversation(&task)
 }
 

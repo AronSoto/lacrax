@@ -3,6 +3,7 @@ import { mockIPC, mockWindows } from '@tauri-apps/api/mocks';
 import { act } from '@testing-library/react';
 import type {
   Account,
+  AiAccount,
   AppState,
   Message,
   Prompt,
@@ -12,11 +13,13 @@ import type {
   Status,
   Task,
 } from '@lacrax/lib/api';
+import type { AiInfo } from '@lacrax/utils/ais';
 
 export const settings: Settings = {
   theme: 'dark',
   language: 'en',
   density: 'comfortable',
+  ai: 'claude',
   model: 'opus',
   effort: '',
   permissions: 'default',
@@ -24,6 +27,7 @@ export const settings: Settings = {
   permission_hours: 24,
   editor: 'code',
   claude: '',
+  codex: '',
   gh: '',
   notify_decision: true,
   notify_done: true,
@@ -46,6 +50,7 @@ export const task = (status: Status, change: Partial<Task> = {}): Task => ({
   base: 'a1b2c3d',
   session: 'a-session',
   session_started: true,
+  ai: 'claude',
   model: 'opus',
   actual_model: 'claude-opus-5-6',
   effort: '',
@@ -56,6 +61,7 @@ export const task = (status: Status, change: Partial<Task> = {}): Task => ({
   removed: 0,
   created_at: Date.now() - 3600000,
   since: Date.now() - 120000,
+  starts_at: 0,
   started_from: 'develop',
   merged_into: '',
   discarded: false,
@@ -81,8 +87,7 @@ export const state = (tasks: Task[] = [], change: Partial<AppState> = {}): AppSt
   tasks,
   settings,
   allowed: [],
-  account: null,
-  limits: [],
+  accounts: [],
   news: null,
   reopen: null,
   version: '0.1.0',
@@ -98,6 +103,56 @@ export const account = (change: Partial<Account> = {}): Account => ({
     { id: 'haiku', name: 'Haiku 4.5', note: 'Fast', efforts: [] },
     { id: 'nova', name: 'Nova 1', note: 'A new one', efforts: [] },
   ],
+  ...change,
+});
+
+// What each AI said the last time, as `load_state` brings it.
+export const claude = (change: Partial<Account> = {}, limits: AiAccount['limits'] = []) => ({
+  ai: 'claude' as const,
+  account: account(change),
+  limits,
+});
+export const codex = (change: Partial<Account> = {}, limits: AiAccount['limits'] = []) => ({
+  ai: 'codex' as const,
+  account: account({
+    email: 'ana@example.org',
+    plan: 'free',
+    models: [
+      { id: 'gpt-6-luna', name: 'GPT-6-Luna', note: 'Fast', efforts: ['low', 'high'] },
+      { id: 'gpt-7', name: 'GPT-7', note: 'A new one', efforts: [] },
+    ],
+    ...change,
+  }),
+  limits,
+});
+
+// The programs of this PC. Without Codex, unless the test says so: the most common.
+type Program = { path: string; version: string; error: unknown };
+export const program = (version: string): Program => ({
+  path: 'C:/bin/ai.exe',
+  version,
+  error: null,
+});
+export const missing = (reason: string): Program => ({
+  path: '',
+  version: '',
+  error: { reason, detail: '' },
+});
+export const programs =
+  ({ claude = program('2.1.288'), codex = missing('codex_missing') } = {}) =>
+  ({ ai }: { ai: 'claude' | 'codex' }) =>
+    ({ claude, codex })[ai];
+
+// One of them as the window has it, for a piece that is tested alone.
+export const aiInfo = (change: Partial<AiInfo> = {}): AiInfo => ({
+  id: 'claude',
+  program: program('2.1.288') as AiInfo['program'],
+  account: account(),
+  limits: [],
+  checking: false,
+  error: null,
+  refresh: () => Promise.resolve(),
+  find: () => {},
   ...change,
 });
 
@@ -135,6 +190,7 @@ export const message = (change: Partial<Message> = {}): Message => ({
 export const emptyPrompt: Prompt = {
   text: '',
   images: [],
+  ai: 'claude',
   model: 'opus',
   effort: '',
   permissions: 'default',
@@ -147,7 +203,7 @@ export function backend(answers: Record<string, unknown> = {}) {
   const calls: [command: string, args: Args][] = [];
   const known: Record<string, unknown> = {
     load_state: state(),
-    claude_info: { path: 'C:/bin/claude.exe', version: '2.1.288', error: null },
+    program_info: programs(),
     model_records: [],
     conversation: [],
     list_changes: [],

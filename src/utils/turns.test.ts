@@ -37,7 +37,7 @@ test('while it works, or if it stopped, the last thing it said is not its answer
   const said = [you('Fix it'), says('One'), you('And?'), says('Half wa')];
   const answers = (status: Parameters<typeof turnsOf>[1]) =>
     turnsOf(said, status).map(({ answer }) => answer?.text);
-  for (const status of ['running', 'permission', 'stopped'] as const)
+  for (const status of ['queued', 'running', 'permission', 'stopped', 'limit'] as const)
     expect(answers(status)).toEqual(['One', undefined]);
   for (const status of ['review', 'question', 'done', 'cancelled'] as const)
     expect(answers(status)).toEqual(['One', 'Half wa']);

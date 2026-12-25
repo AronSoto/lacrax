@@ -76,6 +76,14 @@ test('what was denied is told with the words of the person', async () => {
   expect(thread().getByText('Nobody answered in time, so it was denied.')).toBeTruthy();
 });
 
+test('several files denied at once are told with one answer', async () => {
+  const denied = { denied: 'person', error: true, result: 'Only the first one' } as const;
+  const files = ['a.ts', 'b.ts'].map((name) => did('edit', name, denied));
+  await open('running', [you('Change them'), ...files], { change: { ai: 'codex' } });
+  expect(thread().getAllByText('Denied')).toHaveLength(2);
+  expect(thread().getAllByText('Only the first one')).toHaveLength(1);
+});
+
 test('a command that failed says why under it, and gives the whole output', async () => {
   const result = 'expected 1 to be 2\nTests 1 failed | 86 passed';
   const { person } = await open('running', [
@@ -178,10 +186,11 @@ test('from above, a button goes back to the end', async () => {
 });
 
 test('the header says how the task is, who does it and where', async () => {
-  await open('running', FIXED);
+  await open('running', FIXED, { change: { ai: 'codex', actual_model: 'gpt-6-luna' } });
   const header = within(screen.getByRole('main').querySelector('header')!);
   expect(header.getByText('In progress')).toBeTruthy();
-  expect(header.getByText('Opus 5.6 in shop, branch running')).toBeTruthy();
+  expect(header.getByText('GPT-6-Luna in shop, branch running')).toBeTruthy();
+  expect(thread().getByRole('heading', { name: 'Codex' })).toBeTruthy();
   expect(header.getByRole('button', { name: 'Open in VS Code' })).toBeTruthy();
 });
 
@@ -190,6 +199,6 @@ test('a conversation is told apart without seeing it', async () => {
   const headings = thread()
     .getAllByRole('heading')
     .map((h) => h.textContent);
-  expect(headings).toEqual(['You', 'The agent']);
+  expect(headings).toEqual(['You', 'Claude']);
   expect(work()).toBeTruthy();
 });

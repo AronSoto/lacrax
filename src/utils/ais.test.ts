@@ -1,31 +1,51 @@
 import { verbaly } from 'verbaly/app';
 import { expect, test } from 'vitest';
 import type { Limit } from '@lacrax/lib/api';
-import { account, state, task } from '@lacrax/test/backend';
-import { aiState, effortFor, effortsOf, leftOf, limitName, modelsOf, tightest } from './ais';
+import { account, aiInfo, codex, missing, task } from '@lacrax/test/backend';
+import {
+  type AiInfo,
+  aiState,
+  effortFor,
+  effortsOf,
+  firstChoice,
+  leftOf,
+  limitName,
+  limitTitle,
+  modelsOf,
+  planName,
+  tightest,
+} from './ais';
 
 const { t } = verbaly;
-const limit = (kind: string, used: number, resets_at = 0, scope = ''): Limit => ({
+const limit = (kind: string, used: number, resets_at = 0, scope = '', days = 0): Limit => ({
   kind,
   used,
   resets_at,
   scope,
+  days,
 });
+const gone = missing('codex_missing') as AiInfo['program'];
 
 test('the models are those of the account, and the known ones until it answers', () => {
-  expect(modelsOf(t, account()).map((m) => m.name)).toEqual(['Opus 5.5', 'Haiku 4.5', 'Nova 1']);
-  expect(modelsOf(t, null).map((m) => m.name)).toEqual(['Opus', 'Sonnet', 'Haiku']);
+  expect(modelsOf(t, aiInfo()).map((m) => m.name)).toEqual(['Opus 5.5', 'Haiku 4.5', 'Nova 1']);
+  expect(modelsOf(t, aiInfo({ account: null })).map((m) => m.name)).toEqual([
+    'Opus',
+    'Sonnet',
+    'Haiku',
+  ]);
   // Ours in the language of the person; of a new one, what Claude Code says.
-  expect(modelsOf(t, account())[0]!.note).toBe('For long or difficult work');
-  expect(modelsOf(t, account())[2]!.note).toBe('A new one');
+  expect(modelsOf(t, aiInfo())[0]!.note).toBe('For long or difficult work');
+  expect(modelsOf(t, aiInfo())[2]!.note).toBe('A new one');
+  // Codex chooses its own while it has not said which ones there are.
+  expect(modelsOf(t, aiInfo({ id: 'codex', account: null }))).toEqual([]);
 });
 
 test('a model offers only the efforts it takes', () => {
-  const ids = (model: string) => effortsOf(t, account(), model).map(([id]) => id);
+  const ids = (model: string) => effortsOf(t, aiInfo(), model).map(([id]) => id);
   expect(ids('opus')).toEqual(['', 'low', 'high', 'max']);
   expect(ids('haiku')).toEqual(['']);
-  expect(effortFor(t, account(), 'opus', 'max')).toBe('max');
-  expect(effortFor(t, account(), 'haiku', 'max')).toBe('');
+  expect(effortFor(t, aiInfo(), 'opus', 'max')).toBe('max');
+  expect(effortFor(t, aiInfo(), 'haiku', 'max')).toBe('');
 });
 
 test('what is left counts from the last answer, and a renewed window is whole', () => {
@@ -40,23 +60,54 @@ test('what is left counts from the last answer, and a renewed window is whole', 
 test('a window that Claude adds is still told, without its inner name', () => {
   expect(limitName(t, limit('session', 1))).toBe('5 hours');
   expect(limitName(t, limit('weekly_scoped', 1, 0, 'Opus'))).toBe('Week, only Opus');
+  expect(limitName(t, limit('session', 1, 0, 'Spark'))).toBe('5 hours, only Spark');
+  expect(limitName(t, limit('window', 1, 0, '', 30))).toBe('30 days');
   expect(limitName(t, limit('monthly_new', 1))).toBe('Another limit');
 });
 
+test('a limit that ran out is told by its window', () => {
+  expect(limitTitle(t, 'claude', limit('weekly_all', 100))).toBe('Claude reached its weekly limit');
+  const month = limit('window', 100, 0, '', 30);
+  expect(limitTitle(t, 'codex', month)).toBe('Codex reached its 30-day limit');
+  expect(limitTitle(t, 'claude', limit('x', 100, 0, 'Opus'))).toMatch(/limit for Opus$/);
+  expect(limitTitle(t, 'codex', limit('', 0))).toBe('Codex reached its limit');
+  expect(limitTitle(t, 'codex')).toBe('Codex reached its limit');
+});
+
+test('a plan is called by its name', () => {
+  expect([planName(t, 'free'), planName(t, 'Max'), planName(t, 'plus'), planName(t, '')]).toEqual([
+    'Free account',
+    'Max',
+    'Plus',
+    '',
+  ]);
+});
+
+test('a new task goes to the AI of the settings, or to one that can do it', () => {
+  const settings = { ai: 'claude' as const, model: 'haiku', effort: '' };
+  const own = aiInfo({ id: 'codex', account: codex().account });
+  expect(firstChoice(t, [aiInfo(), own], settings)).toEqual(settings);
+  const out = aiInfo({ account: account({ signed_in: false }) });
+  const other = { ai: 'codex', model: 'gpt-6-luna', effort: '' };
+  expect(firstChoice(t, [out, own], settings)).toEqual(other);
+  // With none, it is as it was chosen: starting says what is missing.
+  expect(firstChoice(t, [out, aiInfo({ id: 'codex', program: gone })], settings)).toEqual(settings);
+});
+
 test('the sphere says the same as the words next to it', () => {
-  const claude = { path: 'C:/bin/claude.exe', version: '2.1.288', error: null };
-  const app = (change = {}) => ({ ...state(), account: account(), claude, ...change });
+  const state = (change: Partial<AiInfo>, tasks = [task('review')]) =>
+    aiState(aiInfo(change), tasks, 1000);
   const spent = [limit('session', 100, 5000), limit('weekly_all', 40, 9000)];
-  expect(aiState(app(), 1000)).toBe('rest');
-  expect(aiState(app({ tasks: [task('running')] }), 1000)).toBe('working');
-  // One that waits for the person or for its turn is not working.
-  expect(aiState(app({ tasks: [task('permission'), task('queued')] }), 1000)).toBe('rest');
-  expect(aiState(app({ limits: spent }), 1000)).toBe('spent');
-  expect(aiState(app({ limits: spent }), 6000)).toBe('rest');
-  expect(aiState(app({ limits: spent, tasks: [task('running')] }), 1000)).toBe('working');
-  expect(aiState(app({ account: account({ signed_in: false }) }), 1000)).toBe('off');
-  const error = { reason: 'claude_missing', detail: '' };
-  expect(aiState(app({ claude: { ...claude, error } }), 1000)).toBe('off');
+  expect(state({})).toBe('rest');
+  expect(state({}, [task('running')])).toBe('working');
+  // One that waits for the person or for its turn is not working, nor is that of another AI.
+  expect(state({}, [task('permission'), task('queued')])).toBe('rest');
+  expect(state({}, [task('running', { ai: 'codex' })])).toBe('rest');
+  expect(state({ limits: spent })).toBe('spent');
+  expect(aiState(aiInfo({ limits: spent }), [], 6000)).toBe('rest');
+  expect(state({ limits: spent }, [task('running')])).toBe('working');
+  expect(state({ account: account({ signed_in: false }) })).toBe('off');
+  expect(state({ program: gone })).toBe('off');
   // Not known yet: nothing says it is missing.
-  expect(aiState(app({ account: null, claude: null }), 1000)).toBe('rest');
+  expect(state({ account: null, program: null })).toBe('rest');
 });

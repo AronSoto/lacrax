@@ -2,7 +2,7 @@
 
 use super::{Engine, Event};
 use crate::{
-    claude::MessageKind,
+    ai::MessageKind,
     common::{Reason, Res, lock},
     db::Task,
     git::{self, GithubRemote},

@@ -9,9 +9,11 @@ import { IconButton } from '@lacrax/components/ui/IconButton';
 import { Select } from '@lacrax/components/ui/Select';
 import { useDraft } from '@lacrax/hooks/useDraft';
 import { api, type Prompt } from '@lacrax/lib/api';
+import { firstChoice } from '@lacrax/utils/ais';
 import { classes } from '@lacrax/utils/classes';
 import { explain, type Problem, toProblem } from '@lacrax/utils/problems';
 import { emptyPrompt } from '@lacrax/utils/tasks';
+import { AiChoice } from './AiChoice';
 import { Composer } from './Composer';
 import styles from './NewTaskDialog.module.css';
 
@@ -20,7 +22,7 @@ export function NewTaskDialog({ onClose }: { onClose: () => void }) {
   const t = useT();
   // With its project: what was written for one is not sent to another.
   const [draft, write, clear] = useDraft<{ prompt: Prompt; project: string }>('new task', {
-    prompt: emptyPrompt(app.settings),
+    prompt: emptyPrompt({ ...app.settings, ...firstChoice(t, app.ais, app.settings) }),
     project: app.projectFilter || app.selected?.project || app.projects[0]?.id || '',
   });
   const { prompt, project } = draft;
@@ -65,6 +67,7 @@ export function NewTaskDialog({ onClose }: { onClose: () => void }) {
                 onChange={(e) => write({ prompt, project: e.target.value })}
               />
             </FormField>
+            <AiChoice prompt={prompt} onChange={(next) => write({ prompt: next, project })} />
             <div className={classes(styles.prompt, 'panel')}>
               <Composer
                 tall

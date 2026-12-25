@@ -4,10 +4,13 @@ Thanks for your interest! Lacrax is in early development (`0.x`) and maintained 
 
 ## Before you start
 
-- **Bugs**: open an issue with the steps to repeat it and your versions of Lacrax, Windows and Claude Code.
+- **Bugs**: open an issue with the steps to repeat it and the diagnosis that Lacrax writes for you, in Settings, General, "Copy a diagnosis". It says your versions and the latest problems, and nothing about your code.
 - **Features**: open an issue first. Lacrax does few things on purpose, and a quick discussion saves you from building something that won't be merged.
 - **Code**: for now, only after talking about it in an issue.
+- **Barriers**: if something is hard to use with the keyboard, a screen reader or any other help, there is a form for it. [ACCESSIBILITY.md](ACCESSIBILITY.md) says what works today and what is missing.
 - **Security issues**: please do **not** open a public issue; see [SECURITY.md](SECURITY.md).
+
+Whoever takes part follows the [Code of Conduct](CODE_OF_CONDUCT.md), which also says how to report a problem in private.
 
 ## Development setup
 
@@ -32,4 +35,4 @@ The first build takes several minutes.
 - **Don't bump the version or edit the changelog**: only the commit of a release does, and CI refuses it in a pull request.
 - Using a coding agent? [AGENTS.md](AGENTS.md) holds the commands, the layout and the rules a change keeps.
 
-By contributing you agree that your code is published under the project's [GPL-3.0](LICENSE) license.
+By contributing you agree that your code is published under the project's [GPL-3.0](LICENSE) license. The name and the logo are not part of it: [TRADEMARK.md](TRADEMARK.md).

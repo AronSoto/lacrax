@@ -37,11 +37,14 @@ const OF_A_FILE: Verb[] = ['read', 'edit', 'write'];
 export function ConversationAction({
   step,
   asks,
+  isToldNext,
   onOpenFile,
 }: {
   step: Step;
   // It waits for the person to allow it.
   asks: boolean;
+  // Why it was denied is said in the one after it, which is of the same request.
+  isToldNext: boolean;
   // To its changes. Without it, there are none of that file.
   onOpenFile?: () => void;
 }) {
@@ -84,7 +87,7 @@ export function ConversationAction({
     return (
       <>
         <div className={styles.line}>{inside}</div>
-        {denied === 'time' ? (
+        {isToldNext ? null : denied === 'time' ? (
           <p className={classes(styles.note, 'muted')}>
             {t`Nobody answered in time, so it was denied.`}
           </p>

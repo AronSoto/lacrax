@@ -1,6 +1,9 @@
 //! The program that asks for the permissions of the agents: a copy of this one.
 
-use crate::db::{Db, Status};
+use crate::{
+    ai::Ai,
+    db::{Db, Status, Task},
+};
 use std::{
     fs,
     path::{Path, PathBuf},
@@ -9,7 +12,9 @@ use std::{
 /// The settings of the turns at work: they name the program that asks for their permissions.
 pub(super) fn helpers_in_use(home: &Path, db: &Db) -> Option<String> {
     let mut settings = String::new();
-    for t in db.open_tasks().ok()?.iter().filter(|t| t.status != Status::Queued) {
+    // The one of Codex is open from beginning to end, and Windows does not delete what is open.
+    let of_claude = |t: &&Task| t.status != Status::Queued && t.ai == Ai::Claude;
+    for t in db.open_tasks().ok()?.iter().filter(of_claude) {
         let turn = db.turns(&t.id).ok()?.pop()?;
         let file = home.join("runs").join(turn.id).join("settings.json");
         settings.push_str(&fs::read_to_string(file).ok()?);

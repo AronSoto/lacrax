@@ -15,7 +15,7 @@ export interface Turn {
 }
 
 // Until its turn ends, the last thing it said may not be the last.
-const UNANSWERED: Status[] = ['queued', 'running', 'permission', 'stopped'];
+const UNANSWERED: Status[] = ['queued', 'running', 'permission', 'stopped', 'limit'];
 
 export function turnsOf(messages: Message[], status: Status): Turn[] {
   const turns: Turn[] = [];

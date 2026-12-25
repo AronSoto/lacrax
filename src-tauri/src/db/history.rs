@@ -30,6 +30,8 @@ const MIGRATIONS: &[&str] = &[
      alter table tasks add column files integer not null default 0;",
     "alter table tasks add column pull_request text not null default '';
      alter table tasks add column uploaded text not null default '';",
+    "alter table tasks add column ai text not null default 'claude';
+     alter table tasks add column starts_at integer not null default 0;",
 ];
 
 fn cannot_open(path: &Path, x: rusqlite::Error) -> Problem {
@@ -99,6 +101,7 @@ impl Db {
 mod tests {
     use super::*;
     use crate::{
+        ai::Ai,
         common::TestFolder,
         db::{Status, TASK_COLUMNS},
     };
@@ -198,6 +201,8 @@ mod tests {
             let t = db.task("t1").unwrap();
             assert_eq!([t.started_from, t.merged_into, t.pull_request, t.uploaded], [""; 4]);
             assert!(!t.discarded);
+            // And when there was only one AI, and nothing to wait for.
+            assert_eq!((t.ai, t.starts_at), (Ai::Claude, 0));
         }
     }
 
@@ -223,6 +228,7 @@ mod tests {
             Status::Question,
             Status::Review,
             Status::Stopped,
+            Status::Limit,
             Status::Done,
             Status::Cancelled,
         ];

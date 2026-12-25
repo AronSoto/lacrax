@@ -17,19 +17,15 @@ body:
       label: Expected vs actual
     validations:
       required: true
-  - type: input
-    id: version
+  - type: textarea
+    id: diagnosis
     attributes:
-      label: Lacrax version
-      placeholder: '0.1.0'
-    validations:
-      required: true
-  - type: input
-    id: environment
-    attributes:
-      label: Windows and Claude Code
-      description: The Claude Code version is at the bottom of the Lacrax window.
-      placeholder: 'Windows 11, Claude Code 2.1.355'
+      label: Diagnosis
+      description: >-
+        In Lacrax: Settings, General, "Copy a diagnosis". It has the versions and the kind of the latest problems,
+        with no code, messages, folders or names of projects, and you read it before it is copied.
+        If Lacrax does not open, its error screen has the same button. Without either, write your versions of Lacrax and Windows.
+      render: text
     validations:
       required: true
   - type: markdown

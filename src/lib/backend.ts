@@ -1,9 +1,19 @@
 // Written by `pnpm types` from the types that src-tauri/src/desktop/contract.rs lists
 
+export type Ai = 'claude' | 'codex';
+
 export type Project = { id: string; name: string; path: string };
 
 export type Status =
-  'queued' | 'running' | 'permission' | 'question' | 'review' | 'stopped' | 'done' | 'cancelled';
+  | 'queued'
+  | 'running'
+  | 'permission'
+  | 'question'
+  | 'review'
+  | 'stopped'
+  | 'limit'
+  | 'done'
+  | 'cancelled';
 
 export type Task = {
   id: string;
@@ -17,6 +27,8 @@ export type Task = {
   base: string;
   session: string;
   session_started: boolean;
+  // Who does it, from its first instruction to the last.
+  ai: Ai;
   model: string;
   actual_model: string;
   effort: string;
@@ -29,6 +41,8 @@ export type Task = {
   created_at: number;
   // When it entered this status.
   since: number;
+  // In the queue, it does not start before this moment: its AI has no plan left until then.
+  starts_at: number;
   // The branch that the person had open when it was created.
   started_from: string;
   // The branch of the person that already has its work, if there is one.
@@ -45,6 +59,8 @@ export type Settings = {
   theme: string;
   language: string;
   density: string;
+  // Who does the new tasks. The model and the effort are its own.
+  ai: Ai;
   model: string;
   effort: string;
   permissions: string;
@@ -52,6 +68,7 @@ export type Settings = {
   permission_hours: number;
   editor: string;
   claude: string;
+  codex: string;
   // GitHub CLI, when it is not where it is looked for.
   gh: string;
   notify_decision: boolean;
@@ -73,9 +90,7 @@ export type AppState = {
   tasks: Array<Task>;
   settings: Settings;
   allowed: Array<AllowedCommand>;
-  // As Claude last said it.
-  account: Account | null;
-  limits: Array<Limit>;
+  accounts: Array<AiAccount>;
   // What this version brings, until the person has seen it.
   news: News | null;
   // The task that was open when an update closed the window.
@@ -83,11 +98,17 @@ export type AppState = {
   version: string;
 };
 
+export type AiAccount = { ai: Ai; account: Account | null; limits: Array<Limit> };
+
+export type SpentLimit = { limit: Limit };
+
 export type ImageAttachment = { mime: string; data: string };
 
 export type Prompt = {
   text: string;
   images: Array<ImageAttachment>;
+  // Only for a new task: one that goes on keeps its own.
+  ai: Ai;
   model: string;
   effort: string;
   permissions: string;
@@ -100,12 +121,22 @@ export type Notice = {
   title: string;
   // The name of its project.
   project: string;
+  ai: Ai;
   status: Status;
   decision: Decision | null;
 };
 
 export type RequestKind =
-  'command' | 'edit' | 'write' | 'read' | 'web_page' | 'web_search' | 'plan' | 'tool';
+  | 'command'
+  | 'edit'
+  | 'write'
+  | 'delete'
+  | 'changes'
+  | 'read'
+  | 'web_page'
+  | 'web_search'
+  | 'plan'
+  | 'tool';
 
 export type PermissionRequest = {
   id: string;
@@ -117,6 +148,8 @@ export type PermissionRequest = {
   subject: string;
   // An edit that changes every match in the file, and not only the one it shows.
   everywhere: boolean;
+  // The folder where a command would run, when it is not the copy of the task.
+  outside: string;
   // Only for commands: lets this exact one be remembered.
   command: string | null;
 };
@@ -137,13 +170,13 @@ export type Model = {
   // What it is asked for by: "opus".
   id: string;
   name: string;
-  // What Claude Code says of it, in English.
+  // What its AI says of it, in English.
   note: string;
   efforts: Array<string>;
 };
 
 export type Limit = {
-  // "session", "weekly_all" or whatever Claude adds.
+  // "session", "weekly_all" or whatever an AI adds.
   kind: string;
   // When it is only of one model, which.
   scope: string;
@@ -151,6 +184,8 @@ export type Limit = {
   used: number;
   // In milliseconds, or 0 if it was not said.
   resets_at: number;
+  // How many days it lasts, when neither its kind nor its name say it.
+  days: number;
 };
 
 export type ModelRecord = {
@@ -323,6 +358,12 @@ export type Reason =
   | 'claude_not_opened'
   | 'claude_silent'
   | 'claude_error'
+  | 'codex_missing'
+  | 'codex_moved'
+  | 'codex_not_opened'
+  | 'codex_silent'
+  | 'codex_error'
+  | 'codex_unguarded'
   | 'process_closed'
   | 'stopped_by_person'
   | 'editor_missing'
@@ -337,11 +378,11 @@ export type Reason =
 
 export type Problem = {
   reason: Reason;
-  // What the system or Claude Code answered, as it came.
+  // What the system or an AI answered, as it came.
   detail: string;
 };
 
-export type ClaudeInfo = { path: string; version: string; error: Problem | null };
+export type ProgramInfo = { path: string; version: string; error: Problem | null };
 
 export type TrayTask = { id: string; text: string };
 
@@ -359,4 +400,4 @@ export type TrayWords = {
 
 export type Cue = 'open' | 'new_task' | 'update' | 'leaving' | 'stays';
 // What the person is asked for: which fields come depends on the status of the task
-export type Decision = Partial<PermissionRequest & Question & Review & Problem>;
+export type Decision = Partial<PermissionRequest & Question & Review & SpentLimit & Problem>;

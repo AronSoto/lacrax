@@ -53,7 +53,7 @@ export function TaskView({ task }: { task: Task }) {
   return (
     <main className={styles.task}>
       <header className={styles.header}>
-        <Face size={32} works={task.status === 'running'} />
+        <Face ai={task.ai} size={32} works={task.status === 'running'} />
         <div className="grow">
           <h1 className="truncate selectable" title={task.title}>
             {task.title}

@@ -22,8 +22,9 @@ const walk = (name, steps) =>
   });
 
 // The first word tells the fake Claude what to do: src-tauri/tests/support/fake_claude.rs
-async function create(text) {
+async function create(text, ai) {
   await app.press('New task');
+  if (ai) await app.press(ai);
   await app.write('Instruction for the agent', text);
   await app.press('Create task');
 }
@@ -255,6 +256,47 @@ describe.for([
     expect(after.id).toBe(id);
     await app.decide('Allow');
     expect(ran(await app.task('permission npm run build', 'review'))).toBe('npm run build');
+    await app.decide('Mark as done');
+  });
+
+  walk('Codex works next to Claude, and it too goes on if Lacrax dies', async () => {
+    await create('permission npm run lint', 'Codex');
+    await app.see('Wants to run a command');
+    const { decision, folder } = await app.task('permission npm run lint', 'permission');
+    await app.crash();
+    // The program that stays with it is a copy: Lacrax itself is closed
+    expect(processesOf(place.folder).join()).toContain('permission-');
+    app = await open(place, size);
+    await app.opened('permission npm run lint');
+    const after = (await app.task('permission npm run lint', 'permission')).decision;
+    expect(after.id).toBe(decision.id);
+    expect(ran({ folder })).toBeNull();
+    await app.write('Or tell it what to do instead', 'only this folder');
+    await app.decide('Deny and send');
+    await app.see('I did not allow that action. Do this instead: only this folder');
+    expect(ran({ folder })).toBeNull();
+    await app.write('Instruction for the agent', 'edit notes.txt');
+    await app.decide('Ask for the adjustment');
+    await app.see('Wants to write a file');
+    await app.see('+ two');
+    await app.decide('Allow');
+    await app.task('permission npm run lint', 'review');
+    expect(readFileSync(join(folder, 'notes.txt'), 'utf8')).toBe('one\ntwo\n');
+    await app.decide('Mark as done');
+  });
+
+  walk('without plan left it waits for it, and stops waiting when asked', async () => {
+    const inAnHour = Math.round(Date.now() / 1000) + 3600;
+    await create(`limit ${inAnHour}`, 'Codex');
+    await app.see('Codex reached its 30-day limit');
+    await app.decide('Wait until');
+    await app.see('Codex has no plan left until');
+    await app.press('Stop waiting');
+    await app.see('You stopped it.');
+    await app.decide('Cancel task');
+    // The other one goes on as if nothing had happened
+    await create('something for Claude', 'Claude');
+    await app.see('Finished and waits for your review');
     await app.decide('Mark as done');
   });
 

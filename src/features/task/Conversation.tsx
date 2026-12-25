@@ -56,6 +56,7 @@ export function Conversation({
               <ConversationTurn
                 key={i}
                 turn={turn}
+                ai={task.ai}
                 status={task.status}
                 changes={changes}
                 openChanges={openChanges}

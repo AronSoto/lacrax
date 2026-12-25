@@ -1,8 +1,12 @@
 //! End-to-end runs with real processes and a fake Claude.
 #![cfg(feature = "test-support")]
 
+#[path = "support/bench.rs"]
+mod bench;
+
+use bench::*;
 use lacrax_lib::{
-    claude::{MessageKind, Verb, permissions::Denier},
+    ai::{Ai, MessageKind, Verb, permissions::Denier},
     common::{Reason, Res},
     db::{ModelRecord, Settings, Status, Task},
     engine::{Engine, Event, ImageAttachment, Prompt},
@@ -15,131 +19,10 @@ use std::{
     os::windows::fs::OpenOptionsExt,
     path::{Path, PathBuf},
     process::Command,
-    sync::{Arc, Barrier, Mutex, mpsc},
+    sync::{Barrier, mpsc},
     thread::sleep,
     time::{Duration, Instant, SystemTime},
 };
-
-struct TempFolder(PathBuf);
-
-impl std::ops::Deref for TempFolder {
-    type Target = Path;
-    fn deref(&self) -> &Path {
-        &self.0
-    }
-}
-
-impl Drop for TempFolder {
-    fn drop(&mut self) {
-        // Windows takes a moment to let go of the files of a stopped process.
-        let removed_dir = (0..50).any(|_| {
-            sleep(Duration::from_millis(100));
-            fs::remove_dir_all(&self.0).is_ok() || !self.0.exists()
-        });
-        assert!(
-            removed_dir || std::thread::panicking(),
-            "the test left {} behind",
-            self.0.display()
-        );
-    }
-}
-
-struct Bench {
-    engine: Engine,
-    project: String,
-    events: Arc<Mutex<Vec<Event>>>,
-    // Last: the folder is removed once the database is closed.
-    dir: TempFolder,
-}
-
-fn git_in(d: &Path, args: &[&str]) {
-    let s = Command::new("git")
-        .args(["-c", "user.name=p", "-c", "user.email=p@example.invalid"])
-        // A person who signs would be asked for the password of their key
-        .args(["-c", "commit.gpgsign=false"])
-        .args(args)
-        .current_dir(d)
-        .output()
-        .unwrap();
-    assert!(s.status.success(), "{}", String::from_utf8_lossy(&s.stderr));
-}
-
-fn git_says(d: &Path, args: &[&str]) -> String {
-    let s = Command::new("git").args(args).current_dir(d).output().unwrap();
-    assert!(s.status.success(), "{}", String::from_utf8_lossy(&s.stderr));
-    String::from_utf8_lossy(&s.stdout).trim().to_owned()
-}
-
-fn open_engine(dir: &Path, events: &Arc<Mutex<Vec<Event>>>) -> Engine {
-    let e = events.clone();
-    Engine::new(dir.join("home"), env!("CARGO_BIN_EXE_lacrax").into(), move |x| {
-        e.lock().unwrap().push(x)
-    })
-    .unwrap()
-}
-
-fn bench(max_running: usize) -> Bench {
-    let dir = std::env::temp_dir().join(format!("lacrax-{}", uuid::Uuid::new_v4()));
-    let repo = dir.join("shop");
-    fs::create_dir_all(&repo).unwrap();
-    git_in(&repo, &["init", "-q"]);
-    fs::write(repo.join("README.md"), "# Shop\n").unwrap();
-    git_in(&repo, &["add", "."]);
-    git_in(&repo, &["commit", "-qm", "start"]);
-    let events = Arc::default();
-    let engine = open_engine(&dir, &events);
-    engine
-        .db()
-        .set_data(
-            "settings",
-            &Settings {
-                claude: env!("CARGO_BIN_EXE_fake-claude").into(),
-                max_running,
-                ..Default::default()
-            },
-        )
-        .unwrap();
-    let project = engine.add_project(&repo).unwrap().id;
-    Bench { engine, project, events, dir: TempFolder(dir) }
-}
-
-impl Drop for Bench {
-    fn drop(&mut self) {
-        let tasks = self.engine.db().tasks().unwrap_or_default();
-        for t in tasks {
-            let turns = self.engine.db().turns(&t.id).unwrap_or_default();
-            turns.iter().for_each(|x| lacrax_lib::claude::stop(x.pid, x.started_at));
-        }
-    }
-}
-
-impl Bench {
-    fn create(&self, text: &str) -> Task {
-        self.engine
-            .create(&self.project, Prompt { text: text.into(), ..Default::default() })
-            .unwrap()
-    }
-    fn wait_for(&self, id: &str, e: Status) -> Task {
-        let t0 = Instant::now();
-        loop {
-            self.engine.tick();
-            let t = self.engine.db().task(id).unwrap();
-            if t.status == e {
-                return t;
-            }
-            assert!(
-                t0.elapsed() < Duration::from_secs(20),
-                "expected {e:?}, got {:?}: {}",
-                t.status,
-                t.decision
-            );
-            sleep(Duration::from_millis(50));
-        }
-    }
-    fn id(t: &Task) -> String {
-        t.decision["id"].as_str().unwrap().into()
-    }
-}
 
 #[test]
 fn finishes_and_shows_changes() {
@@ -176,14 +59,14 @@ fn finishes_and_shows_changes() {
 #[test]
 fn the_account_is_known_before_any_task_and_each_answer_brings_it_up_to_date() {
     let m = bench(4);
-    assert!(m.engine.load_state().unwrap().account.is_none());
-    m.engine.refresh_account().unwrap();
-    let s = m.engine.load_state().unwrap();
-    let account = s.account.unwrap();
+    assert!(m.engine.load_state().unwrap().accounts[0].account.is_none());
+    m.engine.refresh_account(Ai::Claude).unwrap();
+    let mut s = m.engine.load_state().unwrap();
+    let account = s.accounts.remove(0).account.unwrap();
     assert_eq!((account.email.as_str(), account.plan.as_str()), ("someone@example.com", "Max"));
     assert_eq!(account.models[0].efforts, ["low", "high"]);
     let used = |m: &Bench| -> Vec<(String, i64)> {
-        let limits = m.engine.load_state().unwrap().limits;
+        let limits = m.engine.load_state().unwrap().accounts.remove(0).limits;
         limits.into_iter().map(|l| (l.kind, l.used.round() as i64)).collect()
     };
     assert_eq!(used(&m), [("session".into(), 20), ("weekly_scoped".into(), 5)]);
@@ -199,6 +82,16 @@ fn the_account_is_known_before_any_task_and_each_answer_brings_it_up_to_date() {
     m.wait_for(&t.id, Status::Review);
     m.engine.close(&t.id, true).unwrap();
     assert_eq!(m.engine.db().model_records().unwrap()[0].first_try, 0);
+}
+
+#[test]
+fn what_is_left_of_the_plan_is_learned_also_if_the_window_reads_it_first() {
+    let m = bench(4);
+    let t = m.create("fix it");
+    m.read_to_the_end(&t.id);
+    m.wait_for(&t.id, Status::Review);
+    let limits = m.engine.load_state().unwrap().accounts.remove(0).limits;
+    assert_eq!(limits.iter().map(|l| l.used.round()).collect::<Vec<_>>(), [55.0, 29.0]);
 }
 
 #[test]
@@ -510,7 +403,7 @@ fn question_and_answer_share_the_session() {
 fn errors_and_crashes_end_stopped() {
     let m = bench(4);
     let (e, c, engine) = (m.create("error"), m.create("crash"), m.create("silent"));
-    assert_eq!(m.wait_for(&e.id, Status::Stopped).decision["detail"], "Limit reached");
+    assert_eq!(m.wait_for(&e.id, Status::Stopped).decision["detail"], "Overloaded");
     assert_eq!(m.wait_for(&c.id, Status::Stopped).decision["reason"], "process_closed");
     assert_eq!(m.wait_for(&engine.id, Status::Stopped).decision["detail"], "Invalid API key");
     let chosen = Prompt { model: "haiku".into(), ..Default::default() };
@@ -665,7 +558,7 @@ fn quitting_stops_every_agent_and_lets_none_take_its_place() {
     let status = |engine: &Engine, id: &str| engine.db().task(id).unwrap().status;
     for t in [&asks, &slow] {
         let turn = m.engine.db().turns(&t.id).unwrap().pop().unwrap();
-        assert!(!lacrax_lib::claude::is_alive(turn.pid, turn.started_at), "{}", t.title);
+        assert!(!lacrax_lib::ai::is_alive(turn.pid, turn.started_at), "{}", t.title);
         assert_eq!(status(&m.engine, &t.id), Status::Stopped);
     }
     assert_eq!(status(&m.engine, &waits.id), Status::Queued);
@@ -695,7 +588,7 @@ fn quitting_right_after_an_agent_ends_keeps_what_it_did() {
     let t = m.create("anything");
     let turn = m.engine.db().turns(&t.id).unwrap().remove(0);
     let t0 = Instant::now();
-    while lacrax_lib::claude::is_alive(turn.pid, turn.started_at) {
+    while lacrax_lib::ai::is_alive(turn.pid, turn.started_at) {
         assert!(t0.elapsed() < Duration::from_secs(20));
         sleep(Duration::from_millis(20));
     }
@@ -709,7 +602,7 @@ fn stopping_a_task_that_just_ended_keeps_its_ending() {
     let t = m.create("anything");
     let turn = m.engine.db().turns(&t.id).unwrap().remove(0);
     let t0 = Instant::now();
-    while lacrax_lib::claude::is_alive(turn.pid, turn.started_at) {
+    while lacrax_lib::ai::is_alive(turn.pid, turn.started_at) {
         assert!(t0.elapsed() < Duration::from_secs(20));
         sleep(Duration::from_millis(20));
     }

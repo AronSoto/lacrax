@@ -1,7 +1,7 @@
 //! What helps to understand a problem, to paste in an Issue: in English, and with nothing private.
 
 use crate::{
-    claude,
+    ai::Ai,
     common::{Problem, Reason, Res},
     db::{Status, Task},
     engine::Engine,
@@ -28,7 +28,9 @@ pub fn write(engine: Option<&Engine>, trouble: Option<&Problem>) -> String {
     }
     lines.push(program("Git", git::version()));
     if let Some(engine) = engine {
-        lines.push(program("Claude Code", engine.claude().and_then(|p| claude::version(&p))));
+        for (name, ai) in [("Claude Code", Ai::Claude), ("Codex", Ai::Codex)] {
+            lines.push(program(name, engine.program(ai).and_then(|p| ai.version(&p))));
+        }
         let settings = engine.db().settings();
         lines.push(program(
             "GitHub CLI",
@@ -53,7 +55,9 @@ pub fn write(engine: Option<&Engine>, trouble: Option<&Problem>) -> String {
 fn program(name: &str, version: Res<String>) -> String {
     match version {
         Ok(version) => format!("{name} {version}"),
-        Err(Problem { reason: Reason::GithubMissing, .. }) => format!("{name} is not installed"),
+        Err(Problem { reason: Reason::GithubMissing | Reason::CodexMissing, .. }) => {
+            format!("{name} is not installed")
+        }
         Err(Problem { reason, .. }) => format!("{name}: {reason:?}"),
     }
 }
@@ -81,6 +85,7 @@ mod tests {
         let engine = Engine::new(home.to_path_buf(), "no-program".into(), |_| {}).unwrap();
         let settings = crate::db::Settings {
             claude: r"C:\Users\ana\claude.exe".into(),
+            codex: r"C:\Users\ana\codex.exe".into(),
             gh: r"C:\Users\ana\gh.exe".into(),
             ..Default::default()
         };

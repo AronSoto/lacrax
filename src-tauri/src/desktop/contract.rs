@@ -2,8 +2,8 @@
 
 use super::{Cue, commands, tray};
 use crate::{
-    claude::{self, permissions},
-    common, db, engine, git, github,
+    ai::{self, permissions},
+    claude, common, db, engine, git, github,
 };
 use std::collections::BTreeSet;
 use ts_rs::{Config, TS};
@@ -17,12 +17,15 @@ fn types() -> String {
         ($($t:ty),* $(,)?) => { [$(<$t as TS>::decl(cfg)),*] };
     }
     let declared = declare![
+        ai::Ai,
         db::Project,
         db::Status,
         db::Task,
         db::Settings,
         db::AllowedCommand,
         engine::AppState,
+        engine::AiAccount,
+        engine::SpentLimit,
         engine::ImageAttachment,
         engine::Prompt,
         engine::Review,
@@ -30,16 +33,16 @@ fn types() -> String {
         permissions::RequestKind,
         permissions::PermissionRequest,
         permissions::Denier,
-        claude::Question,
-        claude::Account,
-        claude::Model,
-        claude::Limit,
+        ai::Question,
+        ai::Account,
+        ai::Model,
+        ai::Limit,
         db::ModelRecord,
-        claude::MessageKind,
-        claude::Verb,
-        claude::Doing,
+        ai::MessageKind,
+        ai::Verb,
+        ai::Doing,
         engine::News,
-        claude::Message,
+        ai::Message,
         claude::ExternalSession,
         git::FileChange,
         git::DiffLine,
@@ -55,7 +58,7 @@ fn types() -> String {
         engine::ProjectRepo,
         common::Reason,
         common::Problem,
-        commands::ClaudeInfo,
+        commands::ProgramInfo,
         tray::TrayTask,
         tray::TrayWords,
         Cue,
@@ -73,7 +76,7 @@ fn types() -> String {
     }
     text.push_str(
         "// What the person is asked for: which fields come depends on the status of the task\n\
-         export type Decision = Partial<PermissionRequest & Question & Review & Problem>;\n",
+         export type Decision = Partial<PermissionRequest & Question & Review & SpentLimit & Problem>;\n",
     );
     text
 }

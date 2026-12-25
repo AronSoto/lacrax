@@ -5,7 +5,8 @@ import { useApp } from '@lacrax/app/context';
 import { AgentText } from '@lacrax/components/AgentText';
 import { AiOrb } from '@lacrax/components/AiOrb';
 import { Button } from '@lacrax/components/ui/Button';
-import type { FileChange, Status } from '@lacrax/lib/api';
+import type { Ai, FileChange, Status } from '@lacrax/lib/api';
+import { aiNames } from '@lacrax/utils/ais';
 import { classes } from '@lacrax/utils/classes';
 import {
   blocksOf,
@@ -27,7 +28,7 @@ interface Around {
 }
 
 // What the person asked, what the agent did about it, and what it said at the end.
-export function ConversationTurn({ turn, ...around }: { turn: Turn } & Around) {
+export function ConversationTurn({ turn, ai, ...around }: { turn: Turn; ai: Ai } & Around) {
   const app = useApp();
   const t = useT();
   const { asked, work, answer, isLast } = turn;
@@ -38,9 +39,9 @@ export function ConversationTurn({ turn, ...around }: { turn: Turn } & Around) {
       {asked && <Asked message={asked} />}
       {(work.length > 0 || answer || isThinking) && (
         <div className={styles.agent}>
-          <AiOrb ai="claude" size={22} />
+          <AiOrb ai={ai} size={22} />
           <div>
-            <h2 className="visually-hidden">{t`The agent`}</h2>
+            <h2 className="visually-hidden">{aiNames[ai]}</h2>
             {hasActions ? (
               <Work turn={turn} {...around} />
             ) : (
@@ -141,11 +142,15 @@ function Work({
         </AgentText>
       );
     const hasDiff = changes.some(({ path }) => path === step.text);
+    // Codex asks for several files at once, and each one brings the same answer.
+    const next = work[work.indexOf(step) + 1];
+    const isToldNext = next?.denied === step.denied && next?.result === step.result;
     return (
       <ConversationAction
         key={step.at}
         step={step}
         asks={step.live && isLast && status === 'permission'}
+        isToldNext={isToldNext}
         onOpenFile={hasDiff ? () => openChanges(step.text) : undefined}
       />
     );

@@ -1,4 +1,6 @@
+pub mod ai;
 pub mod claude;
+pub mod codex;
 pub mod common;
 pub mod db;
 mod desktop;
@@ -91,7 +93,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::load_state,
             commands::diagnosis,
-            commands::claude_info,
+            commands::program_info,
             commands::refresh_account,
             commands::sign_in,
             commands::model_records,
@@ -101,6 +103,7 @@ pub fn run() {
             commands::answer_permission,
             commands::stop_task,
             commands::resume_task,
+            commands::wait_for_limit,
             commands::close_task,
             commands::check_merge,
             commands::merge_task,

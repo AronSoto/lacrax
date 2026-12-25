@@ -3,16 +3,24 @@ import { Check } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useApp } from '@lacrax/app/context';
 import { Button } from '@lacrax/components/ui/Button';
+import { aiNames, canWork, isHere, programNames } from '@lacrax/utils/ais';
 import { classes } from '@lacrax/utils/classes';
-import { explain } from '@lacrax/utils/problems';
 import styles from './FirstSteps.module.css';
 
 // Until there is a first task: what is missing, one thing at a time.
 export function FirstSteps() {
   const app = useApp();
   const t = useT();
-  const { version = '', error } = app.claude ?? {};
-  const signedOut = !!version && app.account?.signed_in === false;
+  // Any of them is enough to start.
+  const found = app.ais.filter((ai) => ai.program?.version);
+  const ready = found.find(canWork);
+  const signedOut = ready ? undefined : found[0];
+  const isMissing = app.ais.every((ai) => ai.program && !isHere(ai));
+  const { version = '' } = ready?.program ?? {};
+  const [readyName, outName] = [
+    ready && programNames[ready.id],
+    signedOut && aiNames[signedOut.id],
+  ];
   const hasProject = app.projects.length > 0;
   return (
     <section className={styles.steps} aria-labelledby="first-steps">
@@ -22,16 +30,24 @@ export function FirstSteps() {
       </p>
       <ol>
         <Step
-          done={!!version && !signedOut}
-          current={!!error || signedOut}
+          done={!!ready}
+          current={isMissing || !!signedOut}
           name={
-            error
-              ? t`Claude Code is missing`
-              : signedOut
-                ? t`Sign in to Claude`
-                : t`Claude Code is ready`
+            isMissing
+              ? t`An AI is missing`
+              : outName
+                ? t`Sign in to ${outName}`
+                : readyName
+                  ? t`${readyName} is ready`
+                  : t`Looking for your AIs`
           }
-          note={error ? explain(t, error) : version ? t`Version ${version}` : t`Looking for it…`}
+          note={
+            isMissing
+              ? t`Install Claude Code or Codex: with one of them you can start. If it is already on this PC, say where in Settings.`
+              : ready
+                ? t`Version ${version}`
+                : t`Claude Code or Codex, on this PC.`
+          }
         >
           {signedOut ? (
             <Button variant="primary" onClick={() => app.showView('ais')}>
@@ -45,7 +61,7 @@ export function FirstSteps() {
         </Step>
         <Step
           done={hasProject}
-          current={!!version && !signedOut && !hasProject}
+          current={!!ready && !hasProject}
           name={t`Add your first project`}
           note={
             app.projects[0]?.name ??
@@ -57,7 +73,7 @@ export function FirstSteps() {
           </Button>
         </Step>
         <Step
-          current={!!version && !signedOut && hasProject}
+          current={!!ready && hasProject}
           name={t`Ask for something small`}
           note={t`A text to correct or a test that is missing: easy to review, and you see how it all works.`}
         >

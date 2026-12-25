@@ -310,11 +310,11 @@ export async function open({ home, complaints }, size) {
   return app;
 }
 
-// Once per folder: English whatever the machine speaks, a Claude that costs nothing, and no notices
+// Once per folder: English whatever the machine speaks, AIs that cost nothing, and no notices
 export async function prepare(app) {
   const { settings } = await app.ask('load_state');
   const quiet = { notify_decision: false, notify_done: false, notify_error: false };
-  const programs = { claude: FAKE_CLAUDE, gh: FAKE_CLAUDE };
+  const programs = { claude: FAKE_CLAUDE, codex: FAKE_CLAUDE, gh: FAKE_CLAUDE };
   const change = { language: 'en', check_updates: false, ...programs, ...quiet };
   await app.ask('save_settings', { settings: { ...settings, ...change } });
   await app.reload();
