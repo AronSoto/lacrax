@@ -2,7 +2,6 @@
 
 use std::{thread::sleep, time::Duration};
 
-const WHO: &str = "name: Mara\njob: Texts\nabout: She writes posts.\n";
 const SKILL: &str =
     "---\nname: post\ndescription: To write a post\n---\n# A post\n\nThree titles first.";
 const HOOKS: &str = r#"{"hooks": {"Stop": [{"hooks": [{"type": "command", "command": "npx cspell .", "statusMessage": "Spelling"}]}]}}"#;
@@ -38,9 +37,11 @@ pub fn answer(prompt: &str) -> String {
         }
         "drop" => proposal("Gone.", "<remove path=\"hooks/hooks.json\"/>\n"),
         _ => {
+            let name = if word == "named" { rest } else { "Mara" };
+            let who = format!("name: {name}\njob: Texts\nabout: She writes posts.\n");
             let how = file("instructions.md", "One idea per text.");
             let does = [file("skills/post/SKILL.md", SKILL), file("hooks/hooks.json", HOOKS)];
-            proposal("Here she is.", &format!("{WHO}{how}{}", does.concat()))
+            proposal("Here she is.", &format!("{who}{how}{}", does.concat()))
         }
     }
 }

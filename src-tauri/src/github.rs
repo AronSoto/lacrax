@@ -1,6 +1,6 @@
 //! GitHub, through its official program: it has the session of the person, that Lacrax never sees.
 
-use crate::common::{Problem, Reason, Res, no_window, own_window};
+use crate::common::{self, Problem, Reason, Res, no_window, open_console};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{
@@ -69,11 +69,10 @@ pub enum PullState {
 
 /// The one chosen or, without it, the first found on this machine.
 pub fn locate(chosen: &str) -> Res<PathBuf> {
-    let path = std::env::var_os("PATH").unwrap_or_default();
     // Its own folder too: installed while Lacrax is open, the PATH does not have it yet.
     let own = std::env::var_os("ProgramFiles").map(|p| Path::new(&p).join("GitHub CLI"));
-    let mut all = std::env::split_paths(&path).chain(own).map(|d| d.join("gh.exe"));
-    let found = if chosen.is_empty() { all.find(|p| p.is_file()) } else { Some(chosen.into()) };
+    let name = if cfg!(windows) { "gh.exe" } else { "gh" };
+    let found = if chosen.is_empty() { common::find(&[name], own) } else { Some(chosen.into()) };
     found.filter(|p: &PathBuf| p.is_file()).ok_or(Reason::GithubMissing.into())
 }
 
@@ -205,11 +204,11 @@ pub fn pull_state(gh: &Path, folder: &Path, url: &str) -> Res<PullState> {
 /// The sign-in is of GitHub, in its page: Lacrax neither sees it nor takes part.
 pub fn sign_in(gh: &Path, folder: &Path) -> Res<()> {
     let mut c = Command::new(gh);
-    own_window(&mut c).args(["auth", "login", "--hostname", HOST]).current_dir(folder);
+    c.args(["auth", "login", "--hostname", HOST]).current_dir(folder);
     // Otherwise it first offers to change the git of the person, which nobody needs here.
     c.env("GH_PROMPT_DISABLED", "1");
-    let opened = c.args(["--git-protocol", "https", "--web"]).spawn();
-    opened.map(drop).map_err(|e| Reason::GithubMissing.with(e))
+    let opened = open_console(c.args(["--git-protocol", "https", "--web"]));
+    opened.map_err(|e| Reason::GithubMissing.with(e))
 }
 
 #[cfg(test)]

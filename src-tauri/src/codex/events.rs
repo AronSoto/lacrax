@@ -183,9 +183,13 @@ mod tests {
 
     #[test]
     fn a_conversation_with_what_it_ran_and_what_it_changed() {
+        let line =
+            r"'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe' -Command 'node --test'";
+        // Out of Windows that shell can be anything, and it is told.
+        let ran = if cfg!(windows) { "node --test" } else { line };
         let command = |status: &str, output: Value| {
             json!({"threadId": "t", "item": {"type": "commandExecution",
-            "id": "1", "command": r"'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe' -Command 'node --test'", "status": status, "aggregatedOutput": output}})
+            "id": "1", "command": line, "status": status, "aggregatedOutput": output}})
         };
         let edit = json!({"threadId": "t", "item": {"type": "fileChange", "id": "2", "status": "completed", "changes": [
             {"path": r"C:\copy\a.ts", "kind": {"type": "update"}}, {"path": r"C:\copy\b.ts", "kind": {"type": "add"}},
@@ -213,7 +217,7 @@ mod tests {
         assert_eq!(
             told,
             [
-                (Some(Verb::Run), "node --test", "1 failed", true),
+                (Some(Verb::Run), ran, "1 failed", true),
                 (Some(Verb::Edit), "a.ts", "", false),
                 (Some(Verb::Write), "b.ts", "", false),
                 (Some(Verb::Delete), "old.ts", "", false),
@@ -227,6 +231,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(windows)]
     fn what_it_only_reads_is_not_told_as_a_command() {
         let ran = |id: &str, script: &str, status: &str| {
             let line = format!(

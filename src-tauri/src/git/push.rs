@@ -130,7 +130,7 @@ fn what_it_said(stderr: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::common::TestFolder;
+    use crate::common::{TestFolder, system::write_hook};
     use std::{fs, path::PathBuf};
 
     /// A repo of the person whose GitHub is a folder next to it.
@@ -173,7 +173,7 @@ mod tests {
         }
         fn hook(&self, folder: &str, text: &str) {
             fs::create_dir_all(self.repo().join(folder)).unwrap();
-            fs::write(self.repo().join(folder).join("pre-push"), text).unwrap();
+            write_hook(&self.repo().join(folder).join("pre-push"), text);
         }
     }
 
@@ -276,7 +276,7 @@ mod tests {
         let p = Place::new();
         let start = p.run(&["rev-parse", "HEAD"]);
         let refuse = "#!/bin/sh\necho 'GH013: it holds a secret' >&2\nexit 1\n";
-        fs::write(p.github().join("hooks/pre-receive"), refuse).unwrap();
+        write_hook(&p.github().join("hooks/pre-receive"), refuse);
         let e = p.push(&start).unwrap_err();
         assert_eq!((e.reason, e.detail.as_str()), (Reason::PushFailed, "GH013: it holds a secret"));
         assert_eq!(p.uploaded(), "");

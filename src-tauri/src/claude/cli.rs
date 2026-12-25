@@ -2,7 +2,7 @@
 
 use crate::{
     ai::{self, Launch, RULES},
-    common::{Reason, Res, no_window, own_window},
+    common::{self, Reason, Res, no_window, open_console},
 };
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -12,6 +12,8 @@ use std::{
     process::{Command, Stdio},
 };
 
+const NAMES: &[&str] = if cfg!(windows) { &["claude.exe", "claude.cmd"] } else { &["claude"] };
+
 /// The path chosen in settings or, without one, the first found on this machine.
 pub fn locate(chosen: &str) -> Res<PathBuf> {
     if !chosen.is_empty() {
@@ -19,7 +21,7 @@ pub fn locate(chosen: &str) -> Res<PathBuf> {
         return if p.is_file() { Ok(p) } else { Err(Reason::ClaudeMoved.into()) };
     }
     let own = std::env::home_dir().map(|h| h.join(".local/bin"));
-    ai::find(&["claude.exe", "claude.cmd"], own).ok_or(Reason::ClaudeMissing.into())
+    common::find(NAMES, own).ok_or(Reason::ClaudeMissing.into())
 }
 
 pub fn command(claude: &Path) -> Command {
@@ -126,8 +128,8 @@ pub fn external_sessions(claude: &Path) -> Res<Vec<ExternalSession>> {
 
 /// The sign-in is of Claude Code, in a window of its own: Lacrax neither sees it nor takes part.
 pub fn sign_in(claude: &Path) -> Res<()> {
-    let opened = own_window(&mut command(claude)).args(["auth", "login"]).spawn();
-    opened.map(drop).map_err(|e| Reason::ClaudeNotOpened.with(e))
+    let opened = open_console(command(claude).args(["auth", "login"]));
+    opened.map_err(|e| Reason::ClaudeNotOpened.with(e))
 }
 
 pub fn version(claude: &Path) -> Res<String> {

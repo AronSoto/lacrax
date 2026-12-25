@@ -229,7 +229,7 @@ pub fn delete_branch(repo: &Path, branch: &str) -> Res<()> {
 mod tests {
     use super::*;
     use crate::{
-        common::TestFolder,
+        common::{TestFolder, system},
         git::{create_worktree, save},
     };
     use std::{fs, path::PathBuf};
@@ -396,27 +396,25 @@ mod tests {
 
     #[test]
     fn a_merge_that_cannot_end_takes_back_what_it_wrote() {
-        use std::os::windows::fs::OpenOptionsExt;
         let p = Place::new();
         p.write("gone.txt", "gone\n");
-        p.write("open.txt", "open\n");
+        fs::create_dir(p.repo().join("open")).unwrap();
+        p.write("open/a.txt", "open\n");
         p.commit();
         git(&p.copy(), &["reset", "-q", "--hard", "develop"]).unwrap();
-        for path in ["a.txt", "b/new.txt", "open.txt", "z.txt"] {
+        for path in ["a.txt", "b/new.txt", "open/a.txt", "z.txt"] {
             fs::create_dir_all(p.copy().join("b")).unwrap();
             p.agent(path, "of the agent\n");
         }
         fs::remove_file(p.copy().join("gone.txt")).unwrap();
         save(&p.repo(), &p.copy(), "lacrax/x", "x").unwrap();
         let before = p.picture();
-        // As a program that is running has it.
-        let path = p.repo().join("open.txt");
-        let open = fs::OpenOptions::new().read(true).share_mode(1).open(path).unwrap();
+        let open = system::in_use(&p.repo().join("open/a.txt"));
         assert_eq!(p.merge().unwrap_err().reason, Reason::MergeFailed);
         assert_eq!(p.picture(), before);
         drop(open);
         p.merge().unwrap();
-        assert_eq!(p.read("open.txt"), "of the agent\n");
+        assert_eq!(p.read("open/a.txt"), "of the agent\n");
     }
 
     #[test]
@@ -494,7 +492,10 @@ mod tests {
         fs::create_dir(p.copy().join(".husky")).unwrap();
         for hook in ["post-index-change", "post-merge", "post-checkout"] {
             let ran = ran.to_string_lossy().replace('\\', "/");
-            p.agent(&format!(".husky/{hook}"), &format!("#!/bin/sh\necho {hook} >> '{ran}'\n"));
+            let path = format!(".husky/{hook}");
+            let script = format!("#!/bin/sh\necho {hook} >> '{ran}'\n");
+            system::write_hook(&p.copy().join(&path), &script);
+            p.agent(&path, &script);
         }
         p.merge().unwrap();
         let ran = fs::read_to_string(ran).unwrap_or_default();

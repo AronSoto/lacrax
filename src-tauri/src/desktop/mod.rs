@@ -1,16 +1,32 @@
-//! The window, and what Lacrax does with Windows: notices, the icon next to the clock and updates.
+//! The window, and what Lacrax does with the system: notices, the icon next to the clock, updates.
 
 pub mod closing;
 pub mod commands;
 #[cfg(test)]
 mod contract;
 mod diagnosis;
+#[cfg_attr(target_os = "linux", path = "notices_linux.rs")]
+#[cfg_attr(target_os = "macos", path = "notices_macos.rs")]
 pub mod notices;
 pub mod tray;
 pub mod update;
 pub mod window;
 
 use serde::Serialize;
+
+/// An agent can write anything: here it is only text, and what XML does not allow is left out.
+#[cfg(not(target_os = "macos"))]
+fn escape(text: &str) -> String {
+    text.chars()
+        .filter(|c| !c.is_control() && !matches!(c, '\u{fffe}' | '\u{ffff}'))
+        .map(|c| match c {
+            '&' => "&amp;".into(),
+            '<' => "&lt;".into(),
+            '>' => "&gt;".into(),
+            c => c.to_string(),
+        })
+        .collect()
+}
 
 /// What only the window can do, because it has the words or knows what is open. Its event is "cue".
 #[derive(Serialize, Clone, Copy, Debug)]

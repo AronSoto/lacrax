@@ -3,7 +3,7 @@
 use super::bridge::Job;
 use crate::{
     ai::{self, Launch},
-    common::{Reason, Res, no_window, own_window},
+    common::{self, Reason, Res, no_window, open_console},
 };
 use std::{
     fs,
@@ -11,17 +11,20 @@ use std::{
     process::{Command, Stdio},
 };
 
+const NAMES: &[&str] = if cfg!(windows) { &["codex.exe", "codex.cmd"] } else { &["codex"] };
+
 /// The path chosen in settings or, without one, the first found on this machine.
 pub fn locate(chosen: &str) -> Res<PathBuf> {
     if !chosen.is_empty() {
         let p = PathBuf::from(chosen);
         return if p.is_file() { Ok(p) } else { Err(Reason::CodexMoved.into()) };
     }
-    let own = std::env::var_os("LOCALAPPDATA")
-        .map(|d| PathBuf::from(d).join("Programs/OpenAI/Codex/bin"));
-    ai::find(&["codex.exe", "codex.cmd"], own)
-        .or_else(of_its_app)
-        .ok_or(Reason::CodexMissing.into())
+    let own = if cfg!(windows) {
+        std::env::var_os("LOCALAPPDATA").map(|d| PathBuf::from(d).join("Programs/OpenAI/Codex/bin"))
+    } else {
+        std::env::home_dir().map(|h| h.join(".local/bin"))
+    };
+    common::find(NAMES, own).or_else(of_its_app).ok_or(Reason::CodexMissing.into())
 }
 
 /// The one inside the Codex app of the Microsoft Store, whose folder changes with each version.
@@ -83,8 +86,8 @@ pub fn version(codex: &Path) -> Res<String> {
 
 /// The sign-in is of Codex, in a window of its own: Lacrax neither sees it nor takes part.
 pub fn sign_in(codex: &Path) -> Res<()> {
-    let opened = own_window(&mut command(codex)).arg("login").spawn();
-    opened.map(drop).map_err(|e| Reason::CodexNotOpened.with(e))
+    let opened = open_console(command(codex).arg("login"));
+    opened.map_err(|e| Reason::CodexNotOpened.with(e))
 }
 
 /// Codex leaves as soon as nobody listens to it: `helper`, a copy of Lacrax, stays with it.

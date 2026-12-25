@@ -616,7 +616,7 @@ impl Engine {
         plugin::save(&folder, &crew.files, &turns::slug(&crew.name), &crew.about)?;
         let how = crew.files.get(plugin::INSTRUCTIONS).map(String::as_str).unwrap_or_default();
         let name = &crew.name;
-        let plugin = turns::slug(name);
+        let plugin = plugin::name_of(&turns::slug(name));
         let own =
             crew.files.keys().filter_map(|p| p.strip_prefix("skills/")?.strip_suffix("/SKILL.md"));
         let own: Vec<_> = own.map(|skill| format!("{plugin}:{skill}")).collect();

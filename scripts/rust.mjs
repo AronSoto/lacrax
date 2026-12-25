@@ -29,6 +29,8 @@ const { status, error } = spawnSync('cargo', [...TASKS[task].split(' '), ...more
   env: {
     ...process.env,
     PATH: [join(homedir(), '.cargo', 'bin'), process.env.PATH].join(delimiter),
+    // Each test copies the program, and out of Windows what a debugger reads goes inside: 300 MB
+    ...(process.platform === 'win32' ? {} : { CARGO_PROFILE_DEV_STRIP: 'debuginfo' }),
   },
   stdio: 'inherit',
 });

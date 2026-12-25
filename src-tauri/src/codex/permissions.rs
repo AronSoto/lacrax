@@ -92,17 +92,20 @@ mod tests {
 
     #[test]
     fn a_command_is_shown_without_its_shell_and_with_its_folder_if_it_is_another() {
+        let line =
+            r"'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe' -Command 'node --test'";
+        // Out of Windows that shell can be anything, and it is shown.
+        let shown = if cfg!(windows) { "node --test" } else { line };
         let command = |cwd: &str| {
             of(json!({"method": "item/commandExecution/requestApproval", "params": {
-                "kind": "command", "cwd": cwd, "reason": "To check it",
-                "command": r"'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe' -Command 'node --test'"}}))
+                "kind": "command", "cwd": cwd, "reason": "To check it", "command": line}}))
         };
         let r = command(r"C:\copy");
         assert_eq!(
             (r.kind, r.code.as_str(), r.detail.as_str()),
-            (RequestKind::Command, "node --test", "To check it")
+            (RequestKind::Command, shown, "To check it")
         );
-        assert_eq!((r.outside.as_str(), r.command.as_deref()), ("", Some("node --test")));
+        assert_eq!((r.outside.as_str(), r.command.as_deref()), ("", Some(shown)));
         let elsewhere = command(r"C:\Users\ana");
         assert_eq!((elsewhere.outside.as_str(), elsewhere.command), ("C:/Users/ana", None));
         assert_eq!(command(r"C:\copy\web").outside, "web");

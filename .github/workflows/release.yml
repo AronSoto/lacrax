@@ -1,11 +1,13 @@
 name: Release
 
-# Every push to develop comes here. The commit "release: Implement vX.Y.Z", with its version and its
-# entry in the changelog, becomes a tag and a GitHub Release. The rest end in the first job.
+# The commit "release: Implement vX.Y.Z", with its version and its entry in the changelog, becomes a
+# tag and a GitHub Release. Nothing else changes these files, but for a package in package.json: that
+# ends in the first job. CI is who says that a release commit came without them.
 # After a failure the same version goes again, by hand: the tag is the last thing created.
 on:
   push:
     branches: [develop]
+    paths: [changelog/CHANGELOG.md, package.json]
   workflow_dispatch:
 
 permissions:

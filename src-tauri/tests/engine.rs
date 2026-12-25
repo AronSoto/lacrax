@@ -16,9 +16,7 @@ use lacrax_lib::{
 use serde_json::{Value, json};
 use std::{
     fs,
-    os::windows::fs::OpenOptionsExt,
     path::{Path, PathBuf},
-    process::Command,
     sync::{Barrier, mpsc},
     thread::sleep,
     time::{Duration, Instant, SystemTime},
@@ -183,7 +181,7 @@ fn without_an_env_file_that_cannot_be_read_there_is_no_task_nor_half_a_copy() {
     let m = bench(4);
     let repo = m.dir.join("shop");
     fill(&repo, &[(".gitignore", ".env\n")], &[(".env", "KEY=1")]);
-    let taken = fs::OpenOptions::new().read(true).share_mode(0).open(repo.join(".env")).unwrap();
+    let taken = unreadable(&repo.join(".env"));
     let prompt = || Prompt { text: "fix it".into(), ..Default::default() };
     let e = m.engine.create(&m.project, prompt()).unwrap_err();
     assert!(e.reason == Reason::WorktreeFailed && e.detail.starts_with(".env: "), "{e:?}");
@@ -214,7 +212,7 @@ fn a_closed_task_leaves_its_work_in_its_branch_and_takes_no_place() {
     let repo = m.dir.join("shop");
     fill(&repo, &[(".gitignore", "node_modules\n")], &[]);
     // What would stop or hang a commit of the person: a hook, a signature and no name.
-    fs::write(repo.join(".git/hooks/pre-commit"), "#!/bin/sh\nexit 1\n").unwrap();
+    write_hook(&repo.join(".git/hooks/pre-commit"), "#!/bin/sh\nexit 1\n");
     for (key, value) in [("commit.gpgsign", "true"), ("user.name", ""), ("user.email", "")] {
         git_in(&repo, &["config", key, value]);
     }
@@ -225,11 +223,7 @@ fn a_closed_task_leaves_its_work_in_its_branch_and_takes_no_place() {
         fs::create_dir(folder).unwrap();
     }
     fs::write(outside.join("theirs.txt"), "theirs").unwrap();
-    let link = Command::new("cmd")
-        .args(["/c", "mklink", "/J"])
-        .args([&modules.join("library"), &outside])
-        .output();
-    assert!(link.unwrap().status.success());
+    link_folder(&modules.join("library"), &outside);
     let before = shown(&m, &t.id);
     m.engine.close(&t.id, true).unwrap();
     // As if Lacrax had closed right after saving: the next one ends the job.
@@ -280,7 +274,8 @@ fn a_copy_that_something_has_open_stays_whole_until_it_is_free() {
     let m = bench(4);
     let t = m.wait_for(&m.create("fix it").id, Status::Review);
     let copy = Path::new(&t.folder);
-    let open = fs::OpenOptions::new().read(true).share_mode(1).open(copy.join("new.txt")).unwrap();
+    // Where a copy moves with its files open, what stops it is the folder it is in.
+    let open = in_use(&if cfg!(windows) { copy.join("new.txt") } else { copy.into() });
     m.engine.close(&t.id, true).unwrap();
     // What the person writes there meanwhile is not lost either.
     fs::write(copy.join("late.txt"), "late").unwrap();
@@ -300,7 +295,7 @@ fn a_task_whose_work_cannot_be_saved_stays_open_and_keeps_it() {
     let m = bench(4);
     let t = m.wait_for(&m.create("fix it").id, Status::Review);
     let file = Path::new(&t.folder).join("new.txt");
-    let taken = fs::OpenOptions::new().read(true).share_mode(0).open(&file).unwrap();
+    let taken = unreadable(&file);
     let e = m.engine.close(&t.id, true).unwrap_err();
     assert!(e.reason == Reason::WorkNotSaved && e.detail.contains("new.txt"), "{e:?}");
     assert_eq!(m.engine.db().task(&t.id).unwrap().status, Status::Review);
@@ -1092,8 +1087,11 @@ fn github_says_whose_session_it_has_or_what_is_missing() {
     assert_eq!(repos.iter().map(|p| p.repo.as_str()).collect::<Vec<_>>(), ["ana/shop"]);
     g.change("login", Value::Null);
     assert_eq!(engine.github().unwrap(), is(Connection::SignedOut, ""));
-    // It signs in without asking anything first.
+    // It signs in without asking anything first. Out of Windows it takes a terminal, and a screen.
+    #[cfg(windows)]
     engine.sign_in_github().unwrap();
+    #[cfg(unix)]
+    g.change("login", json!("ana"));
     let t0 = Instant::now();
     while engine.github().unwrap().state != Connection::Ready {
         assert!(t0.elapsed() < Duration::from_secs(20), "it never signed in");

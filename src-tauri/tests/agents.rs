@@ -148,6 +148,18 @@ fn what_cannot_be_read_or_would_act_alone_changes_nothing() {
 }
 
 #[test]
+fn an_agent_is_told_its_skills_as_claude_code_calls_them() {
+    let m = bench(4);
+    // Those that start like this are not taken: it is saved with another name.
+    let id = m.engine.build_agent(prompt(Ai::Claude, "named Claudette")).unwrap();
+    built(&m, &id);
+    say_yes(&m, &id);
+    let told = who(&m, &ask(&m, &id, "who are you"));
+    assert!(told["manifest"].as_str().unwrap().contains(r#""name":"agent-claudette""#), "{told}");
+    assert!(told["rules"].as_str().unwrap().contains(" agent-claudette:post"), "{told}");
+}
+
+#[test]
 fn a_task_keeps_its_agent_as_it_was_when_it_was_asked() {
     let m = bench(4);
     let id = mara(&m);

@@ -24,6 +24,7 @@
     "format:check": "prettier --check . && node scripts/rust.mjs format:check",
     "test": "vitest run --project interface --project scripts",
     "test:rust": "node scripts/rust.mjs test",
+    "test:linux": "node scripts/linux.mjs",
     "test:app": "tauri build --no-bundle && pnpm build:fake && vitest run --project app"
   },
   "dependencies": {

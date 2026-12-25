@@ -45,6 +45,7 @@ fn open_engine(app: &tauri::App) -> Res<Arc<Engine>> {
         Some(c) => c.into(),
         None => app.path().home_dir().map_err(|e| unavailable(&e))?.join(".lacrax"),
     };
+    let home = common::make_home(home);
     let program = std::env::current_exe().map_err(|e| unavailable(&e))?;
     let handle = app.handle().clone();
     let engine = Engine::new(home.clone(), program.clone(), move |e| forward(&handle, e))?;
@@ -82,6 +83,8 @@ fn start(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
 }
 
 pub fn run() {
+    #[cfg(unix)]
+    common::learn_path();
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _, _| window::bring_to_front(app)))
         .plugin(tauri_plugin_dialog::init())

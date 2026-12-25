@@ -371,6 +371,14 @@ pub fn recover(folder: &Path) {
     }
 }
 
+/// How Claude Code calls it: its skills go behind this name.
+pub fn name_of(name: &str) -> String {
+    // Those that start like this are of Anthropic, and Claude Code does not take them.
+    let is_taken = ["claude", "anthropic", "cc-plugin"].iter().any(|own| name.starts_with(own));
+    let name = if is_taken || name.is_empty() { format!("agent-{name}") } else { name.into() };
+    name.trim_end_matches('-').to_owned()
+}
+
 /// Whole, or as it was before. `name` goes before its skills: "mara:blog-post".
 pub fn save(folder: &Path, files: &Files, name: &str, about: &str) -> Res<()> {
     let failed =
@@ -382,15 +390,18 @@ pub fn save(folder: &Path, files: &Files, name: &str, about: &str) -> Res<()> {
             fs::remove_dir_all(left).map_err(failed)?;
         }
     }
-    // Those that start like this are of Anthropic, and Claude Code does not take them.
-    let is_taken = ["claude", "anthropic", "cc-plugin"].iter().any(|own| name.starts_with(own));
-    let name = if is_taken || name.is_empty() { format!("agent-{name}") } else { name.into() };
-    let name = name.trim_end_matches('-');
-    let manifest = json!({"name": name, "description": about, "version": "1.0.0"}).to_string();
+    let manifest =
+        json!({"name": name_of(name), "description": about, "version": "1.0.0"}).to_string();
     for (path, text) in files.iter().chain([(&MANIFEST.to_owned(), &manifest)]) {
         let file = new.join(path);
         fs::create_dir_all(file.parent().unwrap_or(&new)).map_err(failed)?;
-        fs::write(file, text).map_err(failed)?;
+        fs::write(&file, text).map_err(failed)?;
+        // Its hooks open them, and out of Windows a file that is only written cannot be run.
+        #[cfg(unix)]
+        if path.starts_with("hooks/") || path.starts_with("scripts/") {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(&file, fs::Permissions::from_mode(0o755)).map_err(failed)?;
+        }
     }
     // With something of it open, Windows refuses here, and nothing has changed.
     if folder.exists() {
@@ -569,6 +580,19 @@ mod tests {
         fs::remove_file(folder.join("settings.json")).unwrap();
         fs::write(folder.join(MANIFEST), r#"{"name": "a", "hooks": {"Stop": []}}"#).unwrap();
         assert_eq!(load(&folder).unwrap_err().reason, Reason::AgentUnsafe);
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn a_program_of_its_own_can_be_run() {
+        let home = TestFolder::new();
+        let folder = home.join("mara");
+        let files =
+            agent(&[("hooks/check.sh", "#!/bin/sh\nexit 7"), ("scripts/a.sh", "#!/bin/sh")]);
+        save(&folder, &files, "mara", "").unwrap();
+        let run = |file: &str| std::process::Command::new(folder.join(file)).status();
+        assert_eq!(run("hooks/check.sh").unwrap().code(), Some(7));
+        assert!(run("scripts/a.sh").unwrap().success() && run("instructions.md").is_err());
     }
 
     #[test]
