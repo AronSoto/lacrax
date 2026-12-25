@@ -45,6 +45,10 @@ pub fn script(line: &str) -> Option<String> {
 
 /// The model can choose its shell: any other one is shown, whatever it is called.
 fn is_of_windows(program: &str) -> bool {
+    // Anywhere else, that path is a file that the copy of the agent can have.
+    if !cfg!(windows) {
+        return false;
+    }
     let plain = |p: &str| p.replace('/', "\\").to_lowercase();
     let folder = |name: &str, usual: &str| plain(&std::env::var(name).unwrap_or(usual.into()));
     let program = plain(program);
@@ -455,6 +459,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(windows)]
     fn the_person_reads_what_runs_and_not_the_shell() {
         let of = |rest: &str| script(&format!("{SHELL} {rest}"));
         assert_eq!(of("-Command 'rg --files'").unwrap(), "rg --files");
@@ -505,6 +510,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(windows)]
     fn whatever_could_do_something_else_waits() {
         let (_place, copy) = copy();
         for s in [
@@ -561,6 +567,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(windows)]
     fn what_is_not_of_the_copy_waits_too() {
         let (place, copy) = copy();
         for path in [
@@ -605,6 +612,19 @@ mod tests {
     }
 
     #[test]
+    #[cfg(unix)]
+    fn out_of_windows_its_shell_is_one_more_file_and_is_shown_as_it_is() {
+        let (_place, copy) = copy();
+        let shell = "C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe";
+        for shell in [shell, SHELL, "/bin/bash"] {
+            let line = format!("{shell} -Command 'rg --files'");
+            assert_eq!(script(&line), None, "{shell}");
+            assert!(!only_reads(&line, &copy, &copy, true), "{shell}");
+        }
+    }
+
+    #[test]
+    #[cfg(windows)]
     fn a_shell_that_comes_from_the_copy_is_not_trusted() {
         let (_place, copy) = copy();
         assert!(only_reads(&format!("{SHELL} -Command 'rg --files'"), &copy, &copy, true));
