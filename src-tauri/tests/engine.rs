@@ -85,6 +85,16 @@ fn the_account_is_known_before_any_task_and_each_answer_brings_it_up_to_date() {
 }
 
 #[test]
+fn what_is_left_of_the_plan_is_learned_also_if_the_window_reads_it_first() {
+    let m = bench(4);
+    let t = m.create("fix it");
+    m.read_to_the_end(&t.id);
+    m.wait_for(&t.id, Status::Review);
+    let limits = m.engine.load_state().unwrap().accounts.remove(0).limits;
+    assert_eq!(limits.iter().map(|l| l.used.round()).collect::<Vec<_>>(), [55.0, 29.0]);
+}
+
+#[test]
 fn a_notice_is_old_once_the_person_has_answered() {
     let m = bench(4);
     let t = m.wait_for(&m.create("permission echo hi").id, Status::Permission);

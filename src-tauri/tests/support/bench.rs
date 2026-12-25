@@ -131,6 +131,16 @@ impl Bench {
             sleep(Duration::from_millis(50));
         }
     }
+    /// Its conversation is open: what it says to the end, the window reads before the watcher.
+    pub fn read_to_the_end(&self, id: &str) {
+        let turn = self.engine.db().turns(id).unwrap().pop().unwrap();
+        let t0 = Instant::now();
+        while lacrax_lib::ai::is_alive(turn.pid, turn.started_at) {
+            assert!(t0.elapsed() < Duration::from_secs(20), "it never ended");
+            sleep(Duration::from_millis(50));
+        }
+        self.engine.conversation(id).unwrap();
+    }
     pub fn id(t: &Task) -> String {
         t.decision["id"].as_str().unwrap().into()
     }

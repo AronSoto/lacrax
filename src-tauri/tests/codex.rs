@@ -368,6 +368,17 @@ fn without_plan_left_it_is_one_more_decision_and_it_can_wait_for_it() {
 }
 
 #[test]
+fn when_the_plan_is_back_is_known_whoever_reads_it_first() {
+    let m = bench(4);
+    m.engine.refresh_account(Ai::Codex).unwrap();
+    let soon = lacrax_lib::common::now() / 1000 + 3600;
+    let t = create(&m, &format!("limit {soon}"));
+    m.read_to_the_end(&t.id);
+    let t = m.wait_for(&t.id, Status::Limit);
+    assert_eq!(t.decision["limit"]["resets_at"], soon * 1000, "{}", t.decision);
+}
+
+#[test]
 fn a_task_that_waits_for_its_plan_takes_nobody_s_turn() {
     let m = bench(1);
     let soon = lacrax_lib::common::now() / 1000 + 3600;

@@ -3,8 +3,7 @@
 use super::{account::read_limits, reads};
 use crate::{
     ai::{
-        EventReader, Finish, Limit, Message, MessageKind, Verb, permissions, relative_path,
-        truncate_text,
+        EventReader, Finish, Message, MessageKind, Verb, permissions, relative_path, truncate_text,
     },
     common::Reason,
 };
@@ -36,7 +35,12 @@ pub fn on_event(r: &mut EventReader, e: &Value) {
             let fresh = used("inputTokens").saturating_sub(used("cachedInputTokens"));
             r.tokens += fresh + used("outputTokens");
         }
-        "account/rateLimits/updated" => r.limits = read_limits(&p["rateLimits"]),
+        "account/rateLimits/updated" => {
+            r.limits = read_limits(&p["rateLimits"]);
+            // Until all of them are back, there is nothing to work with.
+            let full = r.limits.iter().filter(|l| l.used >= 99.0).max_by_key(|l| l.resets_at);
+            r.spent = full.cloned().or(r.spent.take());
+        }
         "turn/completed" => finish(r, &p["turn"]),
         "lacrax/failed" => {
             let is_unguarded = p["reason"] == "codex_unguarded";
@@ -54,9 +58,9 @@ pub fn on_event(r: &mut EventReader, e: &Value) {
 fn finish(r: &mut EventReader, turn: &Value) {
     r.partial.clear();
     let error = turn["status"] != "completed";
-    // Which window it was, and when it is back, is in the figures of the plan.
+    // Which window it was, and when it is back, was told before with the figures of the plan.
     let is_spent = turn["error"]["codexErrorInfo"] == "usageLimitExceeded";
-    let limit = (error && is_spent).then(Limit::default);
+    let limit = (error && is_spent).then(|| r.spent.take().unwrap_or_default());
     let said = r.messages.iter().rfind(|m| m.kind == MessageKind::Text).map(|m| m.text.clone());
     let text = if error { text(&turn["error"]["message"]) } else { said.unwrap_or_default() };
     r.finish = Some(Finish { error, text, limit, reason: None });
@@ -155,7 +159,7 @@ fn result_of(item: &Value) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ai::{Ai, permissions::Denier};
+    use crate::ai::{Ai, Limit, permissions::Denier};
     use serde_json::json;
 
     fn read(events: &[(&str, Value)]) -> EventReader {
@@ -256,5 +260,26 @@ mod tests {
         assert_eq!(ends(json!("usageLimitExceeded")).limit, Some(Limit::default()));
         let other = ends(json!("serverOverloaded"));
         assert!(other.error && other.limit.is_none() && other.text == "No more");
+    }
+
+    #[test]
+    fn the_end_brings_the_window_that_ran_out() {
+        let window = |used: u32, resets_at: u32| json!({"usedPercent": used, "windowDurationMins": 300, "resetsAt": resets_at});
+        let told = |primary: Value, secondary: Value| {
+            let limits = json!({"limitId": "codex", "primary": primary, "secondary": secondary});
+            ("account/rateLimits/updated", json!({"rateLimits": limits}))
+        };
+        let end = |events: &[(&str, Value)]| {
+            let mut r = read(events);
+            // The figures of the account take them away as they come.
+            r.new_limits();
+            let error = json!({"message": "No more", "codexErrorInfo": "usageLimitExceeded"});
+            let turn = json!({"threadId": "t", "turn": {"status": "failed", "error": error}});
+            on_event(&mut r, &json!({"method": "turn/completed", "params": turn}));
+            r.finish.unwrap().limit.unwrap().resets_at
+        };
+        assert_eq!(end(&[told(window(100, 7), window(40, 9))]), 7000);
+        assert_eq!(end(&[told(window(100, 7), window(100, 9))]), 9000);
+        assert_eq!(end(&[told(window(60, 7), window(40, 9))]), 0);
     }
 }

@@ -54,7 +54,8 @@ impl Engine {
         if initialized && self.db().mark_session_started(&t.id, &model, &session)? {
             (self.notify)(Event::Tasks);
         }
-        if fresh && !limits.is_empty() {
+        // Not only when fresh: the window could have read them first, and each one comes once.
+        if !limits.is_empty() {
             self.learn_limits(t.ai, limits)?;
         }
         if !live {
