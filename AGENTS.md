@@ -25,7 +25,7 @@ pnpm tauri build               # the installer, in src-tauri/target/release/bund
 node scripts/version.mjs       # the version, and whether every file agrees
 ```
 
-- The Rust suite runs against a fake Claude and a fake GitHub CLI (`src-tauri/tests/support`): no network and no plan spent.
+- The Rust suite runs against a fake Claude, a fake Codex and a fake GitHub CLI (`src-tauri/tests/support`): no network and no plan spent.
 - The interface runs against a fake backend (`src/test/backend.ts`). A test sits next to its file, as `*.test.ts`, and uses the window as a person does: it looks for what is read and presses it.
 - `LACRAX_HOME` moves the data folder (`~/.lacrax` by default). Always set it when trying the app, so the real tasks stay out of it.
 - `pnpm tauri dev` kills running agents when it restarts the app. That they outlive the window is checked with `lacrax.exe` opened on its own.
@@ -40,8 +40,10 @@ node scripts/version.mjs       # the version, and whether every file agrees
   - `lib/`: `api.ts` (the only door to the backend), `backend.ts` (what crosses it, written by `pnpm types`), the language (`i18n.ts`) and the glass sphere of each AI (`orbs.ts` and its shader, `orb.frag`). `test/`: what the tests share.
   - Styles live next to their component, in `Name.module.css`. `styles/` is what belongs to everybody: `tokens.css` (every color, size and duration), `base.css` (elements, never a class), `utils.css` (the few classes many files write) and `cover.css`.
 - `src-tauri/src/`: the backend, one folder per job. `lib.rs` starts it and lists its commands.
-  - `engine/` creates tasks, watches their processes and decides their status. It knows nothing of the window. `turns.rs`: what the person asks for. `watch.rs`: the watcher, and what it starts. `conversation.rs`: what was said. `copies.rs`: closing a task, whose work goes to its branch and whose copy goes away, and merging or discarding that work. `pulls.rs`: publishing it as a PR. `helper.rs`: the copy of the program that answers permissions.
+  - `engine/` creates tasks, watches their processes and decides their status. It knows nothing of the window. `turns.rs`: what the person asks for. `watch.rs`: the watcher, and what it starts. `conversation.rs`: what was said. `copies.rs`: closing a task, whose work goes to its branch and whose copy goes away, and merging or discarding that work. `pulls.rs`: publishing it as a PR. `helper.rs`: the copy of the program that serves the agents while they work.
+  - `ai/`: what every AI has in common, and `Ai`, which hands each job to the folder of the one that does the task: the account and its limits, reading what it says (`reader.rs`), permissions left on disk and answered from there, and opening and stopping its process.
   - `claude/` is the only place that knows Claude Code: `cli.rs` launches it, `events.rs` reads what it says, `account.rs` asks it for the account, its models and what is left of the plan, and `permissions.rs` is the permission hook, which is the program itself: `lacrax.exe permission ...`.
+  - `codex/` is the only place that knows Codex. `bridge.rs` is the program that stays with each turn, `lacrax.exe codex ...`: it speaks with the app server of Codex (`server.rs`) and takes every permission to the person. `reads.rs` is the short list of commands that only read the copy, and do not wait.
   - `git/`: the copies (`copies.rs`), what an agent did in them (`work.rs`), taking it to the folder of the person (`merge.rs`) and to GitHub (`push.rs`). It never runs a hook: an agent could have written it.
   - `github.rs`: what is asked to GitHub CLI: whose session it has, where a PR would go, and creating it.
   - `db/`: the history. `records.rs` is what it keeps, and `history.rs` opens it and brings an old one up to date.
@@ -55,12 +57,12 @@ node scripts/version.mjs       # the version, and whether every file agrees
 ## Rules every change keeps
 
 - **Permissions fail closed.** No answer, an error or data that cannot be read ends in a denial. No agent is ever launched with permissions turned off.
-- **Lacrax uses the official `claude` installed on the machine.** It never reads, stores or copies its credentials, nor the internal files of `~/.claude`: what it needs, it asks the CLI.
+- **Lacrax uses the official `claude` and `codex` installed on the machine.** It never reads, stores or copies their credentials, nor the internal files of `~/.claude` and `~/.codex`: what it needs, it asks each program.
 - **Status is rebuilt from disk** (`Engine::tick`). Nothing that closing the app would lose lives only in memory.
 - **Only quitting stops the agents,** and with one at work it asks first (`closing.rs`). They outlive a closed window, an update and a Lacrax that fails.
 - **Each task works in its own worktree**, on its own `lacrax/<name>` branch. The person's checkout is touched only by `git/merge.rs`, when they press Merge: never over changes of theirs or a file git ignores, and with no commit. No other branch moves. It leaves the machine only through `git/push.rs`, when they press Create PR or Upload: that branch, to the repository they were shown, never by force. Closing the task saves there what was pending and deletes the copy, with what git ignores in it: **if it could not be saved, nothing is deleted**.
 - **A change to a table is a new step at the end of `MIGRATIONS`** (`db/history.rs`), with its test. A published step is never edited: someone already ran it.
-- **One path per job.** All git goes through `git/`, every call to Claude through `claude/`, every one to GitHub through `github.rs`, every call from the window through `api.ts`. Extend the path; never add a second one.
+- **One path per job.** All git goes through `git/`, every AI through `ai/` and its own folder, every call to GitHub through `github.rs`, every call from the window through `api.ts`. Extend the path; never add a second one.
 - **A component dresses only what it writes itself.** The primitives take a `variant`, and the gap with a neighbor is set by whoever holds both. ESLint keeps who can use whom, and `scripts/check-styles.mjs` finds a style nobody wears.
 - **What an agent sends is untrusted**: texts, paths and commands are shown, never rendered as HTML nor run.
 - **What crosses between the window and Rust has its type in Rust**, listed in `contract.rs`. After changing one, `pnpm types`; a kind the window has no words for does not compile.
