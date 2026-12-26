@@ -1,4 +1,5 @@
 import { useT } from '@verbaly/react';
+import { memo } from 'react';
 import { type ItemAt, useApp } from '@lacrax/state/context';
 import { useItemMenu } from '@lacrax/state/useItemMenu';
 import { useNaming } from '@lacrax/state/useNaming';
@@ -11,8 +12,11 @@ import { formatDuration, formatMoment } from '@lacrax/utils/format';
 import { isActive, needsYou, taskLine, titleOf } from '@lacrax/utils/tasks';
 import styles from './TaskRow.module.css';
 
+// Kept while its task is the same: a letter in the box over a long list painted all of them.
+export const TaskRow = memo(Row);
+
 // A task in a list: who does it, what it needs and since when. It opens where it belongs.
-export function TaskRow({ task, onOpen }: { task: Task; onOpen: (id: string) => void }) {
+function Row({ task, onOpen }: { task: Task; onOpen: (id: string) => void }) {
   const app = useApp();
   const t = useT();
   const now = useNow();
