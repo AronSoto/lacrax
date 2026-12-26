@@ -1,7 +1,7 @@
 //! Creates tasks, watches their processes and decides their status. Knows nothing of the window.
 
 use crate::{
-    ai::{self, Account, Ai, Limit, Run, permissions},
+    ai::{self, Ai, Limit, Run, permissions},
     common::{Log, Problem, Reason, Res, lock},
     db::{Agent, Attached, Db, Key, Project, SavedTask, Settings, Status, Task, Turn},
 };
@@ -17,6 +17,7 @@ use std::{
     },
 };
 
+mod accounts;
 mod agents;
 mod attached;
 mod chats;
@@ -29,6 +30,7 @@ mod said;
 mod turns;
 mod watch;
 
+pub use accounts::AiAccount;
 pub use agents::{AgentPage, FileEdit, Made, NewAgent, Stage, Suggestion, Talk};
 pub use attached::{Looked, look_at};
 use conversation::Readers;
@@ -122,15 +124,6 @@ pub struct AppState {
     pub version: &'static str,
 }
 
-/// As each AI last said it.
-#[derive(Serialize)]
-#[cfg_attr(test, derive(ts_rs::TS))]
-pub struct AiAccount {
-    pub ai: Ai,
-    pub account: Option<Account>,
-    pub limits: Vec<Limit>,
-}
-
 /// What a version brings: for the first time it opens.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[cfg_attr(test, derive(ts_rs::TS))]
@@ -212,43 +205,6 @@ impl Engine {
             Ai::Claude => &settings.claude,
             Ai::Codex => &settings.codex,
         })
-    }
-
-    /// Asks an AI for the account, its models and what is left of the plan.
-    pub fn refresh_account(&self, ai: Ai) -> Res<()> {
-        let (mut account, limits) = ai.account(&self.program(ai)?, &self.home)?;
-        let is_back = {
-            let db = self.db();
-            let session: Session = db.data(Key::Session(ai)).unwrap_or_default();
-            // One that ended still says whose it is. What is used of its plan proves it is back.
-            account.signed_in &= session != Session::Ended || !limits.is_empty();
-            let is_back = session != Session::Open && account.signed_in;
-            if is_back {
-                db.set_data(Key::Session(ai), &Session::Open)?;
-            }
-            db.set_data(Key::Account(ai), &account)?;
-            db.set_data(Key::Limits(ai), &limits)?;
-            is_back
-        };
-        (self.notify)(Event::Account);
-        if is_back {
-            self.retry_signed_out(ai);
-        }
-        Ok(())
-    }
-
-    pub fn update_program(&self, ai: Ai) -> Res<()> {
-        ai.update(&self.program(ai)?, &self.home)
-    }
-
-    /// Its program does it, in a window of its own: Lacrax finds out when the person comes back.
-    pub fn sign_in(&self, ai: Ai) -> Res<()> {
-        ai.sign_in(&self.program(ai)?)?;
-        let db = self.db();
-        if db.data(Key::Session(ai)) == Some(Session::Ended) {
-            db.set_data(Key::Session(ai), &Session::Opening)?;
-        }
-        Ok(())
     }
 
     pub fn load_state(&self) -> Res<AppState> {
@@ -389,17 +345,6 @@ impl Engine {
     fn lock_step(&self) -> MutexGuard<'_, ()> {
         lock(&self.step)
     }
-}
-
-/// Whether an AI lets anything through, as its tasks found out.
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq)]
-#[serde(rename_all = "lowercase")]
-enum Session {
-    #[default]
-    Open,
-    Ended,
-    /// The person went to sign in: an account with no plan has no other way to prove it.
-    Opening,
 }
 
 #[cfg(test)]

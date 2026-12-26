@@ -1,10 +1,10 @@
 //! The watcher: looks at the agents, rebuilds every status from disk and starts what waits.
 
-use super::{Engine, Event, Notice, Review, Session, SpentLimit, chats::rules_of};
+use super::{Engine, Event, Notice, Review, SpentLimit, chats::rules_of};
 use crate::{
-    ai::{self, Account, Ai, Finish, Launch, Limit, permissions},
+    ai::{self, Launch, permissions},
     common::{Reason, Res, now},
-    db::{Key, Status, Task, Turn},
+    db::{Status, Task, Turn},
     git::{self, Work},
 };
 use serde_json::{Value, json};
@@ -118,53 +118,6 @@ impl Engine {
             }
             None => self.change_status(t, Status::Running, Value::Null),
         }
-    }
-
-    /// Asked for its account, one without a session still says whose it is: here is where it shows.
-    pub(super) fn learn_session(&self, ai: Ai, f: &Finish) -> Res<()> {
-        let is_out = f.reason == Some(ai.signed_out());
-        // Another failure says nothing of the session.
-        if f.error && !is_out {
-            return Ok(());
-        }
-        let db = self.db();
-        if is_out || db.data(Key::Session(ai)) != Some(Session::Open) {
-            db.set_data(Key::Session(ai), &if is_out { Session::Ended } else { Session::Open })?;
-        }
-        let account: Option<Account> = db.data(Key::Account(ai));
-        if let Some(account) = account.filter(|a| a.signed_in == is_out) {
-            db.set_data(Key::Account(ai), &Account { signed_in: !is_out, ..account })?;
-            drop(db);
-            (self.notify)(Event::Account);
-        }
-        Ok(())
-    }
-
-    pub(super) fn learn_limits(&self, ai: Ai, fresh: Vec<Limit>) -> Res<()> {
-        let db = self.db();
-        let known: Vec<Limit> = db.data(Key::Limits(ai)).unwrap_or_default();
-        let limits = ai::merge_limits(known.clone(), fresh);
-        if limits != known {
-            db.set_data(Key::Limits(ai), &limits)?;
-            drop(db);
-            (self.notify)(Event::Account);
-        }
-        Ok(())
-    }
-
-    /// The window that ran out. If its AI only says that there is no more, its figures know.
-    fn spent(&self, ai: Ai, said: Limit) -> Res<Limit> {
-        let known: Vec<Limit> = self.db().data(Key::Limits(ai)).unwrap_or_default();
-        let fullest = known.into_iter().filter(|l| l.used >= 99.0 && l.resets_at > now());
-        let limit = match said.resets_at {
-            // Until all of them are back, there is nothing to work with.
-            0 => fullest.max_by_key(|l| l.resets_at).unwrap_or(said),
-            _ => said,
-        };
-        if !limit.kind.is_empty() {
-            self.learn_limits(ai, vec![Limit { used: 100.0, ..limit.clone() }])?;
-        }
-        Ok(limit)
     }
 
     /// Its figures and its changes, once its agent is gone.
