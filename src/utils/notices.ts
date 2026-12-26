@@ -1,7 +1,7 @@
 import type { Decision, Notice } from '@lacrax/lib/api';
 import type { T } from '@lacrax/lib/i18n';
 import { limitTitle } from './ais';
-import { shorten } from './format';
+import { fileName, shorten } from './format';
 import { explain, toProblem } from './problems';
 
 // The first paragraph of what an agent wrote, without the marks of its format.
@@ -15,8 +15,6 @@ function firstParagraph(markdown: string) {
     .trim();
 }
 
-const fileName = (path = '') => path.split(/[\\/]/).pop();
-
 function site(address = '') {
   try {
     return new URL(address).hostname;
@@ -28,7 +26,7 @@ function site(address = '') {
 // What is approved is read whole in the window: here, only what fits in a glance.
 function request(t: T, d: Decision) {
   const command = d.code ?? '';
-  const [changed, read, page] = [fileName(d.detail), fileName(d.code), site(d.code)];
+  const [changed, read, page] = [fileName(d.detail ?? ''), fileName(d.code ?? ''), site(d.code)];
   switch (d.kind) {
     case 'command':
       return command && command.length <= 60 && !command.includes('\n')

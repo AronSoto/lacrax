@@ -20,7 +20,7 @@ export function ProjectView({ project }: { project: Project }) {
   const { id, name } = project;
   const startTask = useNewTask();
   const page = useLoad(id, () => api.projectPage(id), 'project');
-  const { data: repos } = useLoad('repos', api.projectRepos, 'every');
+  const { data: repos, error: noRepos } = useLoad('repos', api.projectRepos, 'every');
   const repo = repos?.find((r) => r.project === id)?.repo;
   const editor = app.settings.editor === 'cursor' ? 'Cursor' : 'VS Code';
   const pieces = page.data?.pieces ?? [];
@@ -48,8 +48,8 @@ export function ProjectView({ project }: { project: Project }) {
         }
       >
         <p className={styles.facts}>
-          {!repos ? (
-            <Bone width={150} />
+          {repo === undefined ? (
+            !noRepos && <Bone width={150} />
           ) : repo ? (
             <Button
               variant="faint"

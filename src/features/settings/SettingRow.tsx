@@ -9,7 +9,8 @@ export function SettingRow({
   children,
 }: {
   name: string;
-  note: string;
+  // Its words, or their shape while they come.
+  note: ReactNode;
   children?: ReactNode;
 }) {
   return (

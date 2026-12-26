@@ -33,7 +33,7 @@ export function AiView() {
 function Models() {
   const app = useApp();
   const t = useT();
-  const { data } = useLoad('records', api.modelRecords, 'every');
+  const { data, error } = useLoad('records', api.modelRecords, 'every');
   const records = data ?? [];
   // The same model answers with its date in some accounts: they count together.
   const record = (name: string) =>
@@ -69,11 +69,9 @@ function Models() {
               </th>
               <td>{note}</td>
               <td>
-                {!data ? (
-                  <Bone width={64} />
-                ) : (
-                  tasks || <span className="muted">{t`None yet`}</span>
-                )}
+                {!data
+                  ? !error && <Bone width={64} />
+                  : tasks || <span className="muted">{t`None yet`}</span>}
               </td>
               <td>{tasks > 0 && t`${first} of ${tasks}`}</td>
             </tr>

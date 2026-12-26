@@ -26,6 +26,9 @@ export function formatTokens(t: T, n: number) {
   return n >= 1000 ? t`${thousands}k tokens` : t`{${n} | one: # token | other: # tokens}`;
 }
 
+// Without its folders, whichever way the system writes them.
+export const fileName = (path: string) => path.split(/[\\/]/).pop()!;
+
 // In one line, and cut between two words.
 export function shorten(text: string, longest: number) {
   const line = text.replace(/\s+/g, ' ').trim();

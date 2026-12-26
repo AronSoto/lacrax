@@ -17,8 +17,9 @@ import {
 import type { ReactNode } from 'react';
 import type { Verb } from '@lacrax/lib/api';
 import { classes } from '@lacrax/utils/classes';
+import { fileName } from '@lacrax/utils/format';
 import { OF_A_FILE, verbFor } from '@lacrax/utils/tasks';
-import { fileName, isChange, lastLine, type Step, summaryOf } from '@lacrax/utils/turns';
+import { isChange, lastLine, type Step, summaryOf } from '@lacrax/utils/turns';
 import styles from './ConversationAction.module.css';
 
 const ICONS: Record<Verb, typeof Eye> = {

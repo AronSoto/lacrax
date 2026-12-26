@@ -17,8 +17,8 @@
 </p>
 
 <p align="center">
-  <img src="assets/screenshots/inbox-dark.webp#gh-dark-mode-only" alt="The Lacrax inbox: three tasks that need an answer and two at work on the left and, next to them, the open task with its permission: the whole command and the buttons Allow, Deny and Always allow." />
-  <img src="assets/screenshots/inbox-light.webp#gh-light-mode-only" alt="The Lacrax inbox in its light theme: three tasks that need an answer and two at work on the left and, next to them, the open task with its permission: the whole command and the buttons Allow, Deny and Always allow." />
+  <img src="assets/screenshots/task-dark.webp#gh-dark-mode-only" alt="Lacrax: on the left, the agents, the projects with their tasks and the chats, with an orange square on each one that waits. Next to them, an open task with its permission: the whole command and the buttons Allow, Deny and Always allow." />
+  <img src="assets/screenshots/task-light.webp#gh-light-mode-only" alt="Lacrax in its light theme: on the left, the agents, the projects with their tasks and the chats, with an orange square on each one that waits. Next to them, an open task with its permission: the whole command and the buttons Allow, Deny and Always allow." />
 </p>
 
 ## How it works

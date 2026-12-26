@@ -10,7 +10,7 @@ const run = (...args) =>
 
 test('a document builds nothing, and anything next to it does', () => {
   const documents = ['README.md', 'changelog/CHANGELOG.md', 'LICENSE'];
-  const pictures = ['assets/screenshots/inbox-dark.webp', 'assets/wordmark-on-dark.png'];
+  const pictures = ['assets/screenshots/task-dark.webp', 'assets/wordmark-on-dark.png'];
   expect(needsBuild([...documents, ...pictures, '.github/ISSUE_TEMPLATE/config.yml'])).toBe(false);
   for (const file of [
     'src/app/App.tsx',

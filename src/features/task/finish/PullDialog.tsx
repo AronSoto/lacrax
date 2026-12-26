@@ -6,6 +6,7 @@ import { Button } from '@lacrax/components/ui/Button';
 import { Dialog } from '@lacrax/components/ui/Dialog';
 import { FormField } from '@lacrax/components/ui/FormField';
 import { Input } from '@lacrax/components/ui/Input';
+import { Bone, Lines, Skeleton } from '@lacrax/components/ui/Skeleton';
 import { TextArea } from '@lacrax/components/ui/TextArea';
 import { useDraft } from '@lacrax/hooks/useDraft';
 import { useLoad } from '@lacrax/hooks/useLoad';
@@ -169,7 +170,18 @@ export function PullDialog({
           {explain(t, problem)}
         </p>
       ) : (
-        !check && <p role="status">{t`Asking GitHub…`}</p>
+        !check && (
+          <Skeleton name={t`Asking GitHub…`} className={styles.coming}>
+            <Bone width="64%" />
+            {!task.pull_request && (
+              <>
+                <Bone width="100%" height={32} />
+                <Bone width="100%" height={168} />
+              </>
+            )}
+            <Lines of={2} />
+          </Skeleton>
+        )
       )}
     </Dialog>
   );

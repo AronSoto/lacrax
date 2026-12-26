@@ -56,7 +56,7 @@
     "license": "GPL-3.0-only",
     "homepage": "https://github.com/Lacraxx/lacrax",
     "category": "DeveloperTool",
-    "shortDescription": "A decision inbox for your coding agents",
+    "shortDescription": "Run your coding agents from one place",
     "windows": {
       "nsis": {
         "installMode": "currentUser",

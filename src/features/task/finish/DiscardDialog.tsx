@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useApp } from '@lacrax/app/context';
 import { Button } from '@lacrax/components/ui/Button';
 import { Dialog } from '@lacrax/components/ui/Dialog';
+import { Lines, Skeleton } from '@lacrax/components/ui/Skeleton';
 import { useLoad } from '@lacrax/hooks/useLoad';
 import { api, type Task } from '@lacrax/lib/api';
 
@@ -49,7 +50,13 @@ export function DiscardDialog({ task, onClose }: { task: Task; onClose: () => vo
         </>
       }
     >
-      <p role="status">{loss || error ? lost : t`Looking at what would be lost…`}</p>
+      {loss || error ? (
+        <p role="status">{lost}</p>
+      ) : (
+        <Skeleton name={t`Looking at what would be lost…`}>
+          <Lines of={2} />
+        </Skeleton>
+      )}
       <p className="muted">{t`It cannot be undone. The conversation stays in its project.`}</p>
     </Dialog>
   );

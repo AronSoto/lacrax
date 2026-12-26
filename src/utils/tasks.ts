@@ -1,7 +1,7 @@
 import type { Decision, Message, Prompt, RequestKind, Status, Task, Verb } from '@lacrax/lib/api';
 import type { T } from '@lacrax/lib/i18n';
 import { aiNames } from './ais';
-import { formatMoment } from './format';
+import { fileName, formatMoment } from './format';
 
 export const permissionModes = (t: T) =>
   [
@@ -139,7 +139,7 @@ export const verbFor = (t: T, x: Message) =>
 export const OF_A_FILE: Verb[] = ['read', 'edit', 'write', 'delete'];
 
 function doingLine(t: T, { verb, text }: NonNullable<Task['doing']>) {
-  const what = OF_A_FILE.includes(verb) ? text.split(/[\\/]/).pop() : text;
+  const what = OF_A_FILE.includes(verb) ? fileName(text) : text;
   return `${verbs(t)[verb][0]} ${what}`.trim();
 }
 

@@ -6,6 +6,7 @@ import { EmptyState } from '@lacrax/components/ui/EmptyState';
 import { IconButton } from '@lacrax/components/ui/IconButton';
 import { ResizeHandle } from '@lacrax/components/ui/ResizeHandle';
 import { Tips } from '@lacrax/components/ui/Tips';
+import { Toast } from '@lacrax/components/ui/Toast';
 import { AgentView } from '@lacrax/features/agents/page/AgentView';
 import { NewAgentDialog } from '@lacrax/features/agents/create/NewAgentDialog';
 import { AiView } from '@lacrax/features/ais/AiView';
@@ -23,6 +24,7 @@ import { TitleBar } from '@lacrax/features/shell/TitleBar';
 import { FinishedCard } from '@lacrax/features/task/finish/FinishedCard';
 import { TaskView } from '@lacrax/features/task/TaskView';
 import { api } from '@lacrax/lib/api';
+import { classes } from '@lacrax/utils/classes';
 import { RELEASES } from '@lacrax/utils/links';
 import { explain } from '@lacrax/utils/problems';
 import { AppContext } from './context';
@@ -84,7 +86,7 @@ export function App() {
           )}
           <div className={styles.sheet}>
             {error && (
-              <div className={styles.error} role="alert">
+              <div className={classes(styles.error, 'appears')} role="alert">
                 <TriangleAlert size={16} className="red" aria-hidden />
                 <span className="grow selectable">{explain(t, error)}</span>
                 <IconButton name={t`Close notice`} onClick={() => setError(null)}>
@@ -123,13 +125,7 @@ export function App() {
             {finished && <FinishedCard key={finished.id} task={finished} onClose={closeFinished} />}
           </div>
         </div>
-        <div className={styles.toast} role="status">
-          {notice && (
-            <p key={notice} className="arrives">
-              {notice}
-            </p>
-          )}
-        </div>
+        <Toast className={styles.toast}>{notice}</Toast>
       </div>
       <Tips />
       {dialog === 'new-agent' && <NewAgentDialog onClose={() => setDialog('')} />}

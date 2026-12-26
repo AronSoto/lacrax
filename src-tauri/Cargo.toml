@@ -1,7 +1,7 @@
 [package]
 name = "lacrax"
 version = "0.1.0"
-description = "A decision inbox for coding agents"
+description = "Run your coding agents from one place"
 license = "GPL-3.0-only"
 repository = "https://github.com/Lacraxx/lacrax"
 edition = "2024"

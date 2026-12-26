@@ -10,12 +10,12 @@ const DOING = {
 // Who does each task, when it is not an AI as it comes
 const CREW = { a: 'bruno', c: 'noa' };
 
-const agent = (id, name, job, about) => ({
+const agent = (id, name, job, about, look) => ({
   id,
   name,
   job,
   about,
-  face: id,
+  face: `${id} ${look}`,
   ai: 'claude',
   model: 'opus',
   effort: '',
@@ -144,8 +144,20 @@ export const sampleAnswers = {
       task('g', '', 'A note to ask for an invoice', 'idle', '', LUNA, 1500, [0, 0, 0]),
     ],
     agents: [
-      agent('bruno', 'Bruno', 'Backend', 'Works on the server, and never on real data.'),
-      agent('noa', 'Noa', 'Tests', 'Fixes nothing without a test that fails first.'),
+      agent(
+        'bruno',
+        'Bruno',
+        'Backend',
+        'Works on the server, and never on real data.',
+        'hair=2 glasses=0 beard=1',
+      ),
+      agent(
+        'noa',
+        'Noa',
+        'Tests',
+        'Fixes nothing without a test that fails first.',
+        'hair=14 glasses=0 beard=0',
+      ),
     ],
     saved: [],
     settings: {

@@ -5,6 +5,7 @@ import { Option } from '@lacrax/components/ui/Option';
 import { Lines, Skeleton } from '@lacrax/components/ui/Skeleton';
 import { useLoad } from '@lacrax/hooks/useLoad';
 import { api, type FileChange, type Task } from '@lacrax/lib/api';
+import { fileName } from '@lacrax/utils/format';
 import { explain, type Problem } from '@lacrax/utils/problems';
 import { ChangeCount } from './ChangeCount';
 import { CodeLines } from './CodeLines';
@@ -71,7 +72,7 @@ export function Changes({
           onClick={() => onSelect(c.path)}
         >
           <FileText size={16} aria-hidden />
-          <span className="grow truncate">{c.path.split('/').pop()}</span>
+          <span className="grow truncate">{fileName(c.path)}</span>
           <small>
             <ChangeCount {...c} />
           </small>

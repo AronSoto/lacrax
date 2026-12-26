@@ -3,6 +3,7 @@ import { ExternalLink, GitMerge, GitPullRequest } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
 import { useApp } from '@lacrax/app/context';
 import { Button } from '@lacrax/components/ui/Button';
+import { Bone, Skeleton } from '@lacrax/components/ui/Skeleton';
 import { useLoad } from '@lacrax/hooks/useLoad';
 import { api, type Fit, type Task } from '@lacrax/lib/api';
 import { classes } from '@lacrax/utils/classes';
@@ -145,6 +146,11 @@ export function MergeOffer({ task, onSettled }: { task: Task; onSettled?: () => 
         {line}
       </p>
       <div className={styles.actions}>
+        {!data && !error && (
+          <Skeleton name={t`Loading…`}>
+            <Bone width={150} height={32} />
+          </Skeleton>
+        )}
         {hasPull && canPublish && isOver && !isDoneThere && publish(t`Create another PR`)}
         {hasPull && canPublish && !isOver && isBehind && publish(t`Upload the new work`)}
         {!isDoneThere && action}

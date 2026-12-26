@@ -7,6 +7,8 @@ import { sampleAnswers } from './lib/sample-data.mjs';
 
 const folder = process.argv[2] ?? fileURLToPath(new URL('../assets/screenshots', import.meta.url));
 mkdirSync(folder, { recursive: true });
+// The one that is open in the picture: it waits for a permission
+const TASK = 'Save the shipping status of each order';
 
 // Stands in for Tauri: every command answers with the sample data, and the settings are kept
 const backend = (theme) => `const answers = ${JSON.stringify(sampleAnswers)};
@@ -38,10 +40,15 @@ for (const theme of ['dark', 'light']) {
     isReady = await edge.run(`return ${ready}`).catch(() => false);
   }
   if (!isReady) throw new Error(`the ${theme} one never got ready`);
+  await edge.run(`const rows = [...document.querySelectorAll('aside button')];
+    rows.find((row) => row.textContent.startsWith('${TASK}')).click();`);
   await edge.run('await document.fonts.ready');
-  await sleep(400);
+  await sleep(600);
+  // Nobody is at the keyboard
+  await edge.run('document.activeElement.blur()');
+  await sleep(200);
   const image = await edge.screenshot({ format: 'webp', quality: 88 });
-  writeFileSync(join(folder, `inbox-${theme}.webp`), image);
+  writeFileSync(join(folder, `task-${theme}.webp`), image);
   await edge.send('Page.removeScriptToEvaluateOnNewDocument', { identifier });
 }
 await edge.close();

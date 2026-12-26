@@ -1,0 +1,17 @@
+@layer ui {
+  /* In the same place: the next one arrives over the one that is leaving. */
+  .toast {
+    display: grid;
+    justify-items: start;
+    align-items: end;
+    pointer-events: none;
+  }
+  .toast p {
+    grid-area: 1 / 1;
+    padding: 8px 14px;
+    border-radius: var(--radius);
+    background: var(--button);
+    color: var(--on-button);
+    font-weight: 500;
+  }
+}

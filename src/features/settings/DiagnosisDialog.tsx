@@ -2,6 +2,7 @@ import { useT } from '@verbaly/react';
 import { useState } from 'react';
 import { Button } from '@lacrax/components/ui/Button';
 import { Dialog } from '@lacrax/components/ui/Dialog';
+import { Lines, Skeleton } from '@lacrax/components/ui/Skeleton';
 import { useLoad } from '@lacrax/hooks/useLoad';
 import { api } from '@lacrax/lib/api';
 import { classes } from '@lacrax/utils/classes';
@@ -48,7 +49,11 @@ export function DiagnosisDialog({ onClose }: { onClose: () => void }) {
       {text ? (
         <pre className={classes(styles.text, 'selectable')}>{text}</pre>
       ) : (
-        !error && <p role="status">{t`Gathering it…`}</p>
+        !error && (
+          <Skeleton name={t`Gathering it…`} className={styles.text}>
+            <Lines of={8} />
+          </Skeleton>
+        )
       )}
       {problem && (
         <p className="red selectable" role="alert">

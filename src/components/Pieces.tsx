@@ -8,7 +8,7 @@ import { Lines, Skeleton } from '@lacrax/components/ui/Skeleton';
 import type { Piece, PieceKind } from '@lacrax/lib/api';
 import { kindNames, whenRuns } from '@lacrax/utils/agents';
 import { classes } from '@lacrax/utils/classes';
-import { fileName } from '@lacrax/utils/turns';
+import { fileName } from '@lacrax/utils/format';
 import styles from './Pieces.module.css';
 
 const ICONS: Record<PieceKind, typeof Zap> = {

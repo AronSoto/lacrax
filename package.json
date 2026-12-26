@@ -2,7 +2,7 @@
   "name": "lacrax",
   "private": true,
   "version": "0.1.0",
-  "description": "Run your coding agents from one decision inbox",
+  "description": "Run your coding agents from one place",
   "license": "GPL-3.0-only",
   "type": "module",
   "packageManager": "pnpm@12.30.1",

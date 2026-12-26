@@ -1,6 +1,6 @@
 import type { Message, Status, Verb } from '@lacrax/lib/api';
 import { currentLocale, type T } from '@lacrax/lib/i18n';
-import { shorten } from './format';
+import { fileName, shorten } from './format';
 import { verbFor, verbs } from './tasks';
 
 // A message, and its place in the whole conversation.
@@ -50,8 +50,6 @@ export function blocksOf(work: Step[]): Step[][] {
   }
   return blocks;
 }
-
-export const fileName = (path: string) => path.split(/[\\/]/).pop()!;
 
 // A piece of a sentence, and whether it is the name of something.
 export interface Words {

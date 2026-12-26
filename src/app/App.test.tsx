@@ -743,6 +743,52 @@ const onGithub = { pull_offer: { repo: 'ana/shop', is_behind: false } };
 const PULL = 'https://github.com/ana/shop/pull/12';
 const pullDialog = (name = 'Create a PR') => within(screen.getByRole('dialog', { name }));
 
+test('what is on its way has its shape, and its place, from the start', async () => {
+  const never = () => new Promise(() => {});
+  const load_state = state([done({ title: 'Fix the cart', added: 3 })]);
+  const { rust, person } = await open({ load_state, ...onGithub, check_merge: never });
+  const shape = (root: ReturnType<typeof within>, words: string) =>
+    expect(root.getByText(words).closest('[aria-busy]'), words).toBeTruthy();
+  // Whether it can be merged
+  shape(inMain(), 'Loading…');
+  rust.answer('discard_loss', never);
+  await person.click(screen.getByRole('button', { name: 'Discard the work…' }));
+  const discard = within(screen.getByRole('dialog', { name: /^Discard the work of/ }));
+  shape(discard, 'Looking at what would be lost…');
+  await person.click(discard.getByRole('button', { name: 'Keep it' }));
+  rust.answer('diagnosis', never);
+  await person.keyboard('{Control>},{/Control}');
+  await person.click(screen.getByRole('button', { name: 'See and copy' }));
+  shape(within(await screen.findByRole('dialog', { name: 'Copy a diagnosis' })), 'Gathering it…');
+});
+
+test('a PR has its shape while GitHub answers', async () => {
+  const check_pull = () => new Promise(() => {});
+  const { person } = await open({ load_state: state([done()]), ...onGithub, check_pull });
+  await person.click(await inMain().findByRole('button', { name: 'Create a PR' }));
+  expect(pullDialog().getByText('Asking GitHub…').closest('[aria-busy]')).toBeTruthy();
+});
+
+test('the projects are in Connections before it is known where each one is', async () => {
+  let arrived: (repos: unknown) => void = () => {};
+  const project_repos = () => new Promise((done) => (arrived = done));
+  const { person } = await open({ load_state: state([task('running')]), project_repos }, false);
+  await person.keyboard('{Control>},{/Control}');
+  await person.click(screen.getByRole('button', { name: 'Connections' }));
+  const dialog = () => within(screen.getByRole('dialog', { name: 'Settings' }));
+  const isTold = () => !!dialog().queryByText('It is not on GitHub.');
+  expect(dialog().getByRole('heading', { name: 'Projects' })).toBeTruthy();
+  expect(dialog().getByText('shop')).toBeTruthy();
+  expect(isTold()).toBe(false);
+  // What was seen before comes back at once, and it may not have one that was just added
+  await act(async () => arrived([]));
+  expect(isTold()).toBe(false);
+  await person.click(dialog().getByRole('button', { name: 'General' }));
+  await person.click(dialog().getByRole('button', { name: 'Connections' }));
+  await act(async () => arrived([{ project: 'shop', repo: '' }]));
+  expect(isTold()).toBe(true);
+});
+
 test('a PR is published as the person read it, and only when they press', async () => {
   const check_pull = pullCheck({}, { base: 'main' });
   const { rust, person } = await open({

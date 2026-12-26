@@ -3,6 +3,7 @@ import { LoaderCircle } from 'lucide-react';
 import { useEffect } from 'react';
 import { useApp } from '@lacrax/app/context';
 import { Button } from '@lacrax/components/ui/Button';
+import { Bone } from '@lacrax/components/ui/Skeleton';
 import { useLoad } from '@lacrax/hooks/useLoad';
 import { api } from '@lacrax/lib/api';
 import { type AiInfo, aiNames, canWork, isHere } from '@lacrax/utils/ais';
@@ -16,7 +17,7 @@ export function ConnectionSettings() {
   const app = useApp();
   const t = useT();
   const { info, error, running, refresh } = app.github;
-  const { data: repos = [] } = useLoad('repos', api.projectRepos, 'every');
+  const repos = useLoad('repos', api.projectRepos, 'every');
   useEffect(() => void refresh(), [refresh]);
   const signIn = async () => {
     await api.signInGithub();
@@ -51,20 +52,25 @@ export function ConnectionSettings() {
       <p className={classes(styles.tip, 'muted')}>
         {t`It is only needed to create a PR. Keeping a task in its branch and merging it work without GitHub.`}
       </p>
-      {repos.length > 0 && <h4 className={styles.projects}>{t`Projects`}</h4>}
-      {repos.map(({ project, repo }) => (
-        <SettingRow
-          key={project}
-          name={app.project(project)?.name ?? ''}
-          note={repo || t`It is not on GitHub.`}
-        >
-          {repo && state && (
-            <span className={isReady ? 'muted' : 'amber'}>
-              {isReady ? t`Ready for a PR` : t`Connect GitHub first`}
-            </span>
-          )}
-        </SettingRow>
-      ))}
+      {app.projects.length > 0 && <h4 className={styles.projects}>{t`Projects`}</h4>}
+      {app.projects.map(({ id, name }) => {
+        const repo = repos.data?.find((x) => x.project === id)?.repo;
+        // One that was just added is not in what was seen before
+        const where = repo ?? <Bone width={140} />;
+        return (
+          <SettingRow
+            key={id}
+            name={name}
+            note={repos.error ? explain(t, repos.error) : where || t`It is not on GitHub.`}
+          >
+            {repo && state && (
+              <span className={isReady ? 'muted' : 'amber'}>
+                {isReady ? t`Ready for a PR` : t`Connect GitHub first`}
+              </span>
+            )}
+          </SettingRow>
+        );
+      })}
       <h4 className={styles.projects}>{t`Your AIs`}</h4>
       {app.ais.map((ai) => (
         <AiConnection key={ai.id} ai={ai} />
