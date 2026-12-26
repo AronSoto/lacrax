@@ -1,6 +1,7 @@
 import { emit } from '@tauri-apps/api/event';
 import { mockIPC, mockWindows } from '@tauri-apps/api/mocks';
 import { act, fireEvent, screen, within } from '@testing-library/react';
+import type { UserEvent } from '@testing-library/user-event';
 import type {
   Account,
   Agent,
@@ -10,6 +11,7 @@ import type {
   AppState,
   Message,
   Piece,
+  Project,
   Prompt,
   PullCheck,
   PullTarget,
@@ -43,6 +45,14 @@ export const settings: Settings = {
   seen: [],
 };
 
+export const project = (change: Partial<Project> = {}): Project => ({
+  id: 'shop',
+  name: 'shop',
+  path: 'C:/repos/shop',
+  is_pinned: false,
+  ...change,
+});
+
 export const task = (status: Status, change: Partial<Task> = {}): Task => ({
   id: status,
   project: 'shop',
@@ -68,6 +78,7 @@ export const task = (status: Status, change: Partial<Task> = {}): Task => ({
   created_at: Date.now() - 3600000,
   since: Date.now() - 120000,
   is_seen: false,
+  is_pinned: false,
   starts_at: 0,
   started_from: 'develop',
   merged_into: '',
@@ -90,7 +101,7 @@ export const permission = (change: Partial<Task> = {}) =>
   });
 
 export const state = (tasks: Task[] = [], change: Partial<AppState> = {}): AppState => ({
-  projects: [{ id: 'shop', name: 'shop', path: 'C:/repos/shop' }],
+  projects: [project()],
   tasks,
   agents: [],
   saved: [],
@@ -195,6 +206,7 @@ export const agent = (change: Partial<Agent> = {}): Agent => ({
   is_draft: false,
   is_gone: false,
   is_waiting: false,
+  is_pinned: false,
   builder: null,
   ...change,
 });
@@ -290,6 +302,13 @@ export function goToTasks() {
   fireEvent.click(shop);
   const list = screen.queryByRole('region', { name: /^(Tasks|Tareas)$/ });
   if (list) fireEvent.click(within(list).getAllByRole('button')[0]!);
+}
+
+// Something of the menu that the page on screen has in its header
+export async function fromHeader(person: UserEvent, line: string) {
+  const header = within(screen.getByRole('main'));
+  await person.click(header.getByRole('button', { name: /^More about this/ }));
+  await person.click(screen.getByRole('menuitem', { name: line }));
 }
 
 type Args = Record<string, unknown>;

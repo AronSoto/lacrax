@@ -9,7 +9,7 @@ import { applyLanguage } from '@lacrax/lib/i18n';
 import { noticeWords } from '@lacrax/utils/notices';
 import { type Problem, toProblem } from '@lacrax/utils/problems';
 import type { ViewName } from '@lacrax/utils/lists';
-import type { AppValue, DialogName, TabName } from './context';
+import type { AppValue, DialogName, ItemAt, OpenMenu, TabName } from './context';
 import { useAis } from './useAis';
 import { useGithub } from './useGithub';
 import { useTray } from './useTray';
@@ -25,6 +25,9 @@ export function useAppState() {
   // Going to a page again leaves its box ready, also when it was already open.
   const [pageKey, setPageKey] = useState(0);
   const [place, setPlace] = useState('');
+  const [showsHow, setShowsHow] = useState(false);
+  const [menu, setMenu] = useState<OpenMenu | null>(null);
+  const [naming, setNaming] = useState<ItemAt | null>(null);
   const [opened, setOpened] = useState<{ id: string; tab: TabName }>({
     id: '',
     tab: 'conversation',
@@ -63,9 +66,12 @@ export function useAppState() {
   useBackendEvent<Notice>('notice', (n) =>
     api.notify({ task: n.task, project: n.project, ...noticeWords(t, n) }),
   );
-  const showView = useCallback((next: ViewName, id = '') => {
+  const showView = useCallback((next: ViewName, id = '', how = false) => {
     setView(next);
     setPlace(id);
+    setShowsHow(how);
+    // Whoever goes somewhere is done with the name they were writing.
+    setNaming(null);
     setPageKey((n) => n + 1);
   }, []);
   const goHome = useCallback(() => showView('home'), [showView]);
@@ -118,10 +124,12 @@ export function useAppState() {
   const selected = view === 'task' ? found : undefined;
   // The person has just deleted it.
   if (view === 'task' && data && !selected) goHome();
-  // Its page left with it: a proposal that was discarded, or an agent that was deleted.
-  const isGone =
-    view === 'agent' && !!data && !data.agents.some((a) => a.id === place && !a.is_gone);
-  if (isGone) goHome();
+  // Its page left with it: an agent that was deleted or discarded, or a project that was taken out.
+  const isHere = {
+    agent: () => data?.agents.some((a) => a.id === place && !a.is_gone),
+    project: () => data?.projects.some((p) => p.id === place),
+  };
+  if (data && (view === 'agent' || view === 'project') && !isHere[view]()) goHome();
 
   const value = useMemo<AppValue | null>(() => {
     if (!data) return null;
@@ -152,6 +160,12 @@ export function useAppState() {
       reload,
       run,
       openPlace: showView,
+      showsHow,
+      menu,
+      openMenu: (next) => setMenu((now) => ({ ...next, key: (now?.key ?? 0) + 1 })),
+      closeMenu: (old) => setMenu((now) => (now === old ? null : now)),
+      naming,
+      setNaming,
       openTask,
       showTab,
       newVersion,
@@ -181,6 +195,9 @@ export function useAppState() {
     shownAnyway,
     view,
     place,
+    showsHow,
+    menu,
+    naming,
     selected,
     opened.tab,
     reload,
@@ -202,6 +219,8 @@ export function useAppState() {
     if (d) setDialog(d);
     else if (key === 'n') {
       setDialog('');
+      // What is being written, like a name, is kept as on pressing outside of it
+      (document.activeElement as HTMLElement | null)?.blur();
       goHome();
     } else if (!e.repeat) value?.toggleSidebar();
   });

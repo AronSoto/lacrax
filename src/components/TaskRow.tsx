@@ -1,5 +1,8 @@
 import { useT } from '@verbaly/react';
-import { useApp } from '@lacrax/app/context';
+import { type ItemAt, useApp } from '@lacrax/app/context';
+import { useItemMenu } from '@lacrax/app/useItemMenu';
+import { useNaming } from '@lacrax/app/useNaming';
+import { NameBox } from '@lacrax/components/NameBox';
 import { TaskFace } from '@lacrax/components/TaskFace';
 import { useNow } from '@lacrax/hooks/useNow';
 import type { Task } from '@lacrax/lib/api';
@@ -15,21 +18,32 @@ export function TaskRow({ task, onOpen }: { task: Task; onOpen: (id: string) => 
   const now = useNow();
   const title = titleOf(t, task);
   const isOn = isActive(task) || needsYou(task);
+  const item: ItemAt = { kind: 'task', id: task.id, spot: 'list' };
+  const { isOpen, onContextMenu } = useItemMenu(item);
+  const { isNaming, onEnd } = useNaming(item, title);
   return (
-    <button
-      type="button"
-      data-id={task.id}
-      className={classes(styles.task, app.settings.density === 'compact' && styles.compact)}
-      data-tip={title}
-      aria-current={app.selected?.id === task.id}
-      onClick={() => onOpen(task.id)}
-    >
-      <TaskFace task={task} works={task.status === 'running'} waits={needsYou(task)} />
-      <b>{title}</b>
-      <small>
-        <span className="truncate">{taskLine(t, task, app.project(task.project)?.name ?? '')}</span>
-        <time>{isOn ? formatDuration(t, now - task.since) : formatMoment(task.since)}</time>
-      </small>
-    </button>
+    <>
+      {isNaming && <NameBox name={title} label={t`Title`} onEnd={onEnd} />}
+      <button
+        type="button"
+        data-id={task.id}
+        className={classes(styles.task, app.settings.density === 'compact' && styles.compact)}
+        data-tip={title}
+        data-asked={isOpen || undefined}
+        hidden={isNaming}
+        aria-current={app.selected?.id === task.id}
+        onClick={() => onOpen(task.id)}
+        onContextMenu={onContextMenu}
+      >
+        <TaskFace task={task} works={task.status === 'running'} waits={needsYou(task)} />
+        <b>{title}</b>
+        <small>
+          <span className="truncate">
+            {taskLine(t, task, app.project(task.project)?.name ?? '')}
+          </span>
+          <time>{isOn ? formatDuration(t, now - task.since) : formatMoment(task.since)}</time>
+        </small>
+      </button>
+    </>
   );
 }

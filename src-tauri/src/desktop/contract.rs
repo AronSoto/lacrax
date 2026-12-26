@@ -19,6 +19,7 @@ fn types() -> String {
     let declared = declare![
         ai::Ai,
         db::Project,
+        db::Pinnable,
         db::Status,
         db::Task,
         db::Agent,

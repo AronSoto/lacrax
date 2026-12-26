@@ -18,6 +18,8 @@ pub enum Reason {
     HistoryMigration,
     ProjectMissing,
     ProjectNotSaved,
+    /// It has tasks that are not closed.
+    ProjectInUse,
     TaskMissing,
     TaskEmpty,
     TaskBusy,

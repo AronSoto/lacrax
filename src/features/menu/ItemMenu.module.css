@@ -1,12 +1,11 @@
-.panel {
+.menu {
+  width: 240px;
+}
+.wide {
   width: 320px;
 }
 .facts {
   margin-bottom: 6px;
   padding: 8px 10px 12px;
   border-bottom: 1px solid var(--border);
-}
-.facts:last-child {
-  margin: 0;
-  border: 0;
 }

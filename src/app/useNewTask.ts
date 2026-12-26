@@ -21,11 +21,12 @@ export function useEmptyTask(): NewTask {
   return { prompt: emptyPrompt({ ...app.settings, ...choice }), project: '' };
 }
 
-// What was written, for whoever can still do it: its agent may have been deleted meanwhile.
+// What was written, for whoever can still do it: its agent or its project may be gone by now.
 export function usePossible() {
   const app = useApp();
   const t = useT();
-  return (draft: NewTask): NewTask => {
+  return (kept: NewTask): NewTask => {
+    const draft = app.project(kept.project) ? kept : { ...kept, project: '' };
     const { agent } = draft.prompt;
     if (!agent || crewOf(app.agents).some((a) => a.id === agent)) return draft;
     const { permissions } = app.settings;

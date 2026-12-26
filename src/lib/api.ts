@@ -13,6 +13,7 @@ import type {
   MergeCheck,
   Message,
   ModelRecord,
+  Pinnable,
   ProgramInfo,
   Project,
   ProjectPage,
@@ -39,6 +40,10 @@ export const api = {
   signIn: (ai: Ai) => invoke<void>('sign_in', { ai }),
   modelRecords: () => invoke<ModelRecord[]>('model_records'),
   addProject: (path: string) => invoke<Project>('add_project', { path }),
+  removeProject: (project: string) => invoke<void>('remove_project', { project }),
+  renameProject: (project: string, name: string) =>
+    invoke<void>('rename_project', { project, name }),
+  pin: (what: Pinnable, id: string, on: boolean) => invoke<void>('pin', { what, id, on }),
   projectPage: (project: string) => invoke<ProjectPage>('project_page', { project }),
   openProjectFile: (project: string, file: string) =>
     invoke<void>('open_project_file', { project, file }),
@@ -54,6 +59,8 @@ export const api = {
     invoke<void>('approve_agent', { agent, proposal, seen }),
   discardProposal: (agent: string) => invoke<void>('discard_proposal', { agent }),
   deleteAgent: (agent: string) => invoke<void>('delete_agent', { agent }),
+  // The id of the new one.
+  duplicateAgent: (agent: string) => invoke<string>('duplicate_agent', { agent }),
   setAgentOptions: (agent: string, ai: Ai, model: string, effort: string, permissions: string) =>
     invoke<void>('set_agent_options', { agent, ai, model, effort, permissions }),
   setAgentLook: (agent: string, name: string, job: string, face: string) =>

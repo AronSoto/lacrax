@@ -10,6 +10,7 @@ import { aiNames } from '@lacrax/utils/ais';
 import { classes } from '@lacrax/utils/classes';
 import { leavesOf } from '@lacrax/utils/lists';
 import { needsYou, statusLabels, titleOf } from '@lacrax/utils/tasks';
+import { Row } from './Row';
 import styles from './ProjectBranch.module.css';
 
 // The ones that are alive, always. With them, up to this many: the rest are in its page.
@@ -36,35 +37,39 @@ export function ProjectBranch({ project }: { project: Project }) {
   };
   return (
     <div>
-      <div className={styles.project}>
-        <Option
-          aria-label={[name, how].filter(Boolean).join(', ')}
-          tip={[name, path, how].filter(Boolean).join('\n')}
-          aria-current={isHere}
-          onClick={press}
-        >
-          {app.folded ? (
-            <span className={styles.initial} aria-hidden>
-              {[...name][0]?.toUpperCase()}
-              {waits && <i className="piece" />}
-            </span>
-          ) : (
-            <Folder size={16} aria-hidden />
-          )}
-          <span className="grow truncate label">{name}</span>
-          {isTold && <i className="piece unfolded-only" aria-hidden />}
-        </Option>
-        {own.length > 0 && (
-          <IconButton
-            className={classes(styles.fold, 'unfolded-only')}
-            name={isOpen ? t`Fold ${name}` : t`Unfold ${name}`}
-            aria-expanded={isOpen}
-            onClick={() => app.toggleSection(key)}
-          >
-            <ChevronDown size={12} />
-          </IconButton>
+      <Row
+        kind="project"
+        id={id}
+        name={name}
+        isPinned={project.is_pinned}
+        aria-label={[name, how, project.is_pinned && t`Pinned`].filter(Boolean).join(', ')}
+        tip={[name, path, how].filter(Boolean).join('\n')}
+        aria-current={isHere}
+        onClick={press}
+        beside={
+          own.length > 0 && (
+            <IconButton
+              className={classes(styles.fold, 'unfolded-only')}
+              name={isOpen ? t`Fold ${name}` : t`Unfold ${name}`}
+              aria-expanded={isOpen}
+              onClick={() => app.toggleSection(key)}
+            >
+              <ChevronDown size={12} />
+            </IconButton>
+          )
+        }
+      >
+        {app.folded ? (
+          <span className={styles.initial} aria-hidden>
+            {[...name][0]?.toUpperCase()}
+            {waits && <i className="piece" />}
+          </span>
+        ) : (
+          <Folder size={16} aria-hidden />
         )}
-      </div>
+        <span className="grow truncate label">{name}</span>
+        {isTold && <i className="piece unfolded-only" aria-hidden />}
+      </Row>
       <Fold isOpen={isOpen}>
         {leaves.map((task) => (
           <Leaf key={task.id} task={task} />
@@ -91,7 +96,10 @@ function Leaf({ task }: { task: Task }) {
   const agent = app.agent(task.agent)?.name;
   const who = agent ? t`${agent}, agent` : aiNames[task.ai];
   return (
-    <Option
+    <Row
+      kind="task"
+      id={task.id}
+      name={title}
       dense
       className={styles.leaf}
       tip={`${title}\n${who}\n${status}`}
@@ -101,6 +109,6 @@ function Leaf({ task }: { task: Task }) {
       <TaskFace task={task} size={18} works={task.status === 'running'} waits={needsYou(task)} />
       <span className="grow truncate">{title}</span>
       <span className="visually-hidden">{`${who}. ${status}`}</span>
-    </Option>
+    </Row>
   );
 }

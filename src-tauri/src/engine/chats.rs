@@ -21,7 +21,7 @@ pub(super) fn rules_of(t: &Task) -> &'static str {
     if t.is_chat() { CHAT } else { RULES }
 }
 
-fn clean(title: &str) -> String {
+pub(super) fn clean(title: &str) -> String {
     let words = title.split_whitespace().collect::<Vec<_>>().join(" ");
     ai::truncate_text(words.trim_matches(['"', '“', '”', '«', '»', '`']), LONGEST)
 }

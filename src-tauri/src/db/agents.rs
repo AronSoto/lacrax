@@ -8,7 +8,7 @@ use crate::{
 use rusqlite::{OptionalExtension, Params, Row, params};
 use serde_json::{Value, json};
 
-const AGENT_COLUMNS: &str = "id, name, job, about, face, model, effort, permissions, is_draft, is_gone, approved, hooks_off, proposal, problem, ai, is_named, \
+const AGENT_COLUMNS: &str = "id, name, job, about, face, model, effort, permissions, is_draft, is_gone, approved, hooks_off, proposal, problem, ai, is_named, is_pinned, \
 (select ai from agent_turns where agent = agents.id and closed = 0 limit 1)";
 
 fn read_agent(r: &Row) -> rusqlite::Result<Agent> {
@@ -16,7 +16,7 @@ fn read_agent(r: &Row) -> rusqlite::Result<Agent> {
     let proposal: Option<Proposal> = serde_json::from_str(&json(12)?).unwrap_or_default();
     let problem: Option<Problem> = serde_json::from_str(&json(13)?).unwrap_or_default();
     let is_draft: bool = r.get(8)?;
-    let builder = r.get::<_, Option<String>>(16)?.map(|ai| Ai::from_text(&ai).unwrap_or_default());
+    let builder = r.get::<_, Option<String>>(17)?.map(|ai| Ai::from_text(&ai).unwrap_or_default());
     let mut agent = Agent {
         id: r.get(0)?,
         name: r.get(1)?,
@@ -31,6 +31,7 @@ fn read_agent(r: &Row) -> rusqlite::Result<Agent> {
         is_draft,
         is_gone: r.get(9)?,
         is_waiting: builder.is_none() && (is_draft || proposal.is_some() || problem.is_some()),
+        is_pinned: r.get(16)?,
         builder,
         approved: r.get(10)?,
         hooks_off: serde_json::from_str(&json(11)?).unwrap_or_default(),
@@ -83,6 +84,15 @@ impl Db {
         self.change(
             "insert into agents (id, name, job, about, face, ai, model, effort, permissions, is_named, created_at) values (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
             params![a.id, a.name, a.job, a.about, a.face, a.ai.as_str(), a.model, a.effort, a.permissions, a.is_named, now],
+        )
+    }
+
+    /// The same agent with another name, next to it: what was said to build it is not copied.
+    pub fn duplicate_agent(&self, from: &str, id: &str, name: &str) -> Res<()> {
+        self.change(
+            "insert into agents (id, name, job, about, face, ai, model, effort, permissions, is_named, is_draft, approved, hooks_off, created_at)
+             select ?2, ?3, job, about, face, ai, model, effort, permissions, is_named, 0, approved, hooks_off, created_at from agents where id = ?1",
+            [from, id, name],
         )
     }
 

@@ -1,0 +1,46 @@
+.row {
+  position: relative;
+}
+.row[hidden] {
+  display: none;
+}
+/* Over the row, that is all of its name until somebody comes to it. */
+.dots {
+  position: absolute;
+  top: 2px;
+  right: 4px;
+  width: 28px;
+  height: 28px;
+  opacity: 0;
+  transition: opacity var(--fast);
+}
+.row[data-dense='true'] .dots {
+  top: -1px;
+}
+.row[data-beside='true'] .dots {
+  right: 32px;
+}
+.row:hover .dots,
+.row:focus-within .dots,
+.row[data-asked='true'] .dots {
+  opacity: 1;
+}
+.row[data-beside='true'] .option {
+  padding-right: 38px;
+}
+.row:hover .option,
+.row:focus-within .option,
+.row[data-asked='true'] .option {
+  padding-right: 36px;
+}
+.row[data-beside='true']:hover .option,
+.row[data-beside='true']:focus-within .option,
+.row[data-beside='true'][data-asked='true'] .option {
+  padding-right: 64px;
+}
+.row[data-asked='true'] .option:not([aria-current='true']) {
+  background: var(--hover);
+}
+.pin {
+  color: var(--muted);
+}

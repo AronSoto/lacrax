@@ -203,8 +203,8 @@ export async function open({ home, complaints }, size) {
     await page.send('Input.dispatchKeyEvent', { type: 'keyDown', ...event, ...text });
     await page.send('Input.dispatchKeyEvent', { type: 'keyUp', ...event });
   };
-  const press = async (name, times = 1) => {
-    const at = { ...(await point(name)), button: 'left' };
+  const press = async (name, times = 1, button = 'left') => {
+    const at = { ...(await point(name)), button };
     await page.run(`window.presses.ours += ${times}`);
     for (let clickCount = 1; clickCount <= times; clickCount++) {
       await page.send('Input.dispatchMouseEvent', { type: 'mousePressed', ...at, clickCount });
@@ -215,6 +215,15 @@ export async function open({ home, complaints }, size) {
     key,
     press,
     ctrl: (letter) => key(letter, 2),
+    // What can be done with something, with the right button
+    menu: async (name) => {
+      await press(name, 1, 'right');
+      await until(`the menu of "${name}"`, () =>
+        page.run(`return !!document.querySelector('[popover]:popover-open [role=menuitem]')`),
+      );
+    },
+    // Over what is selected, as somebody who writes
+    insert: (text) => page.send('Input.insertText', { text }),
     // The app ignores a click on what has just come or moved: no person reads it that fast
     decide: async (name, times) => {
       await point(name);

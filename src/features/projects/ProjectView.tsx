@@ -3,6 +3,7 @@ import { Folder, PanelRight } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { useApp } from '@lacrax/app/context';
 import { useOwnTask } from '@lacrax/app/useNewTask';
+import { ItemDots } from '@lacrax/components/ItemDots';
 import { SheetHeader } from '@lacrax/components/SheetHeader';
 import { StartBox, useStart } from '@lacrax/components/StartBox';
 import { TaskList } from '@lacrax/components/TaskList';
@@ -23,7 +24,7 @@ export function ProjectView({ project }: { project: Project }) {
   const page = useLoad(id, () => api.projectPage(id), 'project');
   const { data: repos, error: noRepos } = useLoad('repos', api.projectRepos, 'every');
   const repo = repos?.find((r) => r.project === id)?.repo;
-  const [isOpen, setOpen] = useState(false);
+  const [isOpen, setOpen] = useState(app.showsHow);
   const button = useRef<HTMLButtonElement>(null);
   const branch = page.data?.branch;
   const about = [
@@ -39,12 +40,14 @@ export function ProjectView({ project }: { project: Project }) {
           </span>
         }
         name={name}
+        item={{ kind: 'project', id, spot: 'page' }}
         about={about.filter(Boolean).join(', ') || project.path}
       >
         <Button ref={button} aria-expanded={isOpen} onClick={() => setOpen(!isOpen)}>
           <PanelRight size={16} aria-hidden />
           {t`Details`}
         </Button>
+        <ItemDots item={{ kind: 'project', id, spot: 'page' }} name={t`More about this project`} />
       </SheetHeader>
       <div className={styles.sheet}>
         <StartBox

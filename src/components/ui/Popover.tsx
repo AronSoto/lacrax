@@ -27,6 +27,7 @@ export function Popover({
   button,
   start,
   onKeyDown,
+  onClosed,
   children,
 }: {
   // For who opens it without its button.
@@ -40,6 +41,8 @@ export function Popover({
   // What gets the focus on opening, as a selector.
   start?: string;
   onKeyDown?: (e: KeyboardEvent<HTMLDivElement>) => void;
+  // Once it has left, and not when it begins to.
+  onClosed?: () => void;
   children: ReactNode | ((close: () => void) => ReactNode);
 }) {
   const id = useId();
@@ -62,8 +65,13 @@ export function Popover({
         style={{ positionAnchor: anchor }}
         onKeyDown={onKeyDown}
         onToggle={(e) => {
-          if (start && e.newState === 'open')
-            panel.current?.querySelector<HTMLElement>(start)?.focus();
+          const el = e.currentTarget;
+          if (e.newState === 'open') {
+            if (start) el.querySelector<HTMLElement>(start)?.focus();
+          } else if (onClosed) {
+            const leaving = el.getAnimations().map((x) => x.finished);
+            void Promise.allSettled(leaving).then(onClosed);
+          }
         }}
       >
         {typeof children === 'function' ? children(close) : children}

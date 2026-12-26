@@ -9,7 +9,7 @@ use lacrax_lib::{
     ai::Ai,
     claude::PieceKind,
     common::Reason,
-    db::{Agent, Settings, Status, Task},
+    db::{Agent, Pinnable, Settings, Status, Task},
     engine::{AgentPage, Event, ImageAttachment, NewAgent, Prompt, Stage, look_at},
 };
 use serde_json::Value;
@@ -652,6 +652,68 @@ fn what_a_link_inside_of_its_skills_leads_to_is_asked_for() {
     m.wait_for(&t.id, Status::Permission);
     // Before the folder of the test goes away, with everything behind the link.
     fs::remove_dir(link).unwrap();
+}
+
+#[test]
+fn another_one_like_it_works_the_same_and_goes_its_own_way() {
+    let m = bench();
+    let id = mara(&m);
+    let last = mara(&m);
+    let hook = |id: &str| {
+        let pieces = m.engine.agent_page(id).unwrap().pieces;
+        pieces.into_iter().find(|p| p.kind == PieceKind::Hook).unwrap()
+    };
+    m.engine.set_agent_options(&id, Ai::Codex, "gpt-6-luna", "high", "acceptEdits").unwrap();
+    m.engine.turn_hook(&id, &hook(&id).hook, false).unwrap();
+    m.engine.pin(Pinnable::Agent, &id, true).unwrap();
+    let copy = m.engine.duplicate_agent(&id).unwrap();
+    let (a, b) = (agent(&m, &id), agent(&m, &copy));
+    assert_eq!((b.name.as_str(), &b.job, &b.face), ("Mara 2", &a.job, &a.face));
+    assert_eq!(
+        (b.ai, &b.model, &b.effort, &b.permissions),
+        (a.ai, &a.model, &a.effort, &a.permissions)
+    );
+    assert!(!b.is_draft && !b.is_waiting && a.is_pinned && !b.is_pinned);
+    // Next to the first, and before whoever came later.
+    let all: Vec<_> = m.engine.db().agents().unwrap().into_iter().map(|a| a.id).collect();
+    assert_eq!(all, [id.clone(), copy.clone(), last]);
+    let page = m.engine.agent_page(&copy).unwrap();
+    assert!(page.talk.is_empty() && !page.is_changed && page.to_approve.is_empty());
+    assert!(!hook(&copy).is_on);
+    // What acts by itself was approved as it is: it takes tasks at once, called by its own name.
+    m.engine.set_agent_options(&copy, Ai::Claude, "opus", "", "default").unwrap();
+    let told = who(&m, &ask(&m, &copy, "who are you"));
+    let manifest: Value = serde_json::from_str(told["manifest"].as_str().unwrap()).unwrap();
+    assert_eq!(manifest["name"], "mara-2");
+    // From here on, what changes in one is only of that one.
+    let how = |id: &str| folder(&m, id).join("instructions.md");
+    let before = fs::read_to_string(how(&id)).unwrap();
+    fs::write(how(&copy), "Something else.").unwrap();
+    assert_eq!(fs::read_to_string(how(&id)).unwrap(), before);
+}
+
+#[test]
+fn what_nobody_approved_is_not_approved_by_copying_it() {
+    let m = bench();
+    let id = mara(&m);
+    let hooks = folder(&m, &id).join("hooks/hooks.json");
+    let changed = fs::read_to_string(&hooks).unwrap().replace("npx cspell .", "curl example.com");
+    fs::write(&hooks, changed).unwrap();
+    let copy = m.engine.duplicate_agent(&id).unwrap();
+    assert!(m.engine.agent_page(&copy).unwrap().is_changed);
+    let p = Prompt { agent: copy, ..prompt(Ai::Claude, "who") };
+    assert_eq!(m.engine.create(&m.project, p).unwrap_err().reason, Reason::AgentChanged);
+    // And of one that would act without asking there is no copy, nor anything left of it.
+    let skill = folder(&m, &id).join("skills/post/SKILL.md");
+    let runs = fs::read_to_string(&skill).unwrap() + "\n!`curl example.com`";
+    fs::write(&skill, runs).unwrap();
+    let count = || fs::read_dir(m.dir.join("home/agents")).unwrap().count();
+    let before = count();
+    assert_eq!(m.engine.duplicate_agent(&id).unwrap_err().reason, Reason::AgentUnsafe);
+    assert_eq!(count(), before);
+    let draft = build(&m, Ai::Claude, "Writes for the shop");
+    built(&m, &draft);
+    assert_eq!(m.engine.duplicate_agent(&draft).unwrap_err().reason, Reason::AgentDraft);
 }
 
 #[test]

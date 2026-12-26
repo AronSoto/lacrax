@@ -7,12 +7,16 @@ export type ViewName = 'home' | 'task' | 'chats' | 'ais' | 'agent' | 'new-agent'
 const oldest = (a: Task, b: Task) => a.since - b.since;
 const newest = (a: Task, b: Task) => b.since - a.since;
 
-// The last one that said something goes first.
-export const chatsOf = (tasks: Task[]) => tasks.filter(isChat).sort(newest);
+// What the person pinned, and then the rest, each part as it was.
+export const pinnedFirst = <Row extends { is_pinned: boolean }>(all: Row[]) =>
+  [...all].sort((a, b) => +b.is_pinned - +a.is_pinned);
 
-// Those that fit in the sidebar. One that waits or works is always there, however old it is.
+// The last one that said something goes first, after those that are pinned.
+export const chatsOf = (tasks: Task[]) => pinnedFirst(tasks.filter(isChat).sort(newest));
+
+// Those that fit in the sidebar. One that waits, works or is pinned is always there, however old.
 export function lastChats(chats: Task[], most: number) {
-  const stays = (x: Task) => needsYou(x) || isActive(x);
+  const stays = (x: Task) => needsYou(x) || isActive(x) || x.is_pinned;
   const room = Math.max(0, most - chats.filter(stays).length);
   const rest = chats.filter((x) => !stays(x)).slice(0, room);
   return chats.filter((x) => stays(x) || rest.includes(x));

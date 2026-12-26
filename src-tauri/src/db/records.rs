@@ -12,8 +12,20 @@ use std::collections::BTreeMap;
 #[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Project {
     pub id: String,
+    /// The one of its folder, until the person gives it another.
     pub name: String,
     pub path: String,
+    pub is_pinned: bool,
+}
+
+/// What the person can keep at the top of its part of the sidebar.
+#[derive(Deserialize, Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[serde(rename_all = "lowercase")]
+pub enum Pinnable {
+    Agent,
+    Project,
+    Task,
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq)]
@@ -82,6 +94,7 @@ pub struct Task {
     pub since: i64,
     /// The person had it in front since then.
     pub is_seen: bool,
+    pub is_pinned: bool,
     /// In the queue, it does not start before this moment: its AI has no plan left until then.
     pub starts_at: i64,
     /// The branch that the person had open when it was created.
@@ -130,6 +143,7 @@ pub struct Agent {
     pub is_gone: bool,
     /// It has something for the person to look at.
     pub is_waiting: bool,
+    pub is_pinned: bool,
     /// The AI that is putting it together, or changing it, right now.
     pub builder: Option<Ai>,
     /// What acts by itself in it, as the person approved it.

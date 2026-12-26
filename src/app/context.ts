@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react';
-import type { Agent, AppState, Github, Project, Settings, Task } from '@lacrax/lib/api';
+import type { Agent, AppState, Github, Pinnable, Project, Settings, Task } from '@lacrax/lib/api';
 import type { AiInfo } from '@lacrax/utils/ais';
 import type { Problem } from '@lacrax/utils/problems';
 import type { ViewName } from '@lacrax/utils/lists';
@@ -7,6 +7,24 @@ import type { ViewName } from '@lacrax/utils/lists';
 export type TabName = 'conversation' | 'changes' | 'files';
 // The parts of the sidebar that fold on their own, and each project in it.
 export type SectionName = 'agents' | 'projects' | 'chats' | `project ${string}`;
+
+// Something with a menu of its own, and in which of its places. A chat is a task too.
+export interface ItemAt {
+  kind: Pinnable;
+  id: string;
+  // Its row in the sidebar, the header of its page or a row in the page of another.
+  spot: 'sidebar' | 'page' | 'list';
+}
+export interface AskedMenu extends ItemAt {
+  // What it opens next to, on the window.
+  at: { x: number; y: number; width: number; height: number };
+}
+export interface OpenMenu extends AskedMenu {
+  // Asked for again, it is another one: the one before may be still leaving.
+  key: number;
+}
+export const isSame = (a: ItemAt | null, b: ItemAt) =>
+  a?.kind === b.kind && a.id === b.id && a.spot === b.spot;
 
 // The program of GitHub on this PC, asked only when something needs it.
 export interface GithubCheck {
@@ -33,12 +51,21 @@ export interface AppValue extends AppState {
   showView: (view: ViewName) => void;
   // Where a chat or a task begins, with its box ready to write.
   goHome: () => void;
-  // The box to ask something there. Again, it is ready to write.
-  openPlace: (view: 'agent' | 'project', id: string) => void;
+  // The box to ask something there. Again, it is ready to write. Or, with `how`, how it is.
+  openPlace: (view: 'agent' | 'project', id: string, how?: boolean) => void;
+  // The page was opened to see how it is.
+  showsHow: boolean;
   // From anywhere: the task, or the chat, with the whole sheet.
   openTask: (id: string) => void;
   // Another part of the one that is open.
   showTab: (tab: TabName) => void;
+  // There is one at most. Closing one that is not there any more leaves the new one.
+  menu: OpenMenu | null;
+  openMenu: (menu: AskedMenu) => void;
+  closeMenu: (menu: OpenMenu) => void;
+  // Whose name is being written, and where.
+  naming: ItemAt | null;
+  setNaming: (item: ItemAt | null) => void;
   // The version of Lacrax that is here, ready to go in. Empty: none.
   newVersion: string;
   offerVersion: (version: string) => void;

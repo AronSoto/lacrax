@@ -2,6 +2,7 @@ import { useT } from '@verbaly/react';
 import { MessageCircle, PanelRight, SlidersHorizontal } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { Face } from '@lacrax/components/Face';
+import { ItemDots } from '@lacrax/components/ItemDots';
 import { SheetHeader } from '@lacrax/components/SheetHeader';
 import { Thread } from '@lacrax/components/Thread';
 import { Button } from '@lacrax/components/ui/Button';
@@ -17,7 +18,6 @@ import { classes } from '@lacrax/utils/classes';
 import { explain } from '@lacrax/utils/problems';
 import { AgentBox } from './AgentBox';
 import { AgentDecision } from './AgentDecision';
-import { AgentMenu } from './AgentMenu';
 import { AgentTalk } from './AgentTalk';
 import styles from './AgentSetup.module.css';
 
@@ -49,6 +49,7 @@ export function AgentSetup({ agent, onBack }: { agent: Agent; onBack: () => void
       <SheetHeader
         picture={<Face ai={agent.ai} seed={agent.face} />}
         name={name}
+        item={{ kind: 'agent', id, spot: 'page' }}
         about={is_draft ? t`Not created yet` : job}
       >
         <Button ref={button} aria-expanded={isOpen} onClick={() => setOpen(!isOpen)}>
@@ -61,7 +62,7 @@ export function AgentSetup({ agent, onBack }: { agent: Agent; onBack: () => void
             {t`Back to the chat`}
           </Button>
         )}
-        <AgentMenu agent={agent} />
+        <ItemDots item={{ kind: 'agent', id, spot: 'page' }} name={t`More about this agent`} />
       </SheetHeader>
       {!is_draft && (
         <p className={styles.band}>

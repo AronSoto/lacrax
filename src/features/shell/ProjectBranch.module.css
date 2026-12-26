@@ -1,6 +1,3 @@
-.project {
-  position: relative;
-}
 /* Over the row, that is all of its name. */
 .fold {
   position: absolute;
@@ -14,9 +11,6 @@
 }
 .fold[aria-expanded='false'] svg {
   rotate: -90deg;
-}
-.project:has(.fold) > button:first-child {
-  padding-right: 38px;
 }
 .initial {
   position: relative;

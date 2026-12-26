@@ -16,7 +16,7 @@ use serde_json::json;
 pub struct Db(Connection);
 
 const TASK_COLUMNS: &str = "id, project, title, status, decision, branch, folder, base, session, session_started, model, actual_model, \
-effort, permissions, (select coalesce(sum(tokens), 0) from turns where task = tasks.id), added, removed, created_at, since, started_from, merged_into, discarded, files, pull_request, uploaded, ai, starts_at, agent, is_named, is_seen";
+effort, permissions, (select coalesce(sum(tokens), 0) from turns where task = tasks.id), added, removed, created_at, since, started_from, merged_into, discarded, files, pull_request, uploaded, ai, starts_at, agent, is_named, is_seen, is_pinned";
 
 fn db_error(x: rusqlite::Error) -> Problem {
     Reason::HistoryError.with(x)
@@ -59,6 +59,7 @@ fn read_task(r: &Row) -> rusqlite::Result<Task> {
         agent: r.get(27)?,
         is_named: r.get(28)?,
         is_seen: r.get(29)?,
+        is_pinned: r.get(30)?,
         doing: None,
     })
 }
@@ -94,17 +95,14 @@ impl Db {
         self.data("settings").unwrap_or_default()
     }
 
+    /// Those that the person has in Lacrax: neither one they took out, nor the one of the chats.
     pub fn projects(&self) -> Res<Vec<Project>> {
-        let mut q = self
-            .0
-            .prepare(
-                "select id, name, path from projects where id <> '' order by name collate nocase",
-            )
-            .map_err(db_error)?;
-        let v = q
-            .query_map([], |r| Ok(Project { id: r.get(0)?, name: r.get(1)?, path: r.get(2)? }))
-            .map_err(db_error)?;
-        v.collect::<Result<_, _>>().map_err(db_error)
+        let ask = "select id, name, path, is_pinned from projects where id <> '' and is_gone = 0 order by name collate nocase";
+        let mut q = self.0.prepare(ask).map_err(db_error)?;
+        let read = |r: &Row| {
+            Ok(Project { id: r.get(0)?, name: r.get(1)?, path: r.get(2)?, is_pinned: r.get(3)? })
+        };
+        q.query_map([], read).map_err(db_error)?.collect::<Result<_, _>>().map_err(db_error)
     }
 
     pub fn project(&self, id: &str) -> Res<Project> {
@@ -112,14 +110,63 @@ impl Db {
         project.ok_or(Reason::ProjectMissing.into())
     }
 
+    /// Where a project is, also one that was taken out: a copy of its tasks may still be there.
+    pub fn repo(&self, project: &str) -> Res<String> {
+        self.0
+            .query_row("select path from projects where id = ?1 and id <> ''", [project], |r| {
+                r.get(0)
+            })
+            .optional()
+            .map_err(db_error)?
+            .ok_or(Reason::ProjectMissing.into())
+    }
+
+    /// One that was here before comes back as it was, with its tasks.
     pub fn add_project(&self, p: &Project) -> Res<()> {
         self.0
             .execute(
-                "insert or ignore into projects values (?1, ?2, ?3)",
+                "insert into projects (id, name, path) values (?1, ?2, ?3)
+                 on conflict (path) do update set is_gone = 0",
                 [&p.id, &p.name, &p.path],
             )
             .map_err(db_error)
             .map(drop)
+    }
+
+    /// Nothing of it is deleted but what it could run without asking: back, it asks again.
+    pub fn remove_project(&self, id: &str) -> Res<()> {
+        let t = self.0.unchecked_transaction().map_err(db_error)?;
+        t.execute("delete from allowed where project = ?1", [id]).map_err(db_error)?;
+        t.execute("update projects set is_gone = 1 where id = ?1", [id]).map_err(db_error)?;
+        t.commit().map_err(db_error)
+    }
+
+    pub fn rename_project(&self, id: &str, name: &str) -> Res<()> {
+        self.0
+            .execute("update projects set name = ?2 where id = ?1", [id, name])
+            .map_err(db_error)
+            .map(drop)
+    }
+
+    pub fn pin(&self, what: Pinnable, id: &str, is_pinned: bool) -> Res<()> {
+        let table = match what {
+            Pinnable::Agent => "agents",
+            Pinnable::Project => "projects",
+            Pinnable::Task => "tasks",
+        };
+        self.0
+            .execute(
+                &format!("update {table} set is_pinned = ?2 where id = ?1"),
+                params![id, is_pinned],
+            )
+            .map_err(db_error)
+            .map(drop)
+    }
+
+    /// Those whose work is not in their branch yet, or that wait for something.
+    pub fn unfinished(&self, project: &str) -> Res<usize> {
+        let tasks = self.tasks()?;
+        Ok(tasks.iter().filter(|t| t.project == project && !t.status.is_closed()).count())
     }
 
     pub fn tasks(&self) -> Res<Vec<Task>> {

@@ -11,12 +11,14 @@ import {
   claude,
   codex,
   failure,
+  fromHeader,
   message,
   missing,
   permission,
   piece,
   program,
   programs,
+  project,
   settings,
   state,
   task,
@@ -579,7 +581,7 @@ test('who asks is said by its name, also when it was deleted', async () => {
 });
 
 test('a task is kept to repeat it, and brings back its words, its project and its agent', async () => {
-  const projects = ['shop', 'blog'].map((id) => ({ id, name: id, path: `C:/${id}` }));
+  const projects = ['shop', 'blog'].map((id) => project({ id, name: id, path: `C:/${id}` }));
   const saved = { id: 's', name: 'The news', instruction: 'The news\nof today', project: 'blog' };
   const first = message({ kind: 'user', text: 'Another one' });
   const { rust, person } = await open(
@@ -587,7 +589,7 @@ test('a task is kept to repeat it, and brings back its words, its project and it
     { create_task: task('queued'), conversation: [first, message({ text: 'Done' })] },
   );
   await goTo(person, /^A task in running/);
-  await person.click(screen.getByRole('button', { name: 'Save it to repeat it' }));
+  await fromHeader(person, 'Save it to repeat it');
   await waitFor(() => expect(rust.asked('save_task')).toHaveLength(1));
   expect(rust.asked('save_task')[0]).toMatchObject({
     project: 'shop',
@@ -765,12 +767,12 @@ test('while it is read, nobody says that an agent or a project has nothing', asy
 test('deleting an agent says what stays, and at first keeps it', async () => {
   const { rust, person } = await open();
   await goTo(person, /^Mara/);
-  await person.click((await page('Mara')).getByRole('button', { name: 'Delete the agent…' }));
+  await fromHeader(person, 'Delete the agent…');
   const ask = dialog('Delete Mara');
   expect(ask.getByText(/The tasks it did stay in their projects/)).toBeTruthy();
   await person.click(ask.getByRole('button', { name: 'Keep it' }));
   expect(rust.asked('delete_agent')).toEqual([]);
-  await person.click((await page('Mara')).getByRole('button', { name: 'Delete the agent…' }));
+  await fromHeader(person, 'Delete the agent…');
   await person.click(dialog('Delete Mara').getByRole('button', { name: 'Delete' }));
   expect(rust.asked('delete_agent')).toEqual([{ agent: 'mara' }]);
 });

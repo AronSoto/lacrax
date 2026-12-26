@@ -7,12 +7,14 @@ import {
   claude,
   codex,
   failure,
+  fromHeader,
   goToTasks,
   message,
   missing,
   permission,
   program,
   programs,
+  project,
   pullCheck,
   settings,
   state,
@@ -103,7 +105,7 @@ test('under the box of the start is what waits for the person, and it opens whol
   expect(opened()).toBe('A task in permission');
 });
 
-const projects = ['shop', 'blog'].map((id) => ({ id, name: id, path: `C:/${id}` }));
+const projects = ['shop', 'blog'].map((id) => project({ id, name: id, path: `C:/${id}` }));
 
 test('the sidebar is agents, projects with their tasks, and chats', async () => {
   const chat = task('idle', { id: 'chat', project: '', title: 'About dates' });
@@ -243,7 +245,7 @@ test('a chat that waits stays in the sidebar, however old it is', async () => {
 
 test('a project is added from the box, and the work goes to it', async () => {
   const { rust, person } = await open({ load_state: state([], { projects: [] }) }, false);
-  const added = { id: 'blog', name: 'blog', path: 'C:/blog' };
+  const added = project({ id: 'blog', name: 'blog', path: 'C:/blog' });
   rust.answer('plugin:dialog|open', 'C:/blog');
   rust.answer('add_project', () => {
     rust.answer('load_state', state([], { projects: [added] }));
@@ -265,7 +267,7 @@ test('a title is changed by pressing it, and Escape leaves it as it was', async 
   await person.type(field(), 'Another{Escape}');
   expect(rust.asked('rename_task')).toEqual([]);
   expect(document.activeElement).toBe(title());
-  await person.click(screen.getByRole('button', { name: 'Change the title' }));
+  await fromHeader(person, 'Change the title');
   await person.clear(field());
   await person.type(field(), 'The cart{Enter}');
   expect(rust.asked('rename_task')).toEqual([{ task: 'review', title: 'The cart' }]);
@@ -275,7 +277,7 @@ test('a chat is deleted for good after asking, and the start takes its place', a
   const chat = task('idle', { project: '', title: 'About dates' });
   const { rust, person } = await open({ load_state: state([chat]) }, false);
   await person.click(screen.getByRole('button', { name: /^About dates/ }));
-  await person.click(screen.getByRole('button', { name: 'Delete…' }));
+  await fromHeader(person, 'Delete…');
   const ask = within(screen.getByRole('dialog', { name: 'Delete “About dates”?' }));
   expect(document.activeElement).toBe(ask.getByRole('button', { name: 'Keep it' }));
   rust.answer('delete_task', () => rust.answer('load_state', state([])));
@@ -288,9 +290,10 @@ test('a chat is deleted for good after asking, and the start takes its place', a
 test('what is not closed cannot be deleted, and its work is said to stay', async () => {
   const { person } = await open({ load_state: state([task('review'), done({ files: 1 })]) });
   await choose(person, 'A task in review');
-  expect(screen.queryByRole('button', { name: 'Delete…' })).toBeNull();
+  await fromHeader(person, 'Delete… Finish it or discard it first');
+  expect(screen.queryByRole('dialog', { name: /^Delete/ })).toBeNull();
   await choose(person, 'A task in done');
-  await person.click(screen.getByRole('button', { name: 'Delete…' }));
+  await fromHeader(person, 'Delete…');
   expect(screen.getByText(/Its work stays in the branch lacrax\/done\.$/)).toBeTruthy();
 });
 
@@ -902,7 +905,7 @@ test('what is on its way has its shape, and its place, from the start', async ()
   // Whether it can be merged
   shape(inMain(), 'Loading…');
   rust.answer('discard_loss', never);
-  await person.click(screen.getByRole('button', { name: 'Discard the work…' }));
+  await fromHeader(person, 'Discard the work…');
   const discard = within(screen.getByRole('dialog', { name: /^Discard the work of/ }));
   shape(discard, 'Looking at what would be lost…');
   await person.click(discard.getByRole('button', { name: 'Keep it' }));
@@ -1182,7 +1185,7 @@ test('what is done after a PR is uploaded to it, with no words to write', async 
 
 test('discarding what has a PR says that it stays on GitHub', async () => {
   const { person } = await open({ load_state: state([done({ pull_request: PULL })]) });
-  await person.click(screen.getByRole('button', { name: 'Discard the work…' }));
+  await fromHeader(person, 'Discard the work…');
   expect(
     await screen.findByText(/What you uploaded stays on GitHub.* done after that is lost/),
   ).toBeTruthy();
@@ -1191,7 +1194,7 @@ test('discarding what has a PR says that it stays on GitHub', async () => {
 
 test('discarding says what is lost, and at first keeps it', async () => {
   const { rust, person } = await open({ load_state: state([task('review', { added: 4 })]) });
-  const start = () => person.click(screen.getByRole('button', { name: 'Discard the work…' }));
+  const start = () => fromHeader(person, 'Discard the work…');
   const dialog = () => within(screen.getByRole('dialog', { name: /^Discard the work of/ }));
   await start();
   // As it is now, and not the 4 of when its agent ended
@@ -1207,13 +1210,15 @@ test('discarding says what is lost, and at first keeps it', async () => {
   // What was said stays. There is nothing to go on with: its branch is gone
   expect(await inMain().findByText(/You discarded the work of this task\. To try/)).toBeTruthy();
   expect(inMain().queryByRole('textbox')).toBeNull();
-  expect(screen.queryByRole('button', { name: 'Discard the work…' })).toBeNull();
+  await person.click(inMain().getByRole('button', { name: 'More about this task' }));
+  expect(screen.getByRole('menuitem', { name: 'Delete…' })).toBeTruthy();
+  expect(screen.queryByRole('menuitem', { name: /^Discard/ })).toBeNull();
 });
 
 test('discarding only promises that the work is safe when it is', async () => {
   const merged = done({ merged_into: 'develop' });
   const { rust, person } = await open({ load_state: state([merged]) });
-  const start = () => person.click(screen.getByRole('button', { name: 'Discard the work…' }));
+  const start = () => fromHeader(person, 'Discard the work…');
   const dialog = () => within(screen.getByRole('dialog', { name: /^Discard the work of/ }));
   await start();
   expect(await dialog().findByText(/nowhere else/)).toBeTruthy();
@@ -1229,9 +1234,9 @@ test('work that is only an image can be merged too', async () => {
 });
 
 test('the work of an agent that goes on is not discarded', async () => {
-  await open({ load_state: state([permission({ added: 3 })]) });
-  expect(screen.getByRole('button', { name: 'Copy the name of the branch' })).toBeTruthy();
-  expect(screen.queryByRole('button', { name: 'Discard the work…' })).toBeNull();
+  const { person } = await open({ load_state: state([permission({ added: 3 })]) });
+  await fromHeader(person, 'Discard the work… Stop it first');
+  expect(screen.queryByRole('dialog', { name: /^Discard/ })).toBeNull();
 });
 
 test('an action that was cut short is not told as done', async () => {

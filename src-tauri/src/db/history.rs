@@ -61,6 +61,10 @@ const MIGRATIONS: &[&str] = &[
      alter table agent_turns add column images integer not null default 0;
      alter table agent_turns add column attached text not null default '[]';
      alter table agent_turns add column made text not null default '[]';",
+    "alter table projects add column is_gone integer not null default 0;
+     alter table projects add column is_pinned integer not null default 0;
+     alter table agents add column is_pinned integer not null default 0;
+     alter table tasks add column is_pinned integer not null default 0;",
 ];
 
 fn cannot_open(path: &Path, x: rusqlite::Error) -> Problem {
@@ -204,7 +208,9 @@ mod tests {
         let read = |r: &rusqlite::Row| Ok((r.get(0)?, r.get(1)?, r.get(2)?));
         let t: (String, String, u32) = db.0.query_row(ask, [], read).unwrap();
         assert_eq!(t, ("Fix the cart".into(), "review".into(), 42));
-        assert_eq!(db.projects().unwrap()[0].path, "C:/shop");
+        let path = "select path from projects where id = 'p1'";
+        let path: String = db.0.query_row(path, [], |r| r.get(0)).unwrap();
+        assert_eq!(path, "C:/shop");
         assert_eq!(db.allowed().unwrap()[0].command, "pnpm test");
         assert_eq!(db.settings().theme, "light");
     }
@@ -321,6 +327,24 @@ mod tests {
             ("Writes for the shop", "Here she is.")
         );
         assert_eq!((turn.asked_at, turn.images, turn.attached.len()), (0, 0, 0));
+    }
+
+    #[test]
+    fn what_was_there_before_is_in_its_place_and_nothing_is_pinned() {
+        let h = History::version_1(1);
+        let old = h.open(&MIGRATIONS[..11]).unwrap();
+        let sql = "insert into agents (id, name, job, about, face, model, effort, permissions, is_draft, created_at)
+             values ('a1', 'Mara', 'Texts', '', 'a1', 'haiku', 'low', 'plan', 0, 1)";
+        old.0.execute(sql, []).unwrap();
+        drop(old);
+        let db = Db::open(&h.path()).unwrap();
+        assert_nothing_lost(&db);
+        let is_pinned = [
+            db.project("p1").unwrap().is_pinned,
+            db.agent("a1").unwrap().unwrap().is_pinned,
+            db.task("t1").unwrap().is_pinned,
+        ];
+        assert_eq!(is_pinned, [false; 3]);
     }
 
     #[test]

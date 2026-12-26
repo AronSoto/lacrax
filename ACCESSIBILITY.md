@@ -8,7 +8,7 @@ Checked in the interface of Lacrax with sample data, in both themes.
 
 - **The keyboard is enough** to go through your tasks and agents, read them, decide and write. Tab goes through every control, and the one you are on has a visible outline.
   - The arrow keys walk the tabs, the menus and the effort in one of them, the search, the menu next to the clock and the edges that resize a panel.
-  - Ctrl+K searches, Ctrl+N starts a new chat, Ctrl+B folds the sidebar and Ctrl+, opens the settings. Escape closes a dialog, a menu or the panel on the right, one step at a time, and the focus goes back to what opened it.
+  - Ctrl+K searches, Ctrl+N starts a new chat, Ctrl+B folds the sidebar and Ctrl+, opens the settings. The menu key, or Shift+F10, opens what can be done with the agent, project, task or chat that has the focus. Escape closes a dialog, a menu or the panel on the right, one step at a time, and the focus goes back to what opened it.
 - **No single key allows or denies.** Letting an agent act takes reaching its button and pressing it. After a decision, Lacrax ignores the next press for a moment, so that a double one never decides what comes after. A click on something that has just appeared or moved does not count either: with the keyboard, it does.
 - **Ctrl and + makes everything larger**, Ctrl and - smaller, and Ctrl and 0 takes it back to its size.
 - **Text has a contrast of at least 4.5:1**, in the light and the dark theme.

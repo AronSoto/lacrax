@@ -10,11 +10,15 @@
   text-align: left;
   transition: background var(--fast);
 }
+.task[hidden] {
+  display: none;
+}
 .task > span {
   grid-row: span 2;
   margin-top: 2px;
 }
-.task:hover {
+.task:hover,
+.task[data-asked='true'] {
   background: var(--hover);
 }
 .task[aria-current='true'] {

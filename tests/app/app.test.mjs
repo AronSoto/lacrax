@@ -403,6 +403,30 @@ describe.for([
     expect(agent.face).toMatch(/^\S+-3 hair=\d+ glasses=\d beard=1$/);
   });
 
+  walk('a copy of an agent does its tasks at once, and goes without taking the first', async () => {
+    const [{ name }] = (await app.ask('load_state')).agents;
+    const copy = `${name} 2`;
+    await app.menu(name);
+    await app.press('Duplicate');
+    await app.see(`You are changing how ${copy} is.`);
+    expect(readdirSync(join(place.home, 'agents'))).toHaveLength(2);
+    // What runs on its own was approved in the first one, and it is the same
+    await app.menu(copy);
+    await app.press('Ask it for something');
+    await app.see(`What do you ask of ${copy}?`);
+    await create('permission npm run copy', '', copy);
+    await app.see(`${copy} wants to run a command`);
+    await app.decide('Allow');
+    await app.see(ENDED);
+    await app.decide('Mark as done');
+    await app.menu(copy);
+    await app.press('Delete the agent…');
+    await app.press('Delete');
+    await expect
+      .poll(() => readdirSync(join(place.home, 'agents')), { timeout: 20000 })
+      .toHaveLength(1);
+  });
+
   walk(
     'what is dropped on the window goes with the message, and a folder is only read',
     async () => {
@@ -500,6 +524,43 @@ describe.for([
     await app.write('Search tasks or actions', 'npm test');
     await app.key('Enter');
     await app.see('You allowed');
+  });
+
+  walk('a project goes only with nothing open in it, and comes back as it was', async () => {
+    const shop = async () => (await app.ask('load_state')).projects[0];
+    const { id } = await shop();
+    await app.menu('shop');
+    await app.press('Change its name');
+    await app.insert('My shop');
+    await app.key('Enter');
+    await expect.poll(async () => (await shop()).name, { timeout: 20000 }).toBe('My shop');
+    expect(existsSync(place.repo)).toBe(true);
+    await create('permission npm run last');
+    await app.see('wants to run a command');
+    await app.menu('My shop');
+    await app.press('Remove from Lacrax…');
+    await app.see('My shop cannot be removed yet');
+    await app.press('See its tasks');
+    await app.press('permission npm run last');
+    await app.decide('Allow');
+    await app.see(ENDED);
+    await app.decide('Mark as done');
+    const { tasks } = await app.ask('load_state');
+    await app.menu('My shop');
+    await app.press('Remove from Lacrax…');
+    await app.see('Your folder and its branches stay as they are.');
+    await app.press('Remove');
+    await app.see('Removed. Its folder is still on your PC.');
+    await app.see('What can I help you with?');
+    expect((await app.ask('load_state')).projects).toEqual([]);
+    expect(place.picture()).toEqual(before);
+    // The same folder brings the same project, with its name and all its tasks
+    await app.ask('add_project', { path: place.repo });
+    expect(await shop()).toMatchObject({ id, name: 'My shop' });
+    expect((await app.ask('load_state')).tasks).toHaveLength(tasks.length);
+    await app.ask('rename_project', { project: id, name: 'shop' });
+    await app.reload();
+    await app.see('What can I help you with?');
   });
 
   walk('it changes to Spanish without closing', async () => {

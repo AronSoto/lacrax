@@ -13,9 +13,10 @@ import type { Agent } from '@lacrax/lib/api';
 import { agentName, invitesToAgents } from '@lacrax/utils/agents';
 import { ownAis } from '@lacrax/utils/ais';
 import { classes } from '@lacrax/utils/classes';
-import { chatsOf, lastChats } from '@lacrax/utils/lists';
+import { chatsOf, lastChats, pinnedFirst } from '@lacrax/utils/lists';
 import { isChat, isUnread, needsYou, titleOf } from '@lacrax/utils/tasks';
 import { ProjectBranch } from './ProjectBranch';
+import { Row } from './Row';
 import { Section } from './Section';
 import styles from './Sidebar.module.css';
 
@@ -30,7 +31,7 @@ export function Sidebar({ width }: { width: number }) {
   const chats = chatsOf(app.tasks);
   const last = lastChats(chats, RECENT);
   const settings = t`Settings`;
-  const agents = app.agents.filter((agent) => !agent.is_gone);
+  const agents = pinnedFirst(app.agents.filter((agent) => !agent.is_gone));
   const newAgent = t`Create an agent`;
   const agentWaits = (agent: Agent) =>
     agent.is_waiting || app.tasks.some((task) => task.agent === agent.id && needsYou(task));
@@ -70,8 +71,12 @@ export function Sidebar({ width }: { width: number }) {
           const isWorking = !!agent.builder || own.some((task) => task.status === 'running');
           const how = isWaiting ? t`Needs you` : isWorking ? t`Working` : '';
           return (
-            <Option
+            <Row
               key={agent.id}
+              kind="agent"
+              id={agent.id}
+              name={name}
+              isPinned={agent.is_pinned}
               tip={[name, agent.job, how].filter(Boolean).join('\n')}
               aria-current={app.view === 'agent' && app.place === agent.id}
               onClick={() => app.openPlace('agent', agent.id)}
@@ -82,7 +87,7 @@ export function Sidebar({ width }: { width: number }) {
               </span>
               {how && <span className="visually-hidden">{how}</span>}
               {isWorking && <i className={classes(styles.working, 'unfolded-only')} aria-hidden />}
-            </Option>
+            </Row>
           );
         })}
         {invitesToAgents(app) ? (
@@ -103,7 +108,7 @@ export function Sidebar({ width }: { width: number }) {
           </IconButton>
         }
       >
-        {app.projects.map((project) => (
+        {pinnedFirst(app.projects).map((project) => (
           <ProjectBranch key={project.id} project={project} />
         ))}
         {!app.projects.length && (
@@ -115,8 +120,12 @@ export function Sidebar({ width }: { width: number }) {
           {last.map((chat) => {
             const title = titleOf(t, chat);
             return (
-              <Option
+              <Row
                 key={chat.id}
+                kind="task"
+                id={chat.id}
+                name={title}
+                isPinned={chat.is_pinned}
                 tip={title}
                 aria-current={app.selected?.id === chat.id}
                 onClick={() => app.openTask(chat.id)}
@@ -134,7 +143,7 @@ export function Sidebar({ width }: { width: number }) {
                     <span className="visually-hidden">{t`Not read yet`}</span>
                   </>
                 )}
-              </Option>
+              </Row>
             );
           })}
           {chats.length > last.length && (

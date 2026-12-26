@@ -2,6 +2,7 @@ import { useT } from '@verbaly/react';
 import { CodeXml } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { type TabName, useApp } from '@lacrax/app/context';
+import { ItemDots } from '@lacrax/components/ItemDots';
 import { TaskFace } from '@lacrax/components/TaskFace';
 import { Button } from '@lacrax/components/ui/Button';
 import { panelOf, Tabs } from '@lacrax/components/ui/Tabs';
@@ -18,7 +19,6 @@ import { Dock } from '@lacrax/features/task/decide/Dock';
 import { useAnswer } from '@lacrax/features/task/decide/useAnswer';
 import { Files } from '@lacrax/features/task/code/Files';
 import { StatusIcon } from './StatusIcon';
-import { TaskMenu } from './TaskMenu';
 import { TaskTitle } from './TaskTitle';
 import { useSeen } from './useSeen';
 import styles from './TaskView.module.css';
@@ -33,7 +33,6 @@ export function TaskView({ task }: { task: Task }) {
   const inChat = isChat(task);
   // A closed one has no copy to open: its work is in its branch.
   const hasCopy = !inChat && !isClosed(task);
-  const [isNaming, setNaming] = useState(false);
   const editor = app.settings.editor === 'cursor' ? 'Cursor' : 'VS Code';
   const openIn = t`Open in ${editor}`;
   const project = app.project(task.project)?.name ?? '';
@@ -85,7 +84,7 @@ export function TaskView({ task }: { task: Task }) {
       <header className={styles.header}>
         <TaskFace task={task} />
         <div className="grow">
-          <TaskTitle task={task} isOpen={isNaming} onOpen={setNaming} />
+          <TaskTitle task={task} />
           <p className={styles.about}>
             <span className={styles.status}>
               <StatusIcon status={task.status} />
@@ -104,7 +103,10 @@ export function TaskView({ task }: { task: Task }) {
             <span className={styles.editor}>{openIn}</span>
           </Button>
         )}
-        <TaskMenu task={task} onRename={() => setNaming(true)} />
+        <ItemDots
+          item={{ kind: 'task', id: task.id, spot: 'page' }}
+          name={inChat ? t`More about this chat` : t`More about this task`}
+        />
       </header>
       {!inChat && (
         <Tabs

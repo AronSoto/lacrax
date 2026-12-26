@@ -23,6 +23,7 @@ const agent = (id, name, job, about, look) => ({
   is_draft: false,
   is_gone: false,
   is_waiting: false,
+  is_pinned: false,
   builder: null,
 });
 
@@ -49,6 +50,7 @@ const task = (id, project, title, status, branch, model, minutes, counts, decisi
   since: now - minutes * MINUTE,
   // Of those that ended, only the one of today is news
   is_seen: minutes > 90,
+  is_pinned: false,
   starts_at: 0,
   started_from: 'develop',
   merged_into: '',
@@ -104,9 +106,9 @@ const models = (...all) =>
 export const sampleAnswers = {
   load_state: {
     projects: [
-      { id: 'l', name: 'landing', path: '' },
-      { id: 'p', name: 'customer-panel', path: '' },
-      { id: 't', name: 'store-api', path: '' },
+      { id: 'l', name: 'landing', path: '', is_pinned: false },
+      { id: 'p', name: 'customer-panel', path: '', is_pinned: false },
+      { id: 't', name: 'store-api', path: '', is_pinned: false },
     ],
     tasks: [
       task(

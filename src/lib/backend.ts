@@ -2,7 +2,15 @@
 
 export type Ai = 'claude' | 'codex';
 
-export type Project = { id: string; name: string; path: string };
+export type Project = {
+  id: string;
+  // The one of its folder, until the person gives it another.
+  name: string;
+  path: string;
+  is_pinned: boolean;
+};
+
+export type Pinnable = 'agent' | 'project' | 'task';
 
 export type Status =
   | 'queued'
@@ -49,6 +57,7 @@ export type Task = {
   since: number;
   // The person had it in front since then.
   is_seen: boolean;
+  is_pinned: boolean;
   // In the queue, it does not start before this moment: its AI has no plan left until then.
   starts_at: number;
   // The branch that the person had open when it was created.
@@ -82,6 +91,7 @@ export type Agent = {
   is_gone: boolean;
   // It has something for the person to look at.
   is_waiting: boolean;
+  is_pinned: boolean;
   // The AI that is putting it together, or changing it, right now.
   builder: Ai | null;
 };
@@ -376,6 +386,7 @@ export type Reason =
   | 'history_migration'
   | 'project_missing'
   | 'project_not_saved'
+  | 'project_in_use'
   | 'task_missing'
   | 'task_empty'
   | 'task_busy'

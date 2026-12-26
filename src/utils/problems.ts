@@ -19,6 +19,7 @@ const texts = (t: T, detail: string): Record<Reason, string> => ({
   history_migration: t`Your history could not be updated to this version: ${detail}. It was left as it was. To keep working, install the previous version again.`,
   project_missing: t`Choose a project.`,
   project_not_saved: t`The project could not be saved.`,
+  project_in_use: t`This project still has open tasks. Finish them or discard them first.`,
   task_missing: t`That task no longer exists.`,
   task_empty: t`The task has no messages.`,
   task_busy: t`The agent was already at work again. Send it once more, and it reads it while it works.`,

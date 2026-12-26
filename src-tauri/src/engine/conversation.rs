@@ -125,7 +125,8 @@ mod tests {
     fn what_an_ended_task_said_is_kept_only_while_it_is_on_the_window() {
         let home = TestFolder::new();
         let engine = Engine::new(home.to_path_buf(), "no-program".into(), |_| {}).unwrap();
-        let project = Project { id: "p".into(), name: "p".into(), path: "p".into() };
+        let project =
+            Project { id: "p".into(), name: "p".into(), path: "p".into(), is_pinned: false };
         engine.db().add_project(&project).unwrap();
         for id in ["a", "b", "c"] {
             let task = Task {
@@ -153,6 +154,7 @@ mod tests {
                 created_at: 0,
                 since: 0,
                 is_seen: false,
+                is_pinned: false,
                 starts_at: 0,
                 started_from: String::new(),
                 merged_into: String::new(),

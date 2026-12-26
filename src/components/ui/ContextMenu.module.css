@@ -1,0 +1,7 @@
+@layer ui {
+  /* Only something to hold on to. */
+  .place {
+    position: fixed;
+    pointer-events: none;
+  }
+}

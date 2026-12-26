@@ -1,5 +1,5 @@
 import { useT } from '@verbaly/react';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useApp } from '@lacrax/app/context';
 import { type NewTask, usePossible } from '@lacrax/app/useNewTask';
 import { useDraft } from '@lacrax/hooks/useDraft';
@@ -52,8 +52,11 @@ export function StartBox({
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<Problem | null>(null);
   const canSend = !creating && app.ais.some(canWork) && !!prompt.text.trim();
-  // Whoever comes here comes to write.
-  useEffect(() => box.current?.querySelector('textarea')?.focus(), []);
+  // Whoever comes here comes to write in it, unless it is to change a name in its header.
+  const arrive = useEffectEvent(() => {
+    if (!app.naming) box.current?.querySelector('textarea')?.focus();
+  });
+  useEffect(() => arrive(), []);
   const send = async () => {
     if (!canSend) return;
     setCreating(true);

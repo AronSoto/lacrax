@@ -4,20 +4,18 @@ use crate::{
     ai::{self, Account, Ai, Limit, permissions},
     common::{Log, Problem, Reason, Res, lock},
     db::{Agent, Attached, Db, Project, SavedTask, Settings, Status, Task, Turn},
-    git,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{
     fs,
     panic::{AssertUnwindSafe, catch_unwind},
-    path::{Path, PathBuf},
+    path::PathBuf,
     sync::{
         Mutex, MutexGuard,
         atomic::{AtomicBool, Ordering},
     },
 };
-use uuid::Uuid;
 
 mod agents;
 mod attached;
@@ -26,6 +24,7 @@ mod chats;
 mod conversation;
 mod copies;
 mod helper;
+mod projects;
 mod pulls;
 mod said;
 mod turns;
@@ -158,7 +157,7 @@ pub struct Engine {
     readers: Mutex<Readers>,
     /// Whatever changes a task holds it, and reads the task after taking it: never before.
     step: Mutex<()>,
-    /// Two tasks with the same name never pick the same branch.
+    /// Two tasks with the same name never pick the same branch. Taken before the other two.
     creating: Mutex<()>,
     /// The copies of closed tasks: taken before `step`, never after.
     copies: Mutex<()>,
@@ -259,11 +258,16 @@ impl Engine {
             t.doing = self.doing(&t.id);
         }
         let db = self.db();
+        let (projects, mut saved) = (db.projects()?, db.saved_tasks()?);
+        // What is of a project that the person took out waits, out of sight, for it to come back.
+        let is_here = |id: &str| id.is_empty() || projects.iter().any(|p| p.id == id);
+        tasks.retain(|t| is_here(&t.project));
+        saved.retain(|s| is_here(&s.project));
         Ok(AppState {
-            projects: db.projects()?,
+            projects,
             tasks,
             agents: db.agents()?,
-            saved: db.saved_tasks()?,
+            saved,
             settings: db.settings(),
             allowed: db.allowed()?,
             accounts: Ai::ALL
@@ -277,16 +281,6 @@ impl Engine {
             reopen: self.reopen.clone(),
             version: env!("CARGO_PKG_VERSION"),
         })
-    }
-
-    pub fn add_project(&self, folder: &Path) -> Res<Project> {
-        let path = git::root(folder)?;
-        let name = Path::new(&path)
-            .file_name()
-            .map_or_else(|| path.clone(), |n| n.to_string_lossy().into_owned());
-        let db = self.db();
-        db.add_project(&Project { id: Uuid::new_v4().to_string(), name, path: path.clone() })?;
-        db.projects()?.into_iter().find(|p| p.path == path).ok_or(Reason::ProjectNotSaved.into())
     }
 
     pub fn answer(

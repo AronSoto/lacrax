@@ -37,7 +37,7 @@ impl Engine {
     }
 
     pub(super) fn repo_of(&self, t: &Task) -> Res<PathBuf> {
-        Ok(self.db().project(&t.project)?.path.into())
+        Ok(self.db().repo(&t.project)?.into())
     }
 
     /// Closes a task that needs nothing else, done or cancelled, with its work in its branch.

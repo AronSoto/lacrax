@@ -12,6 +12,7 @@ import { NewAgent } from '@lacrax/features/agents/create/NewAgent';
 import { AiView } from '@lacrax/features/ais/AiView';
 import { Chats } from '@lacrax/features/chats/Chats';
 import { Home } from '@lacrax/features/home/Home';
+import { ItemMenu } from '@lacrax/features/menu/ItemMenu';
 import { ProjectView } from '@lacrax/features/projects/ProjectView';
 import { DiagnosisDialog } from '@lacrax/features/settings/DiagnosisDialog';
 import { SettingsDialog } from '@lacrax/features/settings/SettingsDialog';
@@ -112,6 +113,7 @@ export function App() {
         <Toast className={styles.toast}>{notice}</Toast>
       </div>
       <Tips />
+      <ItemMenu />
       {(dialog === 'settings' || dialog === 'connections') && (
         <SettingsDialog
           first={dialog === 'settings' ? 'general' : 'connections'}

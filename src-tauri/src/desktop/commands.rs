@@ -10,7 +10,7 @@ use crate::{
     StartupProblem,
     ai::{Ai, Message},
     common::{Problem, Reason, Res, no_window},
-    db::{ModelRecord, Project, Settings, Task},
+    db::{ModelRecord, Pinnable, Project, Settings, Task},
     engine::{
         self, AgentPage, AppState, Engine, Looked, Loss, NewAgent, ProjectPage, ProjectRepo,
         Prompt, PullCheck, PullOffer, Said,
@@ -97,6 +97,22 @@ pub fn add_project(engine: Backend, path: String) -> Res<Project> {
 }
 
 #[tauri::command(async)]
+pub fn remove_project(engine: Backend, project: String) -> Res<()> {
+    engine.remove_project(&project)
+}
+
+#[tauri::command(async)]
+pub fn rename_project(engine: Backend, project: String, name: String) -> Res<()> {
+    engine.rename_project(&project, &name)
+}
+
+/// At the top of its part of the sidebar, or where it was.
+#[tauri::command(async)]
+pub fn pin(engine: Backend, what: Pinnable, id: String, on: bool) -> Res<()> {
+    engine.pin(what, &id, on)
+}
+
+#[tauri::command(async)]
 pub fn project_page(engine: Backend, project: String) -> Res<ProjectPage> {
     engine.project_page(&project)
 }
@@ -145,6 +161,12 @@ pub fn discard_proposal(engine: Backend, agent: String) -> Res<()> {
 #[tauri::command(async)]
 pub fn delete_agent(engine: Backend, agent: String) -> Res<()> {
     engine.delete_agent(&agent)
+}
+
+/// The id of the new one.
+#[tauri::command(async)]
+pub fn duplicate_agent(engine: Backend, agent: String) -> Res<String> {
+    engine.duplicate_agent(&agent)
 }
 
 #[tauri::command(async)]

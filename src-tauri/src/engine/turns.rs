@@ -38,6 +38,8 @@ impl Engine {
         let plugin = self.plugin_for(&p)?;
         let turn = self.prepare_turn(p.ai, text, &p.images, &p.attached)?;
         let creating = lock(&self.creating);
+        // Again: somebody may have just taken it out, and nobody would see what works in it.
+        let proj = proj.map(|p| self.db().project(&p.id)).transpose()?;
         let title = ai::truncate_text(text.lines().next().unwrap_or(text).trim(), 90);
         let id = Uuid::new_v4().to_string();
         let place = match &proj {
@@ -69,6 +71,7 @@ impl Engine {
             created_at: now(),
             since: now(),
             is_seen: false,
+            is_pinned: false,
             starts_at: 0,
             started_from: place.started_from,
             merged_into: String::new(),
@@ -137,6 +140,10 @@ impl Engine {
         }
         if t.discarded {
             return Err(Reason::WorkDiscarded.into());
+        }
+        if !t.is_chat() {
+            // Out of Lacrax, nobody would see it work.
+            self.db().project(&t.project)?;
         }
         let last = self.last_turn(id)?;
         let unread = self.unread(&t)?;

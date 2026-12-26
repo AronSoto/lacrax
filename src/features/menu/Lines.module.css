@@ -1,0 +1,27 @@
+.rule {
+  height: 1px;
+  margin: 6px 10px;
+  border: 0;
+  background: var(--border);
+}
+.line svg,
+.line small,
+.line[aria-disabled='true'] {
+  color: var(--muted);
+}
+.line small {
+  display: block;
+  font-size: var(--text-s);
+}
+.line[data-loses='true']:not([aria-disabled='true']),
+.line[data-loses='true']:not([aria-disabled='true']) svg {
+  color: var(--red);
+}
+/* Whoever comes with the keyboard sees where they are as whoever comes with the mouse. */
+.line:focus-visible {
+  outline: 0;
+  background: var(--selected);
+}
+.line[aria-disabled='true']:hover {
+  background: transparent;
+}
