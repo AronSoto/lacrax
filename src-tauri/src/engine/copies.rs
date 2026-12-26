@@ -1,6 +1,6 @@
 //! What becomes of the copy of a task when it is closed, and when somebody picks it up again.
 
-use super::{Engine, Event};
+use super::Engine;
 use crate::{
     common::{Reason, Res, lock},
     db::{Status, Task},
@@ -59,8 +59,8 @@ impl Engine {
         let _step = self.lock_step();
         let status = if done { Status::Done } else { Status::Cancelled };
         self.db().set_status(id, status, None)?;
-        (self.notify)(Event::Tasks);
-        (self.notify)(Event::Settled(id.into()));
+        self.tasks_changed();
+        self.settled(id);
         Ok(())
     }
 
@@ -126,7 +126,7 @@ impl Engine {
     fn note_merged(&self, t: &Task, into: &str) -> Res<()> {
         if t.merged_into != into {
             self.db().set_merged(&t.id, into)?;
-            (self.notify)(Event::Tasks);
+            self.tasks_changed();
         }
         Ok(())
     }
@@ -145,8 +145,8 @@ impl Engine {
         }
         // First of all: if Lacrax closes right here, nobody takes the task for one with its work.
         self.db().discard(id)?;
-        (self.notify)(Event::Tasks);
-        (self.notify)(Event::Settled(id.into()));
+        self.tasks_changed();
+        self.settled(id);
         git::delete_branch(&repo, &t.branch)
     }
 

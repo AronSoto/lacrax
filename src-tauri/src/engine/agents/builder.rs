@@ -14,7 +14,7 @@ use crate::{
     claude::{plugin, plugin::Files},
     common::{Problem, Reason, Res, now},
     db::{Agent, AgentTurn, Proposal},
-    engine::{Engine, Event, Prompt, attached::read_images},
+    engine::{Engine, Prompt, attached::read_images, watch::ending},
 };
 use serde_json::json;
 use std::{fs, path::Path};
@@ -117,7 +117,7 @@ impl Engine {
             ai::stop(pid, started_at);
         }
         saved?;
-        (self.notify)(Event::Tasks);
+        self.tasks_changed();
         Ok(())
     }
 
@@ -141,7 +141,7 @@ impl Engine {
         self.ask_builder(&agent, &again, &told)?;
         self.db().forget_agent_turn(&last.id)?;
         let _ = fs::remove_dir_all(run.folder());
-        (self.notify)(Event::Tasks);
+        self.tasks_changed();
         Ok(())
     }
 
@@ -161,7 +161,7 @@ impl Engine {
             if builder.told != now {
                 builder.told = now;
                 drop(readers);
-                (self.notify)(Event::Conversation(turn.agent));
+                self.conversation_changed(&turn.agent);
             }
         }
         Ok(())
@@ -202,27 +202,18 @@ impl Engine {
         let run = self.run(&turn.id);
         let mut reader = EventReader::new(turn.ai, "");
         reader.read(&run.events());
-        let limits = reader.new_limits();
-        if !limits.is_empty() {
-            self.learn_limits(turn.ai, limits)?;
-        }
-        if let Some(f) = &reader.finish {
+        self.learn_limits(turn.ai, reader.new_limits())?;
+        let finish = reader.finish.as_ref();
+        if let Some(f) = finish {
             self.learn_session(turn.ai, f)?;
         }
-        let (said, draft) = match (stopped, reader.finish.take()) {
-            (Some(problem), _) => (String::new(), Some(Err(problem))),
-            (_, Some(f)) if !f.error => split_draft(&f.text),
-            (_, Some(f)) => {
-                let problem = f.reason.map_or_else(|| turn.ai.said(&f.text), |r| r.with(&f.text));
-                (String::new(), Some(Err(problem)))
-            }
-            (_, None) => {
-                let err = fs::read_to_string(run.errors()).unwrap_or_default();
-                let is_said = !reader.initialized && !err.trim().is_empty();
-                let problem =
-                    if is_said { turn.ai.said(&err) } else { Reason::ProcessClosed.into() };
-                (String::new(), Some(Err(problem)))
-            }
+        let ended = match stopped {
+            Some(problem) => Err(problem),
+            None => ending(turn.ai, &run, finish, reader.initialized),
+        };
+        let (said, draft) = match ended {
+            Ok(text) => split_draft(&text),
+            Err(problem) => (String::new(), Some(Err(problem))),
         };
         let agent = match self.live_agent(&turn.agent) {
             Ok(agent) => agent,
@@ -245,7 +236,7 @@ impl Engine {
             Some(Err(problem)) => db.set_proposal(&agent.id, &agent.proposal, &Some(problem))?,
         }
         drop(db);
-        (self.notify)(Event::Tasks);
+        self.tasks_changed();
         Ok(())
     }
 

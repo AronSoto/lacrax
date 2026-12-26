@@ -2,9 +2,9 @@
 
 use super::{Engine, said::Waiting};
 use crate::{
-    ai::{self, Doing, EventReader, Message, MessageKind, said},
+    ai::{self, Doing, EventReader, Message, MessageKind, Run, said},
     common::{Res, lock},
-    db::Task,
+    db::{Task, Turn},
 };
 use std::{collections::HashMap, sync::MutexGuard};
 
@@ -16,6 +16,42 @@ pub(super) struct Readers {
     pub(super) tasks: HashMap<String, HashMap<String, EventReader>>,
     /// Those that are building an agent, by turn.
     pub(super) builders: HashMap<String, super::agents::Builder>,
+}
+
+/// A message as the window has it. A question goes apart: without it, there may be nothing left.
+fn shown(mut m: Message, is_over: bool) -> Option<Message> {
+    if m.kind == MessageKind::Text {
+        m.text = ai::split_question(&m.text).0;
+    }
+    // Stopped, or never allowed: nobody can say that it was done.
+    m.unfinished = m.live && is_over;
+    m.live &= !is_over;
+    (m.kind != MessageKind::Text || !m.text.is_empty()).then_some(m)
+}
+
+/// What it managed to write stays, even if it is stopped halfway.
+fn half_written(partial: &str, is_over: bool) -> Option<Message> {
+    if partial.is_empty() {
+        return None;
+    }
+    let text = partial.split("QUESTION:").next().unwrap_or_default();
+    let text = text.trim_end_matches(['*', '`']).to_owned();
+    Some(Message { text, live: !is_over, at: u64::MAX, ..Default::default() })
+}
+
+/// What the person wrote to it since then, and it has not read.
+fn still_unread(run: &Run) -> impl Iterator<Item = Message> {
+    said::waiting(run).into_iter().filter_map(|(id, one)| {
+        let one: Waiting = serde_json::from_value(one).ok()?;
+        Some(Message {
+            kind: MessageKind::Said,
+            text: one.text,
+            images: one.images,
+            attached: one.attached,
+            waiting: Some(id),
+            ..Default::default()
+        })
+    })
 }
 
 impl Engine {
@@ -30,61 +66,35 @@ impl Engine {
             (db.task(id)?, db.turns(id)?)
         };
         self.show(id);
-        let mut v = Vec::new();
-        let last = turns.last().map(|turn| turn.id.clone());
-        for turn in turns {
-            let run = self.run(&turn.id);
-            v.push(Message {
-                kind: MessageKind::User,
-                text: turn.instruction.clone(),
-                images: turn.images,
-                attached: turn.attached.clone(),
-                ..Default::default()
-            });
-            let start = v.len();
-            self.with_reader(&t, &turn.id, |l| {
-                l.read(&run.events());
-                l.mark_allowed(&run, turn.closed);
-                v.extend(l.messages.iter().cloned().filter_map(|mut m| {
-                    if m.kind == MessageKind::Text {
-                        m.text = ai::split_question(&m.text).0;
-                    }
-                    // Stopped, or never allowed: nobody can say that it was done.
-                    m.unfinished = m.live && turn.closed;
-                    m.live &= !turn.closed;
-                    (m.kind != MessageKind::Text || !m.text.is_empty()).then_some(m)
-                }));
-                // What it managed to write stays, even if it is stopped halfway.
-                if !l.partial.is_empty() {
-                    let text = l.partial.split("QUESTION:").next().unwrap_or_default();
-                    let text = text.trim_end_matches(['*', '`']).to_owned();
-                    v.push(Message {
-                        text,
-                        live: !turn.closed,
-                        at: u64::MAX,
-                        ..Default::default()
-                    });
-                }
-            });
-            for (at, text) in said::heard(&run) {
-                let i = v[start..].iter().position(|m| m.at >= at).map_or(v.len(), |i| start + i);
-                v.insert(i, Message { kind: MessageKind::Said, text, at, ..Default::default() });
-            }
-            if last.as_ref() == Some(&turn.id) {
-                v.extend(said::waiting(&run).into_iter().filter_map(|(id, one)| {
-                    let one: Waiting = serde_json::from_value(one).ok()?;
-                    Some(Message {
-                        kind: MessageKind::Said,
-                        text: one.text,
-                        images: one.images,
-                        attached: one.attached,
-                        waiting: Some(id),
-                        ..Default::default()
-                    })
-                }));
-            }
+        let mut all: Vec<_> = turns.iter().flat_map(|turn| self.said_in(&t, turn)).collect();
+        if let Some(last) = turns.last() {
+            all.extend(still_unread(&self.run(&last.id)));
         }
-        Ok(v)
+        Ok(all)
+    }
+
+    /// What the person asked for in a turn, and all that was said since then.
+    fn said_in(&self, t: &Task, turn: &Turn) -> Vec<Message> {
+        let run = self.run(&turn.id);
+        let mut said = self.with_reader(t, &turn.id, |l| {
+            l.read(&run.events());
+            l.mark_allowed(&run, turn.closed);
+            let whole = l.messages.iter().cloned().filter_map(|m| shown(m, turn.closed));
+            whole.chain(half_written(&l.partial, turn.closed)).collect::<Vec<_>>()
+        });
+        for (at, text) in said::heard(&run) {
+            let i = said.iter().position(|m| m.at >= at).unwrap_or(said.len());
+            said.insert(i, Message { kind: MessageKind::Said, text, at, ..Default::default() });
+        }
+        let asked = Message {
+            kind: MessageKind::User,
+            text: turn.instruction.clone(),
+            images: turn.images,
+            attached: turn.attached.clone(),
+            ..Default::default()
+        };
+        said.insert(0, asked);
+        said
     }
 
     pub(super) fn readers(&self) -> MutexGuard<'_, Readers> {
@@ -116,7 +126,7 @@ mod tests {
     use super::*;
     use crate::{
         common::TestFolder,
-        db::{Project, Status, Turn},
+        db::{Project, Status},
     };
     use std::fs;
 
@@ -131,46 +141,10 @@ mod tests {
             let task = Task {
                 id: id.into(),
                 project: "p".into(),
-                title: id.into(),
-                is_named: true,
-                status: Status::Queued,
-                decision: None,
-                branch: String::new(),
                 folder: home.join("nowhere").to_string_lossy().into_owned(),
-                base: String::new(),
-                session: String::new(),
-                session_started: false,
-                ai: Default::default(),
-                agent: String::new(),
-                model: String::new(),
-                actual_model: String::new(),
-                effort: String::new(),
-                permissions: String::new(),
-                tokens: 0,
-                files: 0,
-                added: 0,
-                removed: 0,
-                created_at: 0,
-                since: 0,
-                is_seen: false,
-                is_pinned: false,
-                starts_at: 0,
-                started_from: String::new(),
-                merged_into: String::new(),
-                discarded: false,
-                pull_request: String::new(),
-                uploaded: String::new(),
-                doing: None,
+                ..Default::default()
             };
-            let turn = Turn {
-                id: format!("turn-{id}"),
-                instruction: "do it".into(),
-                images: 0,
-                attached: Vec::new(),
-                pid: 0,
-                started_at: 0,
-                closed: false,
-            };
+            let turn = Turn { id: format!("turn-{id}"), ..Default::default() };
             fs::create_dir_all(engine.run(&turn.id).folder()).unwrap();
             let db = engine.db();
             db.create_task(&task).unwrap();

@@ -1,6 +1,6 @@
 //! The projects of the person: they come in, get another name and go, and their folder never moves.
 
-use super::{Engine, Event, chats::clean};
+use super::{Engine, chats::clean};
 use crate::{
     claude::{self, Piece},
     common::{Reason, Res, lock},
@@ -47,7 +47,7 @@ impl Engine {
             }
             db.remove_project(id)?;
         }
-        (self.notify)(Event::Tasks);
+        self.tasks_changed();
         Ok(())
     }
 
@@ -59,7 +59,7 @@ impl Engine {
             db.project(id)?;
             db.rename_project(id, &name)?;
             drop(db);
-            (self.notify)(Event::Tasks);
+            self.tasks_changed();
         }
         Ok(())
     }
@@ -72,7 +72,7 @@ impl Engine {
 
     pub fn pin(&self, what: Pinnable, id: &str, is_pinned: bool) -> Res<()> {
         self.db().pin(what, id, is_pinned)?;
-        (self.notify)(Event::Tasks);
+        self.tasks_changed();
         Ok(())
     }
 }

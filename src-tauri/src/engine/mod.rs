@@ -247,8 +247,8 @@ impl Engine {
             self.db().allow(&t.project, command)?;
         }
         self.db().set_status(id, Status::Running, None)?;
-        (self.notify)(Event::Tasks);
-        (self.notify)(Event::Settled(id.into()));
+        self.tasks_changed();
+        self.settled(id);
         Ok(())
     }
 
@@ -256,7 +256,7 @@ impl Engine {
     pub fn see(&self, id: &str) -> Res<()> {
         let is_new = self.db().see(id)?;
         if is_new {
-            (self.notify)(Event::Tasks);
+            self.tasks_changed();
         }
         Ok(())
     }
@@ -295,6 +295,25 @@ impl Engine {
     /// When and what, the oldest first: never the detail, which can name what is private.
     pub fn last_problems(&self, most: usize) -> Vec<String> {
         self.log.last(most)
+    }
+
+    /// The list of tasks, or something in it, is no longer as the window has it.
+    fn tasks_changed(&self) {
+        (self.notify)(Event::Tasks);
+    }
+
+    /// Of a task, or of an agent that somebody is building.
+    fn conversation_changed(&self, id: &str) {
+        (self.notify)(Event::Conversation(id.into()));
+    }
+
+    fn account_changed(&self) {
+        (self.notify)(Event::Account);
+    }
+
+    /// What this task asked for no longer waits.
+    fn settled(&self, task: &str) {
+        (self.notify)(Event::Settled(task.into()));
     }
 
     fn is_leaving(&self) -> bool {

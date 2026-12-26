@@ -137,9 +137,7 @@ impl Engine {
             instruction: text.into(),
             images: images.len() as u32,
             attached,
-            pid: 0,
-            started_at: 0,
-            closed: false,
+            ..Default::default()
         })
     }
 

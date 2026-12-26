@@ -3,7 +3,7 @@
 use super::{LONGEST, clean, made::Made, made::Stage, with};
 use crate::{
     ai::{Ai, permissions::diff_lines},
-    claude::{self, Piece, plugin, plugin::Files},
+    claude::{Piece, PieceKind, plugin, plugin::Files},
     common::{Problem, Reason, Res},
     db::{Agent, AgentTurn, Attached, Proposal},
     engine::Engine,
@@ -11,7 +11,7 @@ use crate::{
 use serde::Serialize;
 
 /// An agent, as its page shows it.
-#[derive(Serialize)]
+#[derive(Serialize, Default)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 pub struct AgentPage {
     /// How it would be called, also while its AI is still writing the rest.
@@ -84,14 +84,9 @@ pub(super) fn edits(a: &Agent, files: &Files, p: &Proposal) -> Vec<FileEdit> {
     all
 }
 
-impl Engine {
-    pub fn agent_page(&self, id: &str) -> Res<AgentPage> {
-        let (agent, turns) = {
-            let db = self.db();
-            (db.agent(id)?.ok_or(Reason::AgentMissing)?, db.agent_turns(id)?)
-        };
-        let open = turns.last().filter(|t| !t.closed).map(|t| self.written_so_far(t));
-        let told = |turn: AgentTurn| Talk {
+impl From<AgentTurn> for Talk {
+    fn from(turn: AgentTurn) -> Self {
+        Self {
             asked: turn.instruction,
             images: turn.images,
             attached: turn.attached,
@@ -100,34 +95,29 @@ impl Engine {
             made: serde_json::from_value(turn.made).unwrap_or_default(),
             stage: None,
             asked_at: turn.asked_at,
+        }
+    }
+}
+
+impl Engine {
+    pub fn agent_page(&self, id: &str) -> Res<AgentPage> {
+        let (agent, turns) = {
+            let db = self.db();
+            (db.agent(id)?.ok_or(Reason::AgentMissing)?, db.agent_turns(id)?)
         };
-        let talk = turns.into_iter().map(told).collect();
+        let open = turns.last().filter(|t| !t.closed).map(|t| self.written_so_far(t));
         let mut page = AgentPage {
             name: agent.name.clone(),
             job: agent.job.clone(),
             about: agent.about.clone(),
-            pieces: Vec::new(),
-            suggestion: None,
             problem: agent.problem.clone(),
-            is_changed: false,
-            to_approve: Vec::new(),
-            seen: String::new(),
-            talk,
+            talk: turns.into_iter().map(Talk::from).collect(),
+            ..Default::default()
         };
         if agent.is_gone {
             return Ok(page);
         }
-        let read = self.files_of(&agent).and_then(|files| {
-            // One that nobody proposed yet has nothing to be checked.
-            let is_there = !agent.is_draft || agent.proposal.is_some();
-            let after = with(&files, agent.proposal.as_ref());
-            if is_there {
-                plugin::check(&after).map(|()| (files, after))
-            } else {
-                Ok((files, after))
-            }
-        });
-        let (files, after) = match read {
+        let (files, after) = match self.files_and_after(&agent) {
             Ok(read) => read,
             // Changed by hand into something that is not an agent: it says where.
             Err(problem) => {
@@ -141,11 +131,10 @@ impl Engine {
             last.made = draft.made(&after);
             last.stage = Some(stage);
             if agent.is_draft {
-                let [name, job, about] = [&draft.name, &draft.job, &draft.about];
                 let p = Proposal {
-                    name: clean(name, LONGEST),
-                    job: clean(job, LONGEST),
-                    about: about.clone(),
+                    name: clean(&draft.name, LONGEST),
+                    job: clean(&draft.job, LONGEST),
+                    about: draft.about,
                     files: draft.files,
                     ..Default::default()
                 };
@@ -156,15 +145,24 @@ impl Engine {
         page.pieces = plugin::pieces(&shown, &agent.hooks_off);
         page.seen = plugin::acts_alone(&after);
         if page.seen != agent.approved {
-            let acts =
-                |p: &Piece| [claude::PieceKind::Hook, claude::PieceKind::Server].contains(&p.kind);
+            let acts = |p: &Piece| [PieceKind::Hook, PieceKind::Server].contains(&p.kind);
             page.to_approve = plugin::pieces(&after, &[]).into_iter().filter(acts).collect();
         }
-        page.suggestion = agent
-            .proposal
-            .as_ref()
-            .map(|p| Suggestion { id: p.id.clone(), edits: edits(&agent, &files, p) });
+        let suggest =
+            |p: &Proposal| Suggestion { id: p.id.clone(), edits: edits(&agent, &files, p) };
+        page.suggestion = agent.proposal.as_ref().map(suggest);
         Ok(page)
+    }
+
+    /// Its files as they are, and as they would be after saying yes.
+    fn files_and_after(&self, agent: &Agent) -> Res<(Files, Files)> {
+        let files = self.files_of(agent)?;
+        let after = with(&files, agent.proposal.as_ref());
+        // One that nobody proposed yet has nothing to be checked.
+        if !agent.is_draft || agent.proposal.is_some() {
+            plugin::check(&after)?;
+        }
+        Ok((files, after))
     }
 }
 

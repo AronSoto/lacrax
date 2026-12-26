@@ -1,6 +1,6 @@
 //! What the person writes while an agent works: it reads it between two steps, or when it ends.
 
-use super::{Engine, Event, ImageAttachment, Prompt, attached};
+use super::{Engine, ImageAttachment, Prompt, attached};
 use crate::{
     ai::{Run, said},
     common::{Reason, Res, write_whole},
@@ -71,7 +71,7 @@ impl Engine {
         let attached = attached::keep_files(&beside(&run, &said).join("files"), &p.attached)?;
         let one = Waiting { text: text.into(), images: p.images.len() as u32, attached };
         write_whole(&said::path(&run, &said), json!(one).to_string().as_bytes())?;
-        (self.notify)(Event::Conversation(id.into()));
+        self.conversation_changed(id);
         Ok(true)
     }
 
@@ -81,7 +81,7 @@ impl Engine {
         let run = self.run(&self.last_turn(task)?.id);
         let found = said::waiting(&run).into_iter().find(|(known, _)| known == id);
         let said = found.filter(|_| said::remove(&run, id));
-        (self.notify)(Event::Conversation(task.into()));
+        self.conversation_changed(task);
         Ok(said.and_then(|(id, said)| read(&run, &id, said)))
     }
 
@@ -118,8 +118,8 @@ impl Engine {
         }
         // Now that they are in the history: closing Lacrax in between loses none.
         self.forget_unsaid(turn);
-        (self.notify)(Event::Tasks);
-        (self.notify)(Event::Conversation(t.id.clone()));
+        self.tasks_changed();
+        self.conversation_changed(&t.id);
         Ok(true)
     }
 }

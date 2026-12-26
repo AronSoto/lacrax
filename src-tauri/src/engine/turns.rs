@@ -1,6 +1,6 @@
 //! What the person asks for: a new task, one more message, or to go on.
 
-use super::{Engine, Event, Prompt, Said};
+use super::{Engine, Prompt, Said};
 use crate::{
     ai::{self, Ai},
     common::{Reason, Res, lock, now},
@@ -49,35 +49,19 @@ impl Engine {
             id: id.clone(),
             project: proj.map(|p| p.id).unwrap_or_default(),
             title,
-            is_named: false,
             status: Status::Queued,
-            decision: None,
             branch: place.branch,
             folder: place.folder.to_string_lossy().into_owned(),
             base: place.base,
             session: Uuid::new_v4().to_string(),
-            session_started: false,
             ai: p.ai,
             agent: p.agent.clone(),
             model: p.model.clone(),
-            actual_model: String::new(),
             effort: p.effort.clone(),
             permissions: valid_mode(&p.permissions)?.into(),
-            tokens: 0,
-            files: 0,
-            added: 0,
-            removed: 0,
             created_at: now(),
-            since: now(),
-            is_seen: false,
-            is_pinned: false,
-            starts_at: 0,
             started_from: place.started_from,
-            merged_into: String::new(),
-            discarded: false,
-            pull_request: String::new(),
-            uploaded: String::new(),
-            doing: None,
+            ..Default::default()
         };
         {
             // Together: the watcher never sees a task without its instruction.
@@ -88,7 +72,7 @@ impl Engine {
         }
         drop(creating);
         self.dispatch();
-        (self.notify)(Event::Tasks);
+        self.tasks_changed();
         self.db().task(&id)
     }
 
@@ -114,7 +98,7 @@ impl Engine {
             })?;
         }
         drop(db);
-        (self.notify)(Event::Tasks);
+        self.tasks_changed();
         Ok(())
     }
 
@@ -208,9 +192,9 @@ impl Engine {
             None => self.forget_unsaid(&last),
         }
         self.dispatch_now();
-        (self.notify)(Event::Tasks);
-        (self.notify)(Event::Settled(id.into()));
-        (self.notify)(Event::Conversation(id.into()));
+        self.tasks_changed();
+        self.settled(id);
+        self.conversation_changed(id);
         Ok(())
     }
 

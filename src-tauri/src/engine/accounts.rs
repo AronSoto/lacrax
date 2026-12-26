@@ -1,6 +1,6 @@
 //! With whose account each AI works, and what is left of its plan.
 
-use super::{Engine, Event};
+use super::Engine;
 use crate::{
     ai::{self, Account, Ai, Finish, Limit},
     common::{Res, now},
@@ -45,7 +45,7 @@ impl Engine {
             db.set_data(Key::Limits(ai), &limits)?;
             is_back
         };
-        (self.notify)(Event::Account);
+        self.account_changed();
         if is_back {
             self.retry_signed_out(ai);
         }
@@ -81,19 +81,22 @@ impl Engine {
         if let Some(account) = account.filter(|a| a.signed_in == is_out) {
             db.set_data(Key::Account(ai), &Account { signed_in: !is_out, ..account })?;
             drop(db);
-            (self.notify)(Event::Account);
+            self.account_changed();
         }
         Ok(())
     }
 
     pub(super) fn learn_limits(&self, ai: Ai, fresh: Vec<Limit>) -> Res<()> {
+        if fresh.is_empty() {
+            return Ok(());
+        }
         let db = self.db();
         let known: Vec<Limit> = db.data(Key::Limits(ai)).unwrap_or_default();
         let limits = ai::merge_limits(known.clone(), fresh);
         if limits != known {
             db.set_data(Key::Limits(ai), &limits)?;
             drop(db);
-            (self.notify)(Event::Account);
+            self.account_changed();
         }
         Ok(())
     }

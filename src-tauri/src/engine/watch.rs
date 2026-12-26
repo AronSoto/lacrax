@@ -2,12 +2,43 @@
 
 use super::{Engine, Event, Notice, Review, SpentLimit, chats::rules_of};
 use crate::{
-    ai::{self, Launch, permissions},
+    ai::{self, Ai, Finish, Launch, Limit, Run, permissions},
     common::{Reason, Res, now},
     db::{Decision, Status, Task, Turn},
     git::{self, Work},
 };
 use std::{fs, path::Path};
+
+/// What the agent of a task wrote since the last round, and how far it has come.
+struct Heard {
+    is_new: bool,
+    /// It began another action.
+    moved_on: bool,
+    limits: Vec<Limit>,
+    initialized: bool,
+    model: String,
+    session: String,
+    finish: Option<Finish>,
+}
+
+/// What the AI of a turn said to end it or, if it did not get there, why.
+pub(super) fn ending(ai: Ai, run: &Run, finish: Option<&Finish>, initialized: bool) -> Res<String> {
+    let Some(f) = finish else {
+        let err = fs::read_to_string(run.errors()).unwrap_or_default();
+        // Once it began, what is written there is not why it ended.
+        let is_why = !initialized && !err.trim().is_empty();
+        return Err(if is_why { ai.said(&err) } else { Reason::ProcessClosed.into() });
+    };
+    match f.reason {
+        _ if !f.error => Ok(f.text.clone()),
+        Some(reason) => Err(reason.with(&f.text)),
+        None => Err(ai.said(&f.text)),
+    }
+}
+
+fn review(text: &str) -> Decision {
+    Decision::Review(Review { summary: ai::truncate_text(text, 600) })
+}
 
 impl Engine {
     /// One round of the watcher: rebuilds every status from disk, also after reopening.
@@ -32,91 +63,92 @@ impl Engine {
         self.dispatch_now();
     }
 
+    /// What its agent wrote since the last round, and what becomes of the task with it.
     pub(super) fn check(&self, t: &Task) -> Res<()> {
         let turn = self.last_turn(&t.id)?;
         let run = self.run(&turn.id);
         // Checked before reading: otherwise an ending written in between is lost.
         let live = ai::is_alive(turn.pid, turn.started_at);
-        let (fresh, moved_on, model, session, initialized, limits, finish) =
-            self.with_reader(t, &turn.id, |l| {
-                let fresh = l.read(&run.events());
-                let moved_on = fresh && l.moved_on();
-                let (model, session) = (l.model.clone(), l.session.clone());
-                let limits = l.new_limits();
-                (fresh, moved_on, model, session, l.initialized, limits, l.finish.clone())
-            });
-        if fresh {
-            (self.notify)(Event::Conversation(t.id.clone()));
-        }
-        if moved_on {
-            (self.notify)(Event::Tasks);
-        }
-        if initialized && self.db().mark_session_started(t, &model, &session)? {
-            (self.notify)(Event::Tasks);
-        }
-        // Not only when fresh: the window could have read them first, and each one comes once.
-        if !limits.is_empty() {
-            self.learn_limits(t.ai, limits)?;
-        }
-        if !live {
-            if let Some(f) = &finish {
-                self.learn_session(t.ai, f)?;
+        let heard = self.with_reader(t, &turn.id, |l| {
+            let is_new = l.read(&run.events());
+            Heard {
+                is_new,
+                moved_on: is_new && l.moved_on(),
+                limits: l.new_limits(),
+                initialized: l.initialized,
+                model: l.model.clone(),
+                session: l.session.clone(),
+                finish: l.finish.clone(),
             }
-            let (status, decision) = match finish {
-                Some(f) if f.error => match (f.limit, f.reason) {
-                    (Some(limit), _) => (
-                        Status::Limit,
-                        Decision::Limit(SpentLimit { limit: self.spent(t.ai, limit)? }),
-                    ),
-                    (_, Some(reason)) => (Status::Stopped, Decision::Problem(reason.with(&f.text))),
-                    _ => (Status::Stopped, Decision::Problem(t.ai.said(&f.text))),
-                },
-                Some(f) if t.is_chat() => {
-                    let summary = ai::truncate_text(&f.text, 600);
-                    (Status::Idle, Decision::Review(Review { summary }))
-                }
-                Some(f) => match ai::split_question(&f.text) {
-                    (_, Some(p)) => (Status::Question, Decision::Question(p)),
-                    (text, None) => {
-                        let summary = ai::truncate_text(&text, 600);
-                        (Status::Review, Decision::Review(Review { summary }))
-                    }
-                },
-                None => {
-                    let err = fs::read_to_string(run.errors()).unwrap_or_default();
-                    let problem = if initialized || err.trim().is_empty() {
-                        Reason::ProcessClosed.into()
-                    } else {
-                        t.ai.said(&err)
-                    };
-                    (Status::Stopped, Decision::Problem(problem))
-                }
-            };
-            // Whatever it left unread is next. If that cannot go, it is told as ended all the same.
-            let is_done = matches!(status, Status::Review | Status::Idle);
-            let went_on = if is_done { self.go_on(t, &turn) } else { Ok(false) };
-            return match went_on {
-                Ok(true) => Ok(()),
-                _ => self.finish_turn(t, &turn, status, decision).and(went_on.map(drop)),
-            };
+        });
+        if heard.is_new {
+            self.conversation_changed(&t.id);
         }
-        match t.ai.pending(&run, Path::new(&t.folder)) {
-            Some(s) => {
-                let is_allowed = s.command.as_ref().is_some_and(|c| {
-                    self.db()
-                        .allowed()
-                        .is_ok_and(|v| v.iter().any(|p| p.project == t.project && &p.command == c))
-                });
-                if is_allowed {
-                    return permissions::answer(&run, &s.id, true, None);
-                }
-                let decision = Some(Decision::Permission(s));
-                if t.decision != decision {
-                    self.count_changes(t)?;
-                }
-                self.change_status(t, Status::Permission, decision)
+        if heard.moved_on {
+            self.tasks_changed();
+        }
+        if heard.initialized && self.db().mark_session_started(t, &heard.model, &heard.session)? {
+            self.tasks_changed();
+        }
+        // Not only when new: the window could have read them first, and each one comes once.
+        self.learn_limits(t.ai, heard.limits)?;
+        if live {
+            self.check_permission(t, &run)
+        } else {
+            self.conclude(t, &turn, heard.finish.as_ref(), heard.initialized)
+        }
+    }
+
+    /// It is at work, unless it waits for a permission that the person did not give for good.
+    fn check_permission(&self, t: &Task, run: &Run) -> Res<()> {
+        let Some(asked) = t.ai.pending(run, Path::new(&t.folder)) else {
+            return self.change_status(t, Status::Running, None);
+        };
+        let is_allowed = asked.command.as_ref().is_some_and(|c| {
+            self.db()
+                .allowed()
+                .is_ok_and(|v| v.iter().any(|p| p.project == t.project && &p.command == c))
+        });
+        if is_allowed {
+            return permissions::answer(run, &asked.id, true, None);
+        }
+        let decision = Some(Decision::Permission(asked));
+        if t.decision != decision {
+            self.count_changes(t)?;
+        }
+        self.change_status(t, Status::Permission, decision)
+    }
+
+    /// Its agent is gone: it goes on with what is left to read, or it ends for the person.
+    fn conclude(
+        &self,
+        t: &Task,
+        turn: &Turn,
+        finish: Option<&Finish>,
+        initialized: bool,
+    ) -> Res<()> {
+        if let Some(f) = finish {
+            self.learn_session(t.ai, f)?;
+        }
+        let ended = ending(t.ai, &self.run(&turn.id), finish, initialized);
+        let (status, decision) = match (finish, ended) {
+            (Some(Finish { error: true, limit: Some(limit), .. }), _) => {
+                let limit = self.spent(t.ai, limit.clone())?;
+                (Status::Limit, Decision::Limit(SpentLimit { limit }))
             }
-            None => self.change_status(t, Status::Running, None),
+            (_, Err(problem)) => (Status::Stopped, Decision::Problem(problem)),
+            (_, Ok(text)) if t.is_chat() => (Status::Idle, review(&text)),
+            (_, Ok(text)) => match ai::split_question(&text) {
+                (_, Some(question)) => (Status::Question, Decision::Question(question)),
+                (text, None) => (Status::Review, review(&text)),
+            },
+        };
+        // Whatever it left unread is next. If that cannot go, it is told as ended all the same.
+        let is_done = matches!(status, Status::Review | Status::Idle);
+        let went_on = if is_done { self.go_on(t, turn) } else { Ok(false) };
+        match went_on {
+            Ok(true) => Ok(()),
+            _ => self.finish_turn(t, turn, status, decision).and(went_on.map(drop)),
         }
     }
 
@@ -148,8 +180,8 @@ impl Engine {
                 r.tasks.remove(&t.id);
             }
         }
-        (self.notify)(Event::Conversation(t.id.clone()));
-        (self.notify)(Event::Tasks);
+        self.conversation_changed(&t.id);
+        self.tasks_changed();
         Ok(())
     }
 
@@ -188,9 +220,9 @@ impl Engine {
         if !change {
             return Ok(());
         }
-        (self.notify)(Event::Tasks);
+        self.tasks_changed();
         // Before the new one: with the window in front, that one does not come out.
-        (self.notify)(Event::Settled(t.id.clone()));
+        self.settled(&t.id);
         let wanted = match status {
             Status::Permission | Status::Question | Status::Limit => a.notify_decision,
             Status::Review | Status::Idle => a.notify_done,
@@ -263,7 +295,38 @@ impl Engine {
             ai::stop(pid, started_at);
         }
         saved?;
-        (self.notify)(Event::Tasks);
+        self.tasks_changed();
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::common::TestFolder;
+
+    #[test]
+    fn why_a_turn_ended_is_told_by_whoever_knows_it() {
+        let folder = TestFolder::new();
+        let run = Run::new(&*folder);
+        let finish =
+            |error, reason| Finish { error, text: "Its words".into(), limit: None, reason };
+        let end = |f: Option<Finish>, initialized| {
+            ending(Ai::Codex, &run, f.as_ref(), initialized).map_err(|p| (p.reason, p.detail))
+        };
+        assert_eq!(end(Some(finish(false, None)), true), Ok("Its words".into()));
+        let own = |reason, detail: &str| Err((reason, detail.to_owned()));
+        let failed = end(Some(finish(true, None)), true);
+        assert_eq!(failed, own(Reason::CodexError, "Its words"));
+        let known = end(Some(finish(true, Some(Reason::CodexSignedOut))), true);
+        assert_eq!(known, own(Reason::CodexSignedOut, "Its words"));
+        // It said nothing at the end: only one that never began left there why.
+        let closed = own(Reason::ProcessClosed, "");
+        assert_eq!(end(None, false), closed);
+        fs::write(run.errors(), " \n").unwrap();
+        assert_eq!(end(None, false), closed);
+        fs::write(run.errors(), "Invalid API key\n").unwrap();
+        assert_eq!(end(None, false), own(Reason::CodexError, "Invalid API key"));
+        assert_eq!(end(None, true), closed);
     }
 }

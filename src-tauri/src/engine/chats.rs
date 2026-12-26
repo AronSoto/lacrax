@@ -1,6 +1,6 @@
 //! Conversations with no project, what each one is called and how one goes away for good.
 
-use super::{Engine, Event};
+use super::Engine;
 use crate::{
     ai::{self, CHAT, RULES},
     common::{Reason, Res},
@@ -53,7 +53,7 @@ impl Engine {
             };
             let title = if title.is_empty() { &t.title } else { &title };
             if self.db().name_task(id, title)? {
-                (self.notify)(Event::Tasks);
+                self.tasks_changed();
             }
             Ok(())
         });
@@ -63,7 +63,7 @@ impl Engine {
         let title = clean(title);
         if !title.is_empty() {
             self.db().rename_task(id, &title)?;
-            (self.notify)(Event::Tasks);
+            self.tasks_changed();
         }
         Ok(())
     }
@@ -98,8 +98,8 @@ impl Engine {
             self.db().delete_task(id)?;
             self.readers().tasks.remove(id);
         }
-        (self.notify)(Event::Tasks);
-        (self.notify)(Event::Settled(id.into()));
+        self.tasks_changed();
+        self.settled(id);
         self.empty(&gone);
         Ok(())
     }

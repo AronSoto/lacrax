@@ -6,7 +6,7 @@ use crate::{
     claude::plugin,
     common::{Reason, Res, now},
     db::{Agent, Proposal},
-    engine::{Engine, Event, chats::throw, turns},
+    engine::{Engine, chats::throw, turns},
 };
 use std::{
     fs,
@@ -39,7 +39,7 @@ impl Engine {
             plugin::save(&folder, &files, &turns::slug(&agent.name), &agent.about)?;
         }
         self.db().approve_agent(&agent)?;
-        (self.notify)(Event::Tasks);
+        self.tasks_changed();
         Ok(())
     }
 
@@ -55,7 +55,7 @@ impl Engine {
         } else {
             self.db().set_proposal(id, &None, &None)?;
         }
-        (self.notify)(Event::Tasks);
+        self.tasks_changed();
         Ok(())
     }
 
@@ -72,7 +72,7 @@ impl Engine {
             // Something that has it open does not bring it back: nobody can choose it.
             let _ = fs::remove_dir_all(self.agent_folder(id));
         }
-        (self.notify)(Event::Tasks);
+        self.tasks_changed();
         Ok(())
     }
 
@@ -93,7 +93,7 @@ impl Engine {
         self.db().duplicate_agent(id, &copy, &name).inspect_err(|_| {
             let _ = fs::remove_dir_all(&folder);
         })?;
-        (self.notify)(Event::Tasks);
+        self.tasks_changed();
         Ok(copy)
     }
 
@@ -111,7 +111,7 @@ impl Engine {
             plugin::save(&self.agent_folder(id), &files, &turns::slug(&agent.name), &agent.about)?;
         }
         self.db().set_agent_look(&agent)?;
-        (self.notify)(Event::Tasks);
+        self.tasks_changed();
         Ok(())
     }
 
@@ -127,7 +127,7 @@ impl Engine {
         let _step = self.lock_step();
         self.live_agent(id)?;
         self.db().set_agent_options(id, ai, model, effort, turns::valid_mode(how)?)?;
-        (self.notify)(Event::Tasks);
+        self.tasks_changed();
         Ok(())
     }
 
@@ -139,7 +139,7 @@ impl Engine {
             off.push(hook.into());
         }
         self.db().set_hooks_off(id, &off)?;
-        (self.notify)(Event::Tasks);
+        self.tasks_changed();
         Ok(())
     }
 
@@ -170,7 +170,7 @@ impl Engine {
             db.create_agent(&agent, now())?;
             db.set_proposal(&agent.id, &Some(proposal), &None)?;
         }
-        (self.notify)(Event::Tasks);
+        self.tasks_changed();
         Ok(agent.id)
     }
 
