@@ -158,7 +158,7 @@ fn the_watcher_gets_only_what_an_agent_has() {
     let h = History::version_1(1);
     let db = Db::open(&h.path()).unwrap();
     for status in EVERY_STATUS {
-        db.set_status("t1", status, &serde_json::Value::Null).unwrap();
+        db.set_status("t1", status, None).unwrap();
         assert_eq!(db.open_tasks().unwrap().len(), status.is_open() as usize, "{status:?}");
     }
 }
@@ -168,7 +168,7 @@ fn a_project_has_something_unfinished_until_its_tasks_are_closed() {
     let h = History::version_1(1);
     let db = Db::open(&h.path()).unwrap();
     for status in EVERY_STATUS {
-        db.set_status("t1", status, &serde_json::Value::Null).unwrap();
+        db.set_status("t1", status, None).unwrap();
         assert_eq!(db.has_unfinished("p1").unwrap(), !status.is_closed(), "{status:?}");
         assert!(!db.has_unfinished("another").unwrap());
     }

@@ -114,7 +114,7 @@ impl Engine {
             let db = self.db();
             db.create_turn(&t.id, &next)?;
             db.set_start(&t.id, 0)?;
-            db.set_status(&t.id, Status::Queued, &Value::Null)?;
+            db.set_status(&t.id, Status::Queued, None)?;
         }
         // Now that they are in the history: closing Lacrax in between loses none.
         self.forget_unsaid(turn);

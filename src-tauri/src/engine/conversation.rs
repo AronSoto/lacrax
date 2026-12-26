@@ -118,7 +118,6 @@ mod tests {
         common::TestFolder,
         db::{Project, Status, Turn},
     };
-    use serde_json::Value;
     use std::fs;
 
     #[test]
@@ -135,7 +134,7 @@ mod tests {
                 title: id.into(),
                 is_named: true,
                 status: Status::Queued,
-                decision: Value::Null,
+                decision: None,
                 branch: String::new(),
                 folder: home.join("nowhere").to_string_lossy().into_owned(),
                 base: String::new(),
@@ -176,7 +175,7 @@ mod tests {
             let db = engine.db();
             db.create_task(&task).unwrap();
             db.create_turn(id, &turn).unwrap();
-            db.set_status(id, Status::Running, &Value::Null).unwrap();
+            db.set_status(id, Status::Running, None).unwrap();
         }
         let kept = || {
             let mut v: Vec<_> = engine.readers().tasks.keys().cloned().collect();

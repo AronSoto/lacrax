@@ -4,10 +4,9 @@ use super::{Engine, Event, Prompt, Said};
 use crate::{
     ai::{self, Ai},
     common::{Reason, Res, lock, now},
-    db::{Project, SavedTask, Status, Task, Turn},
+    db::{Decision, Project, SavedTask, Status, Task, Turn},
     git,
 };
-use serde_json::{Value, json};
 use std::{
     fs,
     path::{Path, PathBuf},
@@ -52,7 +51,7 @@ impl Engine {
             title,
             is_named: false,
             status: Status::Queued,
-            decision: Value::Null,
+            decision: None,
             branch: place.branch,
             folder: place.folder.to_string_lossy().into_owned(),
             base: place.base,
@@ -200,7 +199,7 @@ impl Engine {
                 None => db.create_turn(id, &turn)?,
             }
             db.set_start(id, starts_at)?;
-            db.set_status(id, Status::Queued, &Value::Null)?;
+            db.set_status(id, Status::Queued, None)?;
             // Whatever it does now is not there yet.
             db.set_merged(id, "")?;
         }
@@ -237,11 +236,12 @@ impl Engine {
     /// The person signed in again: what could not get through goes on its way.
     pub(super) fn retry_signed_out(&self, ai: Ai) {
         self.guard("sending again after signing in", || {
-            let reason = json!(ai.signed_out());
             let tasks = self.db().tasks()?;
-            let waits = |t: &&Task| {
-                t.ai == ai && t.status == Status::Stopped && t.decision["reason"] == reason
+            let is_signed_out = |t: &Task| {
+                matches!(&t.decision, Some(Decision::Problem(p)) if p.reason == ai.signed_out())
             };
+            let waits =
+                |t: &&Task| t.ai == ai && t.status == Status::Stopped && is_signed_out(t);
             for t in tasks.iter().filter(waits) {
                 // One that cannot go does not keep the others waiting.
                 self.guard("sending again after signing in", || {
@@ -265,7 +265,10 @@ impl Engine {
     /// Goes on by itself when the window of the plan that ran out is back, at the time it says.
     pub fn wait_for_limit(&self, id: &str, mut p: Prompt, otherwise: &str) -> Res<()> {
         let t = self.db().task(id)?;
-        let resets_at = t.decision["limit"]["resets_at"].as_i64().unwrap_or(0);
+        let resets_at = match &t.decision {
+            Some(Decision::Limit(spent)) => spent.limit.resets_at,
+            _ => 0,
+        };
         if t.status != Status::Limit || resets_at == 0 {
             return Err(Reason::RequestGone.into());
         }

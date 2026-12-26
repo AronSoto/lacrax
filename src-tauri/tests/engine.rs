@@ -399,7 +399,7 @@ fn allowing_runs_and_denying_does_not() {
     let (a, b) = (m.create("permission npm test"), m.create("permission rm all"));
     assert_ne!(a.branch, b.branch);
     let (a, b) = (m.wait_for(&a.id, Status::Permission), m.wait_for(&b.id, Status::Permission));
-    assert_eq!(a.decision["code"], "npm test");
+    assert_eq!(asked(&a)["code"], "npm test");
     // Nothing runs while there is no answer.
     assert!(!Path::new(&a.folder).join("executed.txt").exists());
     m.engine.answer(&a.id, &Bench::id(&a), true, None, false).unwrap();
@@ -436,7 +436,7 @@ fn question_and_answer_share_the_session() {
     let m = bench();
     let t = m.create("question color");
     let t = m.wait_for(&t.id, Status::Question);
-    assert_eq!(t.decision["options"][1], "Green");
+    assert_eq!(asked(&t)["options"][1], "Green");
     assert_eq!(m.engine.conversation(&t.id).unwrap()[1].text, "I need to know something.");
     m.engine.send(&t.id, Prompt { text: "Green".into(), ..Default::default() }).unwrap();
     m.wait_for(&t.id, Status::Review);
@@ -448,9 +448,9 @@ fn question_and_answer_share_the_session() {
 fn errors_and_crashes_end_stopped() {
     let m = bench();
     let (e, c, engine) = (m.create("error"), m.create("crash"), m.create("silent"));
-    assert_eq!(m.wait_for(&e.id, Status::Stopped).decision["detail"], "Overloaded");
-    assert_eq!(m.wait_for(&c.id, Status::Stopped).decision["reason"], "process_closed");
-    assert_eq!(m.wait_for(&engine.id, Status::Stopped).decision["detail"], "Invalid API key");
+    assert_eq!(asked(&m.wait_for(&e.id, Status::Stopped))["detail"], "Overloaded");
+    assert_eq!(asked(&m.wait_for(&c.id, Status::Stopped))["reason"], "process_closed");
+    assert_eq!(asked(&m.wait_for(&engine.id, Status::Stopped))["detail"], "Invalid API key");
     let chosen = Prompt { model: "haiku".into(), ..Default::default() };
     m.engine.resume(&c.id, chosen, "Go on").unwrap();
     assert_eq!(m.wait_for(&c.id, Status::Review).model, "haiku");
@@ -473,7 +473,7 @@ fn without_a_session_it_says_so_and_nothing_of_that_stays_in_the_conversation() 
     let t = m.create("expired one");
     let session = t.session.clone();
     let stopped = m.wait_for(&t.id, Status::Stopped);
-    assert_eq!(stopped.decision["reason"], "claude_signed_out");
+    assert_eq!(asked(&stopped)["reason"], "claude_signed_out");
     assert!(!signed_in(&m), "the sidebar asks to sign in");
     assert_eq!(told(&m, &t.id), [(MessageKind::User, "expired one".into())]);
     // Pressing again without signing in: neither it nor "go on" pile up.
@@ -592,7 +592,7 @@ fn a_chat_needs_no_project_and_waits_for_nobody() {
     // What it cannot do on its own does wait, and what is always allowed stays in the chats.
     m.engine.send(&t.id, ask("permission npm test")).unwrap();
     let t = m.wait_for(&t.id, Status::Permission);
-    m.engine.answer(&t.id, t.decision["id"].as_str().unwrap(), true, None, true).unwrap();
+    m.engine.answer(&t.id, asked(&t)["id"].as_str().unwrap(), true, None, true).unwrap();
     m.wait_for(&t.id, Status::Idle);
     let of_project = m.create("permission npm test");
     m.wait_for(&of_project.id, Status::Permission);

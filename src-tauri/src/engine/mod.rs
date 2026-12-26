@@ -1,12 +1,11 @@
 //! Creates tasks, watches their processes and decides their status. Knows nothing of the window.
 
 use crate::{
-    ai::{self, Ai, Limit, Run, permissions},
+    ai::{self, Ai, Run, permissions},
     common::{Log, Problem, Reason, Res, lock},
-    db::{Agent, Attached, Db, Key, Project, SavedTask, Settings, Status, Task, Turn},
+    db::{Agent, Attached, Db, Decision, Key, Project, SavedTask, Settings, Status, Task, Turn},
 };
 use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
 use std::{
     fs,
     panic::{AssertUnwindSafe, catch_unwind},
@@ -30,6 +29,7 @@ mod said;
 mod turns;
 mod watch;
 
+pub use crate::db::{Review, SpentLimit};
 pub use accounts::AiAccount;
 pub use agents::{AgentPage, FileEdit, Made, NewAgent, Stage, Suggestion, Talk};
 pub use attached::{Looked, look_at};
@@ -65,21 +65,7 @@ pub struct Notice {
     pub ai: Ai,
     pub status: Status,
     #[cfg_attr(test, ts(type = "Decision | null"))]
-    pub decision: Value,
-}
-
-/// The window of the plan that ran out, and when it is back.
-#[derive(Serialize)]
-#[cfg_attr(test, derive(ts_rs::TS))]
-pub struct SpentLimit {
-    pub limit: Limit,
-}
-
-/// What a finished task shows until the person closes it.
-#[derive(Serialize)]
-#[cfg_attr(test, derive(ts_rs::TS))]
-pub struct Review {
-    pub summary: String,
+    pub decision: Option<Decision>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -248,15 +234,19 @@ impl Engine {
     ) -> Res<()> {
         let _step = self.lock_step();
         let t = self.db().task(id)?;
-        if t.status != Status::Permission || t.decision["id"] != request {
+        let asked = match &t.decision {
+            Some(Decision::Permission(asked)) if t.status == Status::Permission => asked,
+            _ => return Err(Reason::RequestGone.into()),
+        };
+        if asked.id != request {
             return Err(Reason::RequestGone.into());
         }
         let turn = self.last_turn(id)?;
         permissions::answer(&self.run(&turn.id), request, allow, message)?;
-        if let (true, true, Some(c)) = (allow, always, t.decision["command"].as_str()) {
-            self.db().allow(&t.project, c)?;
+        if let (true, true, Some(command)) = (allow, always, &asked.command) {
+            self.db().allow(&t.project, command)?;
         }
-        self.db().set_status(id, Status::Running, &Value::Null)?;
+        self.db().set_status(id, Status::Running, None)?;
         (self.notify)(Event::Tasks);
         (self.notify)(Event::Settled(id.into()));
         Ok(())
@@ -318,7 +308,8 @@ impl Engine {
         }
         let turn = self.last_turn(id)?;
         ai::stop(turn.pid, turn.started_at);
-        self.finish_turn(&t, &turn, Status::Stopped, json!(Problem::from(Reason::StoppedByPerson)))
+        let stopped = Decision::Problem(Reason::StoppedByPerson.into());
+        self.finish_turn(&t, &turn, Status::Stopped, stopped)
     }
 
     fn last_turn(&self, task: &str) -> Res<Turn> {

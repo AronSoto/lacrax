@@ -8,6 +8,7 @@ use rusqlite::{Connection, OptionalExtension, Params, Row, params};
 use serde::de::DeserializeOwned;
 
 mod agents;
+mod decision;
 mod history;
 mod key;
 mod projects;
@@ -16,6 +17,7 @@ mod saved;
 mod tasks;
 mod turns;
 
+pub use decision::{Decision, Review, SpentLimit};
 pub use key::Key;
 pub use records::*;
 

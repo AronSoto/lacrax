@@ -4,10 +4,9 @@ use super::{Engine, Event, Notice, Review, SpentLimit, chats::rules_of};
 use crate::{
     ai::{self, Launch, permissions},
     common::{Reason, Res, now},
-    db::{Status, Task, Turn},
+    db::{Decision, Status, Task, Turn},
     git::{self, Work},
 };
-use serde_json::{Value, json};
 use std::{fs, path::Path};
 
 impl Engine {
@@ -65,21 +64,22 @@ impl Engine {
             }
             let (status, decision) = match finish {
                 Some(f) if f.error => match (f.limit, f.reason) {
-                    (Some(limit), _) => {
-                        (Status::Limit, json!(SpentLimit { limit: self.spent(t.ai, limit)? }))
-                    }
-                    (_, Some(reason)) => (Status::Stopped, json!(reason.with(&f.text))),
-                    _ => (Status::Stopped, json!(t.ai.said(&f.text))),
+                    (Some(limit), _) => (
+                        Status::Limit,
+                        Decision::Limit(SpentLimit { limit: self.spent(t.ai, limit)? }),
+                    ),
+                    (_, Some(reason)) => (Status::Stopped, Decision::Problem(reason.with(&f.text))),
+                    _ => (Status::Stopped, Decision::Problem(t.ai.said(&f.text))),
                 },
                 Some(f) if t.is_chat() => {
                     let summary = ai::truncate_text(&f.text, 600);
-                    (Status::Idle, json!(Review { summary }))
+                    (Status::Idle, Decision::Review(Review { summary }))
                 }
                 Some(f) => match ai::split_question(&f.text) {
-                    (_, Some(p)) => (Status::Question, json!(p)),
+                    (_, Some(p)) => (Status::Question, Decision::Question(p)),
                     (text, None) => {
                         let summary = ai::truncate_text(&text, 600);
-                        (Status::Review, json!(Review { summary }))
+                        (Status::Review, Decision::Review(Review { summary }))
                     }
                 },
                 None => {
@@ -89,7 +89,7 @@ impl Engine {
                     } else {
                         t.ai.said(&err)
                     };
-                    (Status::Stopped, json!(problem))
+                    (Status::Stopped, Decision::Problem(problem))
                 }
             };
             // Whatever it left unread is next. If that cannot go, it is told as ended all the same.
@@ -110,13 +110,13 @@ impl Engine {
                 if is_allowed {
                     return permissions::answer(&run, &s.id, true, None);
                 }
-                let decision = json!(s);
+                let decision = Some(Decision::Permission(s));
                 if t.decision != decision {
                     self.count_changes(t)?;
                 }
                 self.change_status(t, Status::Permission, decision)
             }
-            None => self.change_status(t, Status::Running, Value::Null),
+            None => self.change_status(t, Status::Running, None),
         }
     }
 
@@ -138,10 +138,10 @@ impl Engine {
         t: &Task,
         turn: &Turn,
         status: Status,
-        decision: Value,
+        decision: Decision,
     ) -> Res<()> {
         self.end_turn(t, turn)?;
-        self.change_status(t, status, decision)?;
+        self.change_status(t, status, Some(decision))?;
         {
             let mut r = self.readers();
             if r.shown != t.id {
@@ -180,10 +180,10 @@ impl Engine {
         Ok(())
     }
 
-    fn change_status(&self, t: &Task, status: Status, decision: Value) -> Res<()> {
+    fn change_status(&self, t: &Task, status: Status, decision: Option<Decision>) -> Res<()> {
         let (change, a) = {
             let db = self.db();
-            (db.set_status(&t.id, status, &decision)?, db.settings())
+            (db.set_status(&t.id, status, decision.as_ref())?, db.settings())
         };
         if !change {
             return Ok(());
@@ -222,7 +222,7 @@ impl Engine {
             let is_time = |t: &&Task| t.status == Status::Queued && t.starts_at <= now();
             for t in tasks.iter().filter(is_time) {
                 if let Err(e) = self.start(t) {
-                    self.change_status(t, Status::Stopped, json!(e))?;
+                    self.change_status(t, Status::Stopped, Some(Decision::Problem(e)))?;
                 }
             }
             Ok(())
@@ -231,7 +231,7 @@ impl Engine {
 
     fn start(&self, t: &Task) -> Res<()> {
         let turn = self.last_turn(&t.id)?;
-        self.db().set_status(&t.id, Status::Running, &Value::Null)?;
+        self.db().set_status(&t.id, Status::Running, None)?;
         let crew = self.crew_of(t)?;
         let (rules, plugin) = match &crew {
             Some((rules, folder)) => (rules.as_str(), Some(folder.as_path())),

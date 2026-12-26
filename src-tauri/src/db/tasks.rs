@@ -1,8 +1,9 @@
 //! The tasks, also those that are chats.
 
-use super::{Db, ModelRecord, Status, Task, ai, from_json};
+use super::{Db, Decision, ModelRecord, Status, Task, ai, from_json};
 use crate::common::{Reason, Res, now};
 use rusqlite::{Row, params};
+use serde_json::json;
 
 pub(super) const TASKS: &str = "select id, project, title, is_named, status, decision, branch, folder, base, session, session_started, \
 ai, agent, model, actual_model, effort, permissions, (select coalesce(sum(tokens), 0) from turns where task = tasks.id) as tokens, \
@@ -101,10 +102,12 @@ impl Db {
     }
 
     /// "since" only moves when the status or the decision is a different one, new to the person.
-    pub fn set_status(&self, id: &str, status: Status, decision: &serde_json::Value) -> Res<bool> {
+    pub fn set_status(&self, id: &str, status: Status, asked: Option<&Decision>) -> Res<bool> {
+        // Compared as text: through a `Value` its keys stay in the order they always had.
+        let asked = json!(asked).to_string();
         self.did_change(
             "update tasks set status = ?2, decision = ?3, since = ?4, is_seen = 0 where id = ?1 and (status <> ?2 or decision <> ?3)",
-            params![id, status_text(status), decision.to_string(), now()],
+            params![id, status_text(status), asked, now()],
         )
     }
 

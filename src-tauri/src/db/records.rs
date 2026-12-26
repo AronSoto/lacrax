@@ -1,5 +1,6 @@
 //! What the history keeps, as the rest of Lacrax and the window see it.
 
+use super::Decision;
 use crate::{
     ai::{Ai, Doing},
     common::Problem,
@@ -71,7 +72,7 @@ pub struct Task {
     pub status: Status,
     /// What the person is asked for, depending on the status.
     #[cfg_attr(test, ts(type = "Decision | null"))]
-    pub decision: serde_json::Value,
+    pub decision: Option<Decision>,
     pub branch: String,
     pub folder: String,
     pub base: String,

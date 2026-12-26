@@ -7,7 +7,6 @@ use crate::{
     git::{self, Fit, MergeCheck, Work},
 };
 use serde::Serialize;
-use serde_json::Value;
 use std::{
     fs,
     path::{Path, PathBuf},
@@ -59,7 +58,7 @@ impl Engine {
         }
         let _step = self.lock_step();
         let status = if done { Status::Done } else { Status::Cancelled };
-        self.db().set_status(id, status, &Value::Null)?;
+        self.db().set_status(id, status, None)?;
         (self.notify)(Event::Tasks);
         (self.notify)(Event::Settled(id.into()));
         Ok(())

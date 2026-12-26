@@ -8,6 +8,7 @@ use lacrax_lib::{
     db::{Key, Settings, Status, Task},
     engine::{Engine, Event, Prompt},
 };
+use serde_json::{Value, json};
 use std::{
     fs,
     path::{Path, PathBuf},
@@ -71,6 +72,11 @@ pub(crate) fn git_says(d: &Path, args: &[&str]) -> String {
     String::from_utf8_lossy(&s.stdout).trim().to_owned()
 }
 
+/// What the person is asked for in it, as the window gets it.
+pub(crate) fn asked(t: &Task) -> Value {
+    json!(t.decision)
+}
+
 pub(crate) fn open_engine(dir: &Path, events: &Arc<Mutex<Vec<Event>>>) -> Engine {
     let e = events.clone();
     // As the app does: the folder of the tests has two names on a Mac.
@@ -132,7 +138,7 @@ impl Bench {
                 t0.elapsed() < Duration::from_secs(20),
                 "expected {e:?}, got {:?}: {}",
                 t.status,
-                t.decision
+                asked(&t)
             );
             sleep(Duration::from_millis(50));
         }
@@ -148,6 +154,6 @@ impl Bench {
         self.engine.conversation(id).unwrap();
     }
     pub(crate) fn id(t: &Task) -> String {
-        t.decision["id"].as_str().unwrap().into()
+        asked(t)["id"].as_str().unwrap().into()
     }
 }
