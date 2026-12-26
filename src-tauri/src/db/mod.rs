@@ -59,6 +59,10 @@ impl Db {
         q.query_row(values, read).optional().map_err(db_error)
     }
 
+    fn exists(&self, sql: &str, values: impl Params) -> Res<bool> {
+        Ok(self.one(sql, values, |_| Ok(()))?.is_some())
+    }
+
     fn change(&self, sql: &str, values: impl Params) -> Res<()> {
         self.did_change(sql, values).map(drop)
     }

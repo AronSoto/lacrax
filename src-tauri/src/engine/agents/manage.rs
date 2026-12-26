@@ -1,12 +1,16 @@
-//! What the person does with an agent: says yes or no to it, changes it, copies it or deletes it.
+//! What the person does with an agent: brings one, says yes or no to it, changes it or deletes it.
 
-use super::{LONGEST, NewAgent, clean, new_agent, or, with};
+use super::{LONGEST, NewAgent, new_agent, or, with};
 use crate::{
     ai::{self, Ai},
     claude::plugin,
     common::{Reason, Res, now},
     db::{Agent, Proposal},
-    engine::{Engine, chats::throw, turns},
+    engine::{
+        Engine,
+        copies::throw,
+        turns::{self, first_line},
+    },
 };
 use std::{
     fs,
@@ -46,10 +50,7 @@ impl Engine {
     /// Leaves it as it was. One that was only a proposal goes away.
     pub fn discard_proposal(&self, id: &str) -> Res<()> {
         let _step = self.lock_step();
-        let agent = self.live_agent(id)?;
-        if agent.builder.is_some() {
-            return Err(Reason::AgentBusy.into());
-        }
+        let agent = self.idle_agent(id)?;
         if agent.is_draft {
             self.forget_draft(id)?;
         } else {
@@ -102,7 +103,8 @@ impl Engine {
         let _step = self.lock_step();
         let mut agent = self.live_agent(id)?;
         let before = (agent.name.clone(), agent.job.clone());
-        (agent.name, agent.job) = (clean(or(name, &before.0), LONGEST), clean(job, LONGEST));
+        (agent.name, agent.job) =
+            (first_line(or(name, &before.0), LONGEST), first_line(job, LONGEST));
         agent.face = ai::truncate_text(or(face, &agent.face), 200);
         agent.is_named |= before != (agent.name.clone(), agent.job.clone());
         if !agent.is_draft && before.0 != agent.name {
@@ -160,7 +162,7 @@ impl Engine {
         let agent = new_agent(&NewAgent { ai, ..Default::default() })?;
         let proposal = Proposal {
             id: Uuid::new_v4().to_string(),
-            name: ai::truncate_text(&name, 40),
+            name: ai::truncate_text(&name, LONGEST),
             job: String::new(),
             about: ai::truncate_text(&about, 300),
             files: files.into_iter().map(|(path, text)| (path, Some(text))).collect(),
@@ -191,11 +193,10 @@ impl Engine {
 
     /// What was given to build it, before its history: if Lacrax closes here, it can go on later.
     fn forget_given(&self, id: &str) -> Res<()> {
-        let failed = |e: std::io::Error| Reason::TaskNotDeleted.with(e);
-        let gone = self.gone().map_err(failed)?;
+        let gone = self.gone().map_err(|e| Reason::TaskNotDeleted.with(e))?;
         let turns = self.db().agent_turns(id)?;
         for turn in turns {
-            throw(self.run(&turn.id).folder(), &gone).map_err(failed)?;
+            throw(self.run(&turn.id).folder(), &gone)?;
         }
         self.empty(&gone);
         Ok(())

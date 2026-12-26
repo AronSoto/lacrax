@@ -5,11 +5,13 @@ use crate::{
     ai::Ai,
     common::{Problem, Res},
 };
-use rusqlite::{Params, Row, params};
+use rusqlite::{Row, params};
 use serde_json::{Value, json};
 
 const AGENTS: &str = "select id, name, job, about, is_named, face, ai, model, effort, permissions, is_draft, is_gone, is_pinned, approved, hooks_off, proposal, problem, \
 (select ai from agent_turns where agent = agents.id and closed = 0 limit 1) as builder from agents";
+
+const AGENT_TURNS: &str = "select id, agent, ai, instruction, answer, pid, started_at, closed, asked_at, images, attached, made from agent_turns";
 
 fn read_agent(r: &Row) -> rusqlite::Result<Agent> {
     let proposal: Option<Proposal> = from_json(r, "proposal")?;
@@ -156,18 +158,13 @@ impl Db {
     }
 
     pub fn agent_turns(&self, agent: &str) -> Res<Vec<AgentTurn>> {
-        self.read_agent_turns("agent = ?1", [agent])
+        let ask = format!("{AGENT_TURNS} where agent = ?1 order by n");
+        self.all(&ask, [agent], read_agent_turn)
     }
 
     /// Those that an AI is answering, or was when Lacrax closed.
     pub fn open_agent_turns(&self) -> Res<Vec<AgentTurn>> {
-        self.read_agent_turns("closed = 0", [])
-    }
-
-    fn read_agent_turns(&self, which: &str, values: impl Params) -> Res<Vec<AgentTurn>> {
-        let columns = "id, agent, ai, instruction, answer, pid, started_at, closed, asked_at, images, attached, made";
-        let ask = format!("select {columns} from agent_turns where {which} order by n");
-        self.all(&ask, values, read_agent_turn)
+        self.all(&format!("{AGENT_TURNS} where closed = 0 order by n"), [], read_agent_turn)
     }
 
     pub fn create_agent_turn(&self, t: &AgentTurn) -> Res<()> {

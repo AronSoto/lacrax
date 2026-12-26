@@ -1,6 +1,9 @@
 //! The agents of the person: an AI puts them together by talking, and the person says yes or no.
 
-use super::{Engine, turns};
+use super::{
+    Engine,
+    turns::{self, first_line},
+};
 use crate::{
     ai::{self, Ai},
     claude::{plugin, plugin::Files},
@@ -52,18 +55,13 @@ fn with(files: &Files, proposal: Option<&Proposal>) -> Files {
 
 const LONGEST: usize = 40;
 
-/// In one line, and short enough for the sidebar.
-fn clean(s: &str, most: usize) -> String {
-    ai::truncate_text(s.lines().next().unwrap_or_default().trim(), most)
-}
-
 fn or<'a>(new: &'a str, old: &'a str) -> &'a str {
     if new.trim().is_empty() { old } else { new.trim() }
 }
 
 fn new_agent(own: &NewAgent) -> Res<Agent> {
     let id = Uuid::new_v4().to_string();
-    let (name, job) = (clean(&own.name, LONGEST), clean(&own.job, LONGEST));
+    let (name, job) = (first_line(&own.name, LONGEST), first_line(&own.job, LONGEST));
     Ok(Agent {
         is_named: !name.is_empty() || !job.is_empty(),
         name,
@@ -87,6 +85,12 @@ impl Engine {
     fn live_agent(&self, id: &str) -> Res<Agent> {
         let agent = self.db().agent(id)?.filter(|a| !a.is_gone);
         agent.ok_or(Reason::AgentMissing.into())
+    }
+
+    /// One that no AI is writing right now.
+    fn idle_agent(&self, id: &str) -> Res<Agent> {
+        let agent = self.live_agent(id)?;
+        if agent.builder.is_some() { Err(Reason::AgentBusy.into()) } else { Ok(agent) }
     }
 
     /// Its files as they are on disk, where the person can change them by hand.

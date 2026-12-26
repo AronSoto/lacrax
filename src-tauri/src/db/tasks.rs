@@ -5,7 +5,7 @@ use crate::common::{Reason, Res, now};
 use rusqlite::{Row, params};
 use serde_json::json;
 
-pub(super) const TASKS: &str = "select id, project, title, is_named, status, decision, branch, folder, base, session, session_started, \
+const TASKS: &str = "select id, project, title, is_named, status, decision, branch, folder, base, session, session_started, \
 ai, agent, model, actual_model, effort, permissions, (select coalesce(sum(tokens), 0) from turns where task = tasks.id) as tokens, \
 files, added, removed, created_at, since, is_seen, is_pinned, starts_at, started_from, merged_into, discarded, pull_request, uploaded from tasks";
 
@@ -70,7 +70,7 @@ impl Db {
     /// Whether some work of it is not in its branch yet, or waits for something.
     pub fn has_unfinished(&self, project: &str) -> Res<bool> {
         let ask = "select 1 from tasks where project = ?1 and status not in ('done', 'cancelled')";
-        Ok(self.one(ask, [project], |_| Ok(()))?.is_some())
+        self.exists(ask, [project])
     }
 
     pub fn create_task(&self, t: &Task) -> Res<()> {
@@ -102,12 +102,12 @@ impl Db {
     }
 
     /// "since" only moves when the status or the decision is a different one, new to the person.
-    pub fn set_status(&self, id: &str, status: Status, asked: Option<&Decision>) -> Res<bool> {
+    pub fn set_status(&self, id: &str, status: Status, decision: Option<&Decision>) -> Res<bool> {
         // Compared as text: through a `Value` its keys stay in the order they always had.
-        let asked = json!(asked).to_string();
+        let decision = json!(decision).to_string();
         self.did_change(
             "update tasks set status = ?2, decision = ?3, since = ?4, is_seen = 0 where id = ?1 and (status <> ?2 or decision <> ?3)",
-            params![id, status_text(status), asked, now()],
+            params![id, status_text(status), decision, now()],
         )
     }
 
@@ -193,5 +193,60 @@ impl Db {
                 first_try: r.get("first_try")?,
             })
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::db::Project;
+    use std::path::Path;
+
+    const EVERY_STATUS: [Status; 10] = [
+        Status::Queued,
+        Status::Running,
+        Status::Permission,
+        Status::Question,
+        Status::Review,
+        Status::Stopped,
+        Status::Limit,
+        Status::Idle,
+        Status::Done,
+        Status::Cancelled,
+    ];
+
+    fn with_a_task() -> Db {
+        let db = Db::open(Path::new(":memory:")).unwrap();
+        let (id, path) = ("p1".to_owned(), "C:/shop".to_owned());
+        db.add_project(&Project { id, name: "shop".into(), path, is_pinned: false }).unwrap();
+        let task = Task { id: "t1".into(), project: "p1".into(), ..Default::default() };
+        db.create_task(&task).unwrap();
+        db
+    }
+
+    #[test]
+    fn a_long_history_is_never_read_whole_for_each_task() {
+        let ask = format!("explain query plan {TASKS}");
+        let plan = with_a_task().all(&ask, [], |r| r.get::<_, String>("detail")).unwrap();
+        assert!(plan.iter().any(|x| x.contains("SEARCH turns USING INDEX")), "{plan:?}");
+    }
+
+    #[test]
+    fn the_watcher_gets_only_what_an_agent_has() {
+        let db = with_a_task();
+        for status in EVERY_STATUS {
+            db.set_status("t1", status, None).unwrap();
+            assert_eq!(db.open_tasks().unwrap().len(), status.is_open() as usize, "{status:?}");
+        }
+    }
+
+    #[test]
+    fn a_project_has_something_unfinished_until_its_tasks_are_closed() {
+        let db = with_a_task();
+        for status in EVERY_STATUS {
+            db.set_status("t1", status, None).unwrap();
+            assert_eq!(db.has_unfinished("p1").unwrap(), !status.is_closed(), "{status:?}");
+            assert!(!db.has_unfinished("another").unwrap());
+        }
     }
 }

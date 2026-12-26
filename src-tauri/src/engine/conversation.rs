@@ -18,15 +18,28 @@ pub(super) struct Readers {
     pub(super) builders: HashMap<String, super::agents::Builder>,
 }
 
-/// A message as the window has it. A question goes apart: without it, there may be nothing left.
-fn shown(mut m: Message, is_over: bool) -> Option<Message> {
+fn asked_in(turn: &Turn) -> Message {
+    Message {
+        kind: MessageKind::User,
+        text: turn.instruction.clone(),
+        images: turn.images,
+        attached: turn.attached.clone(),
+        ..Default::default()
+    }
+}
+
+/// As the window has it. Its question goes apart, and there may be nothing else in it.
+fn for_window(mut m: Message, is_over: bool) -> Option<Message> {
     if m.kind == MessageKind::Text {
         m.text = ai::split_question(&m.text).0;
+        if m.text.is_empty() {
+            return None;
+        }
     }
     // Stopped, or never allowed: nobody can say that it was done.
     m.unfinished = m.live && is_over;
     m.live &= !is_over;
-    (m.kind != MessageKind::Text || !m.text.is_empty()).then_some(m)
+    Some(m)
 }
 
 /// What it managed to write stays, even if it is stopped halfway.
@@ -66,35 +79,31 @@ impl Engine {
             (db.task(id)?, db.turns(id)?)
         };
         self.show(id);
-        let mut all: Vec<_> = turns.iter().flat_map(|turn| self.said_in(&t, turn)).collect();
+        let mut all = Vec::new();
+        for turn in &turns {
+            all.push(asked_in(turn));
+            all.extend(self.said_in(&t, turn));
+        }
         if let Some(last) = turns.last() {
             all.extend(still_unread(&self.run(&last.id)));
         }
         Ok(all)
     }
 
-    /// What the person asked for in a turn, and all that was said since then.
+    /// All that was said in a turn, after what the person asked for.
     fn said_in(&self, t: &Task, turn: &Turn) -> Vec<Message> {
         let run = self.run(&turn.id);
-        let mut said = self.with_reader(t, &turn.id, |l| {
+        let mut all = self.with_reader(t, &turn.id, |l| {
             l.read(&run.events());
             l.mark_allowed(&run, turn.closed);
-            let whole = l.messages.iter().cloned().filter_map(|m| shown(m, turn.closed));
+            let whole = l.messages.iter().cloned().filter_map(|m| for_window(m, turn.closed));
             whole.chain(half_written(&l.partial, turn.closed)).collect::<Vec<_>>()
         });
         for (at, text) in said::heard(&run) {
-            let i = said.iter().position(|m| m.at >= at).unwrap_or(said.len());
-            said.insert(i, Message { kind: MessageKind::Said, text, at, ..Default::default() });
+            let i = all.iter().position(|m| m.at >= at).unwrap_or(all.len());
+            all.insert(i, Message { kind: MessageKind::Said, text, at, ..Default::default() });
         }
-        let asked = Message {
-            kind: MessageKind::User,
-            text: turn.instruction.clone(),
-            images: turn.images,
-            attached: turn.attached.clone(),
-            ..Default::default()
-        };
-        said.insert(0, asked);
-        said
+        all
     }
 
     pub(super) fn readers(&self) -> MutexGuard<'_, Readers> {

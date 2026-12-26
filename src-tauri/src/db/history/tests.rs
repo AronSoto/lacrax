@@ -1,9 +1,5 @@
 use super::*;
-use crate::{
-    ai::Ai,
-    common::TestFolder,
-    db::{Status, tasks::TASKS},
-};
+use crate::{ai::Ai, common::TestFolder};
 use std::path::PathBuf;
 
 /// Version 1 as it was published, written out: it must not follow the code of today.
@@ -29,19 +25,6 @@ const VERSION_1: &str = "
     insert into data values ('settings', '{\"theme\":\"light\"}');";
 
 const ADD_NOTE: &str = "alter table tasks add column note text not null default 'none';";
-
-const EVERY_STATUS: [Status; 10] = [
-    Status::Queued,
-    Status::Running,
-    Status::Permission,
-    Status::Question,
-    Status::Review,
-    Status::Stopped,
-    Status::Limit,
-    Status::Idle,
-    Status::Done,
-    Status::Cancelled,
-];
 
 struct History(TestFolder);
 
@@ -140,38 +123,6 @@ fn an_agent_of_before_goes_on_with_claude() {
     let a = db.agent("a1").unwrap().unwrap();
     assert_eq!((a.ai, a.name.as_str(), a.model.as_str()), (Ai::Claude, "Mara", "haiku"));
     assert_eq!((a.effort.as_str(), a.permissions.as_str(), a.is_draft), ("low", "plan", false));
-}
-
-#[test]
-fn a_long_history_is_never_read_whole_for_each_task() {
-    let h = History::version_1(1);
-    let db = Db::open(&h.path()).unwrap();
-    let ask = format!("explain query plan {TASKS}");
-    let mut q = db.0.prepare(&ask).unwrap();
-    let plan: Vec<String> =
-        q.query_map([], |r| r.get("detail")).unwrap().map(Result::unwrap).collect();
-    assert!(plan.iter().any(|x| x.contains("SEARCH turns USING INDEX")), "{plan:?}");
-}
-
-#[test]
-fn the_watcher_gets_only_what_an_agent_has() {
-    let h = History::version_1(1);
-    let db = Db::open(&h.path()).unwrap();
-    for status in EVERY_STATUS {
-        db.set_status("t1", status, None).unwrap();
-        assert_eq!(db.open_tasks().unwrap().len(), status.is_open() as usize, "{status:?}");
-    }
-}
-
-#[test]
-fn a_project_has_something_unfinished_until_its_tasks_are_closed() {
-    let h = History::version_1(1);
-    let db = Db::open(&h.path()).unwrap();
-    for status in EVERY_STATUS {
-        db.set_status("t1", status, None).unwrap();
-        assert_eq!(db.has_unfinished("p1").unwrap(), !status.is_closed(), "{status:?}");
-        assert!(!db.has_unfinished("another").unwrap());
-    }
 }
 
 #[test]

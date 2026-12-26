@@ -1,16 +1,16 @@
 //! The watcher: looks at the agents, rebuilds every status from disk and starts what waits.
 
-use super::{Engine, Event, Notice, Review, SpentLimit, chats::rules_of};
+use super::{Engine, Event, Notice};
 use crate::{
     ai::{self, Ai, Finish, Launch, Limit, Run, permissions},
     common::{Reason, Res, now},
-    db::{Decision, Status, Task, Turn},
+    db::{Decision, Review, SpentLimit, Status, Task, Turn},
     git::{self, Work},
 };
 use std::{fs, path::Path};
 
 /// What the agent of a task wrote since the last round, and how far it has come.
-struct Heard {
+struct Progress {
     is_new: bool,
     /// It began another action.
     moved_on: bool,
@@ -29,11 +29,16 @@ pub(super) fn ending(ai: Ai, run: &Run, finish: Option<&Finish>, initialized: bo
         let is_why = !initialized && !err.trim().is_empty();
         return Err(if is_why { ai.said(&err) } else { Reason::ProcessClosed.into() });
     };
-    match f.reason {
-        _ if !f.error => Ok(f.text.clone()),
-        Some(reason) => Err(reason.with(&f.text)),
-        None => Err(ai.said(&f.text)),
+    match (f.error, f.reason) {
+        (false, _) => Ok(f.text.clone()),
+        (true, Some(reason)) => Err(reason.with(&f.text)),
+        (true, None) => Err(ai.said(&f.text)),
     }
+}
+
+/// The window of the plan that let it go no further.
+fn ran_out(f: &Finish) -> Option<Limit> {
+    f.limit.clone().filter(|_| f.error)
 }
 
 fn review(text: &str) -> Decision {
@@ -69,9 +74,9 @@ impl Engine {
         let run = self.run(&turn.id);
         // Checked before reading: otherwise an ending written in between is lost.
         let live = ai::is_alive(turn.pid, turn.started_at);
-        let heard = self.with_reader(t, &turn.id, |l| {
+        let progress = self.with_reader(t, &turn.id, |l| {
             let is_new = l.read(&run.events());
-            Heard {
+            Progress {
                 is_new,
                 moved_on: is_new && l.moved_on(),
                 limits: l.new_limits(),
@@ -81,21 +86,23 @@ impl Engine {
                 finish: l.finish.clone(),
             }
         });
-        if heard.is_new {
+        if progress.is_new {
             self.conversation_changed(&t.id);
         }
-        if heard.moved_on {
+        if progress.moved_on {
             self.tasks_changed();
         }
-        if heard.initialized && self.db().mark_session_started(t, &heard.model, &heard.session)? {
+        if progress.initialized
+            && self.db().mark_session_started(t, &progress.model, &progress.session)?
+        {
             self.tasks_changed();
         }
         // Not only when new: the window could have read them first, and each one comes once.
-        self.learn_limits(t.ai, heard.limits)?;
+        self.learn_limits(t.ai, progress.limits)?;
         if live {
             self.check_permission(t, &run)
         } else {
-            self.conclude(t, &turn, heard.finish.as_ref(), heard.initialized)
+            self.conclude(t, &turn, progress.finish.as_ref(), progress.initialized)
         }
     }
 
@@ -104,12 +111,9 @@ impl Engine {
         let Some(asked) = t.ai.pending(run, Path::new(&t.folder)) else {
             return self.change_status(t, Status::Running, None);
         };
-        let is_allowed = asked.command.as_ref().is_some_and(|c| {
-            self.db()
-                .allowed()
-                .is_ok_and(|v| v.iter().any(|p| p.project == t.project && &p.command == c))
-        });
-        if is_allowed {
+        // What cannot be read is not allowed: it is asked for.
+        let is_allowed = |c: &String| self.db().is_allowed(&t.project, c).unwrap_or(false);
+        if asked.command.as_ref().is_some_and(is_allowed) {
             return permissions::answer(run, &asked.id, true, None);
         }
         let decision = Some(Decision::Permission(asked));
@@ -130,18 +134,18 @@ impl Engine {
         if let Some(f) = finish {
             self.learn_session(t.ai, f)?;
         }
-        let ended = ending(t.ai, &self.run(&turn.id), finish, initialized);
-        let (status, decision) = match (finish, ended) {
-            (Some(Finish { error: true, limit: Some(limit), .. }), _) => {
-                let limit = self.spent(t.ai, limit.clone())?;
-                (Status::Limit, Decision::Limit(SpentLimit { limit }))
+        let (status, decision) = if let Some(limit) = finish.and_then(ran_out) {
+            let limit = self.spent(t.ai, limit)?;
+            (Status::Limit, Decision::Limit(SpentLimit { limit }))
+        } else {
+            match ending(t.ai, &self.run(&turn.id), finish, initialized) {
+                Err(problem) => (Status::Stopped, Decision::Problem(problem)),
+                Ok(text) if t.is_chat() => (Status::Idle, review(&text)),
+                Ok(text) => match ai::split_question(&text) {
+                    (_, Some(question)) => (Status::Question, Decision::Question(question)),
+                    (text, None) => (Status::Review, review(&text)),
+                },
             }
-            (_, Err(problem)) => (Status::Stopped, Decision::Problem(problem)),
-            (_, Ok(text)) if t.is_chat() => (Status::Idle, review(&text)),
-            (_, Ok(text)) => match ai::split_question(&text) {
-                (_, Some(question)) => (Status::Question, Decision::Question(question)),
-                (text, None) => (Status::Review, review(&text)),
-            },
         };
         // Whatever it left unread is next. If that cannot go, it is told as ended all the same.
         let is_done = matches!(status, Status::Review | Status::Idle);
@@ -213,16 +217,13 @@ impl Engine {
     }
 
     fn change_status(&self, t: &Task, status: Status, decision: Option<Decision>) -> Res<()> {
-        let (change, a) = {
-            let db = self.db();
-            (db.set_status(&t.id, status, decision.as_ref())?, db.settings())
-        };
-        if !change {
+        if !self.db().set_status(&t.id, status, decision.as_ref())? {
             return Ok(());
         }
         self.tasks_changed();
         // Before the new one: with the window in front, that one does not come out.
         self.settled(&t.id);
+        let a = self.db().settings();
         let wanted = match status {
             Status::Permission | Status::Question | Status::Limit => a.notify_decision,
             Status::Review | Status::Idle => a.notify_done,
@@ -264,11 +265,7 @@ impl Engine {
     fn start(&self, t: &Task) -> Res<()> {
         let turn = self.last_turn(&t.id)?;
         self.db().set_status(&t.id, Status::Running, None)?;
-        let crew = self.crew_of(t)?;
-        let (rules, plugin) = match &crew {
-            Some((rules, folder)) => (rules.as_str(), Some(folder.as_path())),
-            None => (rules_of(t), None),
-        };
+        let (rules, plugin) = self.crew_of(t)?;
         let reads = self.given_to(&t.id)?;
         let seconds = self.db().settings().permission_hours.clamp(1, 168) * 3600;
         let (pid, started_at) = t.ai.launch(
@@ -283,8 +280,8 @@ impl Engine {
                 effort: &t.effort,
                 permissions: &t.permissions,
                 seconds,
-                rules,
-                plugin,
+                rules: &rules,
+                plugin: plugin.as_deref(),
                 reads: &reads,
                 only_answers: false,
             },

@@ -29,7 +29,7 @@ pub struct Looked {
     pub attached: Vec<Attached>,
 }
 
-fn unreadable(path: &Path) -> impl Fn(io::Error) -> crate::common::Problem {
+pub(super) fn unreadable(path: &Path) -> impl Fn(io::Error) -> crate::common::Problem {
     move |e| Reason::FileUnreadable.with(format!("{}: {e}", path.display()))
 }
 

@@ -1,12 +1,12 @@
 //! An agent, as its page shows it.
 
-use super::{LONGEST, clean, made::Made, made::Stage, with};
+use super::{LONGEST, made::Made, made::Stage, with};
 use crate::{
     ai::{Ai, permissions::diff_lines},
     claude::{Piece, PieceKind, plugin, plugin::Files},
     common::{Problem, Reason, Res},
     db::{Agent, AgentTurn, Attached, Proposal},
-    engine::Engine,
+    engine::{Engine, turns::first_line},
 };
 use serde::Serialize;
 
@@ -132,8 +132,8 @@ impl Engine {
             last.stage = Some(stage);
             if agent.is_draft {
                 let p = Proposal {
-                    name: clean(&draft.name, LONGEST),
-                    job: clean(&draft.job, LONGEST),
+                    name: first_line(&draft.name, LONGEST),
+                    job: first_line(&draft.job, LONGEST),
                     about: draft.about,
                     files: draft.files,
                     ..Default::default()

@@ -233,3 +233,12 @@ impl Engine {
         read(&Work::branch(&repo, &t.branch), &t.base)
     }
 }
+
+/// Out of its place at once, whatever it takes to delete it.
+pub(super) fn throw(folder: &Path, gone: &Path) -> Res<()> {
+    if !folder.exists() {
+        return Ok(());
+    }
+    fs::rename(folder, gone.join(Uuid::new_v4().to_string()))
+        .map_err(|e| Reason::TaskNotDeleted.with(e))
+}

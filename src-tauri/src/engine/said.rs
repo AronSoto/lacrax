@@ -59,10 +59,7 @@ impl Engine {
         if !status.is_open() && !waits {
             return Ok(false);
         }
-        let text = p.text.trim();
-        if text.is_empty() {
-            return Err(Reason::PromptEmpty.into());
-        }
+        let text = p.words()?;
         let run = self.run(&self.last_turn(id)?.id);
         let said = said::next_id(&run);
         fs::create_dir_all(run.said()).map_err(|e| Reason::PromptNotSaved.with(e))?;

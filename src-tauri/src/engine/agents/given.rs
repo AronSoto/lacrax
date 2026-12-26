@@ -4,7 +4,10 @@ use crate::{
     ai::Run,
     common::{Reason, Res},
     db::{AgentTurn, Attached},
-    engine::{ImageAttachment, attached},
+    engine::{
+        ImageAttachment,
+        attached::{self, unreadable},
+    },
 };
 use std::{fs, path::Path};
 
@@ -15,7 +18,7 @@ pub(super) const MOST: usize = 200 * 1024;
 const TOLD_BY_A_FOLDER: [&str; 4] = ["README.md", "README.txt", "CLAUDE.md", "AGENTS.md"];
 
 /// Whoever builds it opens nothing: what it has to know goes written in what is asked.
-pub(super) fn words_of(given: &[Attached]) -> Res<String> {
+fn words_of(given: &[Attached]) -> Res<String> {
     let mut all = String::new();
     for one in given {
         let path = Path::new(&one.path);
@@ -24,7 +27,7 @@ pub(super) fn words_of(given: &[Attached]) -> Res<String> {
             continue;
         }
         let mut names: Vec<_> = fs::read_dir(path)
-            .map_err(|e| Reason::FileUnreadable.with(format!("{}: {e}", path.display())))?
+            .map_err(unreadable(path))?
             .flatten()
             .map(|e| e.file_name().to_string_lossy().into_owned())
             .collect();
@@ -51,11 +54,10 @@ pub(super) fn words_of(given: &[Attached]) -> Res<String> {
 }
 
 fn text_of(name: &str, path: &Path) -> Res<String> {
-    let unreadable = |e| Reason::FileUnreadable.with(format!("{}: {e}", path.display()));
-    if fs::metadata(path).map_err(unreadable)?.len() > MOST as u64 {
+    if fs::metadata(path).map_err(unreadable(path))?.len() > MOST as u64 {
         return Err(Reason::AttachedTooLong.with(name));
     }
-    let text = String::from_utf8(fs::read(path).map_err(unreadable)?).ok();
+    let text = String::from_utf8(fs::read(path).map_err(unreadable(path))?).ok();
     // A zero is in no text, and it is in almost everything else.
     text.filter(|t| !t.contains('\0')).ok_or(Reason::AttachedNotText.with(name))
 }

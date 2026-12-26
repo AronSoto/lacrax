@@ -60,11 +60,41 @@ impl Db {
         })
     }
 
+    /// This very command, and in this project: one that only looks like it is asked for.
+    pub fn is_allowed(&self, project: &str, command: &str) -> Res<bool> {
+        let ask = "select 1 from allowed where project = ?1 and command = ?2";
+        self.exists(ask, [project, command])
+    }
+
     pub fn allow(&self, project: &str, command: &str) -> Res<()> {
         self.change("insert or ignore into allowed values (?1, ?2)", [project, command])
     }
 
     pub fn revoke(&self, project: &str, command: &str) -> Res<()> {
         self.change("delete from allowed where project = ?1 and command = ?2", [project, command])
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::Path;
+
+    #[test]
+    fn only_the_very_same_command_of_that_project_is_allowed() {
+        let db = Db::open(Path::new(":memory:")).unwrap();
+        for id in ["p1", "p2"] {
+            let (name, path) = (id.to_owned(), format!("C:/{id}"));
+            db.add_project(&Project { id: id.into(), name, path, is_pinned: false }).unwrap();
+        }
+        db.allow("p1", "npm test").unwrap();
+        assert!(db.is_allowed("p1", "npm test").unwrap());
+        for other in ["npm test ", "NPM test", "npm", "npm test && rm all", "npm%", ""] {
+            assert!(!db.is_allowed("p1", other).unwrap(), "{other:?}");
+        }
+        assert!(!db.is_allowed("p2", "npm test").unwrap());
+        assert!(!db.is_allowed("", "npm test").unwrap(), "nor in a chat");
+        db.revoke("p1", "npm test").unwrap();
+        assert!(!db.is_allowed("p1", "npm test").unwrap());
     }
 }

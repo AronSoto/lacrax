@@ -43,7 +43,7 @@ pub use said::Said;
 pub enum Event {
     /// The task list or something in it changed.
     Tasks,
-    /// There is something new in this task's conversation.
+    /// There is something new in this conversation: of a task, or of an agent being built.
     Conversation(String),
     /// Whose account an AI works with, or what is left of its plan.
     Account,
@@ -90,6 +90,14 @@ pub struct Prompt {
     pub model: String,
     pub effort: String,
     pub permissions: String,
+}
+
+impl Prompt {
+    /// What the person wrote. With nothing in it, there is nothing to ask for.
+    fn words(&self) -> Res<&str> {
+        let text = self.text.trim();
+        if text.is_empty() { Err(Reason::PromptEmpty.into()) } else { Ok(text) }
+    }
 }
 
 #[derive(Serialize)]
@@ -235,12 +243,13 @@ impl Engine {
         let _step = self.lock_step();
         let t = self.db().task(id)?;
         let asked = match &t.decision {
-            Some(Decision::Permission(asked)) if t.status == Status::Permission => asked,
+            Some(Decision::Permission(asked))
+                if t.status == Status::Permission && asked.id == request =>
+            {
+                asked
+            }
             _ => return Err(Reason::RequestGone.into()),
         };
-        if asked.id != request {
-            return Err(Reason::RequestGone.into());
-        }
         let turn = self.last_turn(id)?;
         permissions::answer(&self.run(&turn.id), request, allow, message)?;
         if let (true, true, Some(command)) = (allow, always, &asked.command) {
@@ -297,12 +306,10 @@ impl Engine {
         self.log.last(most)
     }
 
-    /// The list of tasks, or something in it, is no longer as the window has it.
     fn tasks_changed(&self) {
         (self.notify)(Event::Tasks);
     }
 
-    /// Of a task, or of an agent that somebody is building.
     fn conversation_changed(&self, id: &str) {
         (self.notify)(Event::Conversation(id.into()));
     }
@@ -311,7 +318,6 @@ impl Engine {
         (self.notify)(Event::Account);
     }
 
-    /// What this task asked for no longer waits.
     fn settled(&self, task: &str) {
         (self.notify)(Event::Settled(task.into()));
     }

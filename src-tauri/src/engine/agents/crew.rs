@@ -1,10 +1,11 @@
-//! The agent that a task has: as it was when it was asked, whatever changes in it later.
+//! Who does a task, and what it is told: its agent goes on as it was when the task was asked.
 
 use crate::{
+    ai::{CHAT, RULES},
     claude::{plugin, plugin::Files},
     common::{Reason, Res},
     db::Task,
-    engine::{Engine, Prompt, chats::rules_of, turns},
+    engine::{Engine, Prompt, turns},
 };
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -46,10 +47,11 @@ impl Engine {
         Ok(json!(crew).to_string())
     }
 
-    /// What the agent of a task is told, and its folder: new each turn, whatever it did to it.
-    pub(crate) fn crew_of(&self, t: &Task) -> Res<Option<(String, PathBuf)>> {
+    /// What it is told and the folder of its agent: new each turn, whatever it did to it.
+    pub(crate) fn crew_of(&self, t: &Task) -> Res<(String, Option<PathBuf>)> {
+        let general = if t.is_chat() { CHAT } else { RULES };
         if t.agent.is_empty() {
-            return Ok(None);
+            return Ok((general.into(), None));
         }
         let plugin = self.db().plugin_of(&t.id)?;
         let crew: Crew = serde_json::from_str(&plugin).map_err(|e| Reason::AgentMissing.with(e))?;
@@ -64,11 +66,10 @@ impl Engine {
         let place = folder.join("skills").to_string_lossy().replace('\\', "/");
         let skills =
             if own.is_empty() { String::new() } else { t.ai.about_skills(&plugin, &own, &place) };
-        let general = rules_of(t);
         let rules = format!(
             "{general}\n\nYou are {name}, an agent that this person put together.{skills} This is how \
              you work, unless it goes against what is said above:\n\n{how}"
         );
-        Ok(Some((rules, folder)))
+        Ok((rules, Some(folder)))
     }
 }

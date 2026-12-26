@@ -1,4 +1,4 @@
-//! What the person asks for: a new task, one more message, or to go on.
+//! What the person asks for: a new task, one more message, to go on, or to keep it for later.
 
 use super::{Engine, Prompt, Said};
 use crate::{
@@ -27,10 +27,7 @@ struct Place {
 
 impl Engine {
     pub fn create(&self, project: &str, p: Prompt) -> Res<Task> {
-        let text = p.text.trim();
-        if text.is_empty() {
-            return Err(Reason::PromptEmpty.into());
-        }
+        let text = p.words()?;
         // Without one it is a chat.
         let proj = if project.is_empty() { None } else { Some(self.db().project(project)?) };
         // First of all: one that cannot do it leaves nothing half made.
@@ -39,7 +36,7 @@ impl Engine {
         let creating = lock(&self.creating);
         // Again: somebody may have just taken it out, and nobody would see what works in it.
         let proj = proj.map(|p| self.db().project(&p.id)).transpose()?;
-        let title = ai::truncate_text(text.lines().next().unwrap_or(text).trim(), 90);
+        let title = first_line(text, 90);
         let id = Uuid::new_v4().to_string();
         let place = match &proj {
             Some(proj) => self.new_copy(proj, &title)?,
@@ -77,11 +74,8 @@ impl Engine {
     }
 
     pub fn save_task(&self, project: &str, p: &Prompt) -> Res<()> {
-        let text = p.text.trim();
-        if text.is_empty() {
-            return Err(Reason::PromptEmpty.into());
-        }
-        let name = ai::truncate_text(text.lines().next().unwrap_or(text).trim(), 60);
+        let text = p.words()?;
+        let name = first_line(text, 60);
         let db = self.db();
         // Asked for again just as it was, it is the same one.
         let is_same = |s: &SavedTask| {
@@ -198,13 +192,17 @@ impl Engine {
         Ok(())
     }
 
-    /// If the person wrote nothing the agent reads `otherwise`, which comes in their language.
-    pub fn resume(&self, id: &str, mut p: Prompt, otherwise: &str) -> Res<()> {
+    pub fn resume(&self, id: &str, p: Prompt, otherwise: &str) -> Res<()> {
         let t = self.db().task(id)?;
-        if p.text.trim().is_empty() && self.unread(&t)?.is_none() {
+        self.send(id, self.written_or(&t, p, otherwise)?)
+    }
+
+    /// If the person wrote nothing the agent reads `otherwise`, which comes in their language.
+    fn written_or(&self, t: &Task, mut p: Prompt, otherwise: &str) -> Res<Prompt> {
+        if p.text.trim().is_empty() && self.unread(t)?.is_none() {
             p.text = otherwise.into();
         }
-        self.send(id, p)
+        Ok(p)
     }
 
     /// The last message, if nobody read it: its agent never opened, or failed before anything else.
@@ -247,7 +245,7 @@ impl Engine {
     }
 
     /// Goes on by itself when the window of the plan that ran out is back, at the time it says.
-    pub fn wait_for_limit(&self, id: &str, mut p: Prompt, otherwise: &str) -> Res<()> {
+    pub fn wait_for_limit(&self, id: &str, p: Prompt, otherwise: &str) -> Res<()> {
         let t = self.db().task(id)?;
         let resets_at = match &t.decision {
             Some(Decision::Limit(spent)) => spent.limit.resets_at,
@@ -256,10 +254,7 @@ impl Engine {
         if t.status != Status::Limit || resets_at == 0 {
             return Err(Reason::RequestGone.into());
         }
-        if p.text.trim().is_empty() && self.unread(&t)?.is_none() {
-            p.text = otherwise.into();
-        }
-        self.send_at(id, p, resets_at + MARGIN)
+        self.send_at(id, self.written_or(&t, p, otherwise)?, resets_at + MARGIN)
     }
 }
 
@@ -269,6 +264,11 @@ pub(super) fn valid_mode(p: &str) -> Res<&str> {
         "default" | "acceptEdits" | "plan" => Ok(p),
         _ => Err(Reason::PermissionMode.into()),
     }
+}
+
+/// What names something of the person: short enough for the sidebar.
+pub(super) fn first_line(text: &str, most: usize) -> String {
+    ai::truncate_text(text.lines().next().unwrap_or_default().trim(), most)
 }
 
 /// A short, safe name for the branch: "Añadir envío" becomes "anadir-envio".
