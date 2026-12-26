@@ -19,7 +19,6 @@ use std::{
 
 mod agents;
 mod attached;
-mod building;
 mod chats;
 mod conversation;
 mod copies;
@@ -30,11 +29,11 @@ mod said;
 mod turns;
 mod watch;
 
-pub use agents::{AgentPage, FileEdit, ProjectPage, Suggestion, Talk};
+pub use agents::{AgentPage, FileEdit, Made, NewAgent, Stage, Suggestion, Talk};
 pub use attached::{Looked, look_at};
-pub use building::{Made, NewAgent, Stage};
 use conversation::Readers;
 pub use copies::Loss;
+pub use projects::ProjectPage;
 pub use pulls::{ProjectRepo, PullCheck, PullOffer};
 pub use said::Said;
 

@@ -2,12 +2,23 @@
 
 use super::{Engine, Event, chats::clean};
 use crate::{
+    claude::{self, Piece},
     common::{Reason, Res, lock},
     db::{Pinnable, Project},
     git,
 };
-use std::path::Path;
+use serde::Serialize;
+use std::path::{Path, PathBuf};
 use uuid::Uuid;
+
+/// What a project tells to whoever works in it, with an agent or without.
+#[derive(Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct ProjectPage {
+    pub pieces: Vec<Piece>,
+    /// The branch that the person has open.
+    pub branch: String,
+}
 
 impl Engine {
     /// One that was here before comes back with its name and its tasks.
@@ -51,6 +62,12 @@ impl Engine {
             (self.notify)(Event::Tasks);
         }
         Ok(())
+    }
+
+    pub fn project_page(&self, project: &str) -> Res<ProjectPage> {
+        let folder = PathBuf::from(self.db().project(project)?.path);
+        let branch = git::current_branch(&folder).unwrap_or_default();
+        Ok(ProjectPage { pieces: claude::of_project(&folder), branch })
     }
 
     pub fn pin(&self, what: Pinnable, id: &str, is_pinned: bool) -> Res<()> {

@@ -4,7 +4,7 @@ use super::{Engine, Event, Prompt, Said};
 use crate::{
     ai::{self, Ai},
     common::{Reason, Res, lock, now},
-    db::{Project, Status, Task, Turn},
+    db::{Project, SavedTask, Status, Task, Turn},
     git,
 };
 use serde_json::{Value, json};
@@ -91,6 +91,32 @@ impl Engine {
         self.dispatch();
         (self.notify)(Event::Tasks);
         self.db().task(&id)
+    }
+
+    pub fn save_task(&self, project: &str, p: &Prompt) -> Res<()> {
+        let text = p.text.trim();
+        if text.is_empty() {
+            return Err(Reason::PromptEmpty.into());
+        }
+        let name = ai::truncate_text(text.lines().next().unwrap_or(text).trim(), 60);
+        let db = self.db();
+        // Asked for again just as it was, it is the same one.
+        let is_same = |s: &SavedTask| {
+            s.instruction == text && s.project == project && s.ai == p.ai && s.agent == p.agent
+        };
+        if !db.saved_tasks()?.iter().any(is_same) {
+            db.save_task(&SavedTask {
+                id: Uuid::new_v4().to_string(),
+                name,
+                instruction: text.into(),
+                project: db.project(project)?.id,
+                ai: p.ai,
+                agent: p.agent.clone(),
+            })?;
+        }
+        drop(db);
+        (self.notify)(Event::Tasks);
+        Ok(())
     }
 
     /// The copy of a new task, and the branch that is only its own.
