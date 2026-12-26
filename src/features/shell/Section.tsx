@@ -3,6 +3,7 @@ import { ChevronDown } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { type SectionName, useApp } from '@lacrax/state/context';
 import { Fold } from '@lacrax/components/ui/Fold';
+import { classes } from '@lacrax/utils/classes';
 import styles from './Section.module.css';
 
 // A part of the sidebar that folds on its own. With only icons left there is no title to open it.
@@ -12,6 +13,7 @@ export function Section({
   count,
   waits,
   action,
+  none,
   children,
 }: {
   id: SectionName;
@@ -21,6 +23,8 @@ export function Section({
   // Something in it needs the person: folded, only its title can say so.
   waits: boolean;
   action?: ReactNode;
+  // What it says while there is nothing in it.
+  none?: string | false;
   children: ReactNode;
 }) {
   const app = useApp();
@@ -44,7 +48,10 @@ export function Section({
         </h2>
         {action}
       </div>
-      <Fold isOpen={isOpen}>{children}</Fold>
+      <Fold isOpen={isOpen}>
+        {children}
+        {none && <p className={classes(styles.none, 'muted unfolded-only')}>{none}</p>}
+      </Fold>
     </section>
   );
 }

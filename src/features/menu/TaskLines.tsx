@@ -1,13 +1,12 @@
 import { useT } from '@verbaly/react';
-import { CodeXml, Copy, FolderOpen, Repeat, Trash2, Undo2 } from 'lucide-react';
+import { CodeXml, Copy, Repeat, Trash2, Undo2 } from 'lucide-react';
 import { type OpenMenu, useApp } from '@lacrax/state/context';
 import { api, type Task } from '@lacrax/lib/api';
-import { emptyPrompt, isActive, isChat, isClosed } from '@lacrax/utils/tasks';
 import { editorName } from '@lacrax/utils/editors';
+import { emptyPrompt, isActive, isClosed } from '@lacrax/utils/tasks';
 import { Lines } from './Lines';
 import { useActions } from './useActions';
 
-// Of a chat too, which has no copy and no branch.
 export function TaskLines({
   task,
   menu,
@@ -23,36 +22,9 @@ export function TaskLines({
 }) {
   const app = useApp();
   const t = useT();
-  const { rename, pin } = useActions(menu);
+  const { rename } = useActions(menu);
   const { id, branch } = task;
   const isAtWork = isActive(task);
-  if (isChat(task))
-    return (
-      <Lines
-        close={close}
-        groups={[
-          [
-            rename(t`Change the title`),
-            pin(task.is_pinned),
-            {
-              icon: FolderOpen,
-              text: t`Open its folder`,
-              run: () => app.run(() => api.openFolder(id)),
-            },
-          ],
-          [
-            {
-              icon: Trash2,
-              text: t`Delete…`,
-              note: isAtWork ? t`Stop the chat first` : undefined,
-              isOff: isAtWork,
-              run: onDelete,
-              loses: true,
-            },
-          ],
-        ]}
-      />
-    );
   const editor = editorName(app.settings);
   // What it was asked for at the beginning, for whoever does it now.
   const save = async () => {

@@ -1,76 +1,23 @@
 import { useT } from '@verbaly/react';
 import { RotateCw, TriangleAlert } from 'lucide-react';
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
-import { flushSync } from 'react-dom';
+import { useRef } from 'react';
 import { useApp } from '@lacrax/state/context';
 import { Button } from '@lacrax/components/ui/Button';
 import { Popover } from '@lacrax/components/ui/Popover';
 import { api } from '@lacrax/lib/api';
 import { releasePage } from '@lacrax/utils/links';
-import { explain, type Problem, toProblem } from '@lacrax/utils/problems';
+import { explain } from '@lacrax/utils/problems';
+import { useUpdate } from './useUpdate';
 import styles from './UpdateButton.module.css';
-
-const EVERY = 6 * 60 * 60 * 1000;
-// What the frame of the logo takes to be drawn: `cover-draw` in cover.css
-const DRAWS_IN = 900;
-
-type Stage = 'none' | 'bringing' | 'ready' | 'retrying' | 'restarting' | Problem;
 
 // A newer Lacrax comes on its own, and is told once it is here. Not in orange: nobody waits for it.
 export function UpdateButton() {
   const app = useApp();
   const t = useT();
-  const { offerVersion } = app;
-  const enabled = app.settings.check_updates;
-  const [version, setVersion] = useState('');
-  const [stage, setStage] = useState<Stage>('none');
   const panel = useRef<HTMLDivElement>(null);
-
-  const bring = async () => {
-    try {
-      await api.downloadUpdate();
-      setStage('ready');
-    } catch (e) {
-      setStage(toProblem(e));
-    }
-  };
-  const onFound = useEffectEvent((found: string | null) => {
-    if (!found) return;
-    // An even newer one: what was ready no longer is.
-    if (found !== version || stage !== 'ready') setStage('bringing');
-    setVersion(found);
-    void bring();
-  });
-  useEffect(() => {
-    if (!enabled) return;
-    // Being offline is not something to complain about: it asks again later.
-    const look = () => void api.checkUpdate().then(onFound, () => undefined);
-    look();
-    const i = setInterval(look, EVERY);
-    return () => clearInterval(i);
-  }, [enabled]);
-
-  // The menu next to the clock offers it too.
-  const ready = enabled && stage === 'ready' ? version : '';
-  useEffect(() => offerVersion(ready), [offerVersion, ready]);
-
-  const retry = () => {
-    setStage('retrying');
-    void bring();
-  };
-  const restart = async () => {
-    setStage('restarting');
-    await new Promise((done) => setTimeout(done, DRAWS_IN));
-    try {
-      await api.installUpdate(app.selected?.id ?? '');
-    } catch (e) {
-      flushSync(() => setStage(toProblem(e)));
-      // The person asked for it, and the cover took its place: this is the answer.
-      panel.current?.showPopover?.();
-    }
-  };
-
-  if (!enabled || !version || stage === 'none' || stage === 'bringing') return null;
+  // The person asked for it, and the cover took its place: opening it again is the answer.
+  const { version, stage, retry, restart } = useUpdate(() => panel.current?.showPopover?.());
+  if (stage === 'none') return null;
   if (stage === 'restarting') return <UpdatingCover version={version} />;
   const problem = typeof stage === 'object' ? stage : null;
   return (
@@ -102,7 +49,7 @@ export function UpdateButton() {
         <Button
           variant="primary"
           disabled={stage === 'retrying'}
-          onClick={() => (stage === 'ready' ? void restart() : retry())}
+          onClick={stage === 'ready' ? restart : retry}
         >
           {stage === 'ready' ? t`Restart now` : t`Try again`}
         </Button>
