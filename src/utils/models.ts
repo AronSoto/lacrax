@@ -1,6 +1,6 @@
-import type { Ai, Model, Prompt } from '@lacrax/lib/api';
+import type { Ai, Model } from '@lacrax/lib/api';
 import type { T } from '@lacrax/lib/i18n';
-import { type AiInfo, aiNames, canWork } from './ais';
+import { type AiInfo, aiNames, aiOf, canWork } from './ais';
 
 // Until Claude Code tells its own. Codex chooses for itself when it is asked for none.
 const KNOWN: Record<Ai, Model[]> = {
@@ -78,11 +78,13 @@ export function effortOf(t: T, ai: AiInfo, model: string, effort: string): Effor
   return all.find((x) => x.id === effort) ?? all.find((x) => x.id === start) ?? all[0];
 }
 
+// By the name of its account. While the AI chooses for itself, its own name.
+export const modelNameOf = (t: T, ai: AiInfo, model: string) =>
+  modelOf(t, ai, model)?.name ?? (model || aiNames[ai.id]);
+
 // In a word, for where the model is already said. One that takes none has nothing to say.
-export function effortNameOf(t: T, ais: AiInfo[], by: Choice) {
-  const ai = ais.find((x) => x.id === by.ai);
-  return ai && effortOf(t, ai, by.model, by.effort)?.name;
-}
+export const effortNameOf = (t: T, ais: AiInfo[], by: Choice) =>
+  effortOf(t, aiOf(ais, by.ai), by.model, by.effort)?.name;
 
 // Another model may not take the effort of the one before.
 export const effortFor = (t: T, ai: AiInfo, model: string, effort: string) =>
@@ -108,10 +110,5 @@ export function firstChoice(t: T, ais: AiInfo[], settings: Choice): Choice {
 }
 
 // "Opus 5.6 Medium": the model and how hard it tries, by the names of its account.
-export function worksWith(t: T, ais: AiInfo[], by: Pick<Prompt, 'ai' | 'model' | 'effort'>) {
-  const ai = ais.find((x) => x.id === by.ai);
-  if (!ai) return aiNames[by.ai];
-  const model = modelsOf(t, ai).find((m) => m.id === by.model)?.name ?? by.model;
-  const effort = effortOf(t, ai, by.model, by.effort)?.name;
-  return [model || aiNames[by.ai], effort].filter(Boolean).join(' ');
-}
+export const worksWith = (t: T, ais: AiInfo[], by: Choice) =>
+  [modelNameOf(t, aiOf(ais, by.ai), by.model), effortNameOf(t, ais, by)].filter(Boolean).join(' ');

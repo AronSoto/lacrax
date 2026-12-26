@@ -9,7 +9,7 @@ import { useLeftOut } from '@lacrax/hooks/useLeftOut';
 import { useUsage } from '@lacrax/hooks/useUsage';
 import type { Prompt } from '@lacrax/lib/api';
 import { askedOf, crewOf } from '@lacrax/utils/agents';
-import { type AiInfo, aiNames, canWork } from '@lacrax/utils/ais';
+import { type AiInfo, aiNames, aiOf, canWork, offeredAis } from '@lacrax/utils/ais';
 import { moveFocus } from '@lacrax/utils/focus';
 import { choiceFor } from '@lacrax/utils/models';
 import { Face } from '@lacrax/components/who/Face';
@@ -27,9 +27,8 @@ export function WhoMenu({
   const t = useT();
   const { ais, settings } = app;
   const agent = app.agent(prompt.agent);
-  const own = ais.find((ai) => ai.id === prompt.ai) ?? ais[0]!;
+  const own = aiOf(ais, prompt.ai);
   const leavesOut = useLeftOut(prompt.agent)(own.id);
-  const offered = ais.filter((ai) => ai === own || canWork(ai));
   // An agent waits for the AI that does its tasks.
   const crew = ais.some(canWork) ? crewOf(app.agents) : [];
   const name = agent?.name ?? aiNames[own.id];
@@ -55,7 +54,7 @@ export function WhoMenu({
         };
         return (
           <>
-            {offered.map((ai) => (
+            {offeredAis(ais, own).map((ai) => (
               <AiLine
                 key={ai.id}
                 ai={ai}

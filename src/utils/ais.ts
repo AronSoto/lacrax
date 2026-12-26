@@ -34,6 +34,13 @@ export const isHere = ({ program, account }: AiInfo) => (program ? !program.erro
 // It can take a task right now.
 export const canWork = (ai: AiInfo) => isHere(ai) && ai.account?.signed_in !== false;
 
+// Each one is always there, also when it is not on this PC.
+export const aiOf = (ais: AiInfo[], id: Ai) => ais.find((ai) => ai.id === id) ?? ais[0]!;
+
+// Those to choose from. The one that is chosen stays, although it cannot work now.
+export const offeredAis = (ais: AiInfo[], own: AiInfo) =>
+  ais.filter((ai) => ai === own || canWork(ai));
+
 // Those the person has. With none, the first one says what is missing.
 export function ownAis(ais: AiInfo[]) {
   const here = ais.filter(isHere);

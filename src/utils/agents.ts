@@ -19,8 +19,20 @@ export const whoDoes = (
   task: Pick<Task, 'ai' | 'agent'>,
 ) => agent(task.agent)?.name || aiNames[task.ai];
 
+// Without those that were deleted, that are known only for what they did.
+export const hereOf = (agents: Agent[]) => agents.filter((a) => !a.is_gone);
+
 // Those that can be asked for something, in the order they were created.
-export const crewOf = (agents: Agent[]) => agents.filter((a) => !a.is_draft && !a.is_gone);
+export const crewOf = (agents: Agent[]) => hereOf(agents).filter((a) => !a.is_draft);
+
+// The agent that something is asked of, if it is still here.
+export function agentOf(
+  { agent }: { agent: (id: string) => Agent | undefined },
+  asked: Pick<Prompt, 'agent'>,
+) {
+  const found = agent(asked.agent);
+  return found?.is_gone ? undefined : found;
+}
 
 // Lacrax invites to build the first one, if there is an AI that can be it.
 export const invitesToAgents = (app: Pick<AppState, 'agents' | 'settings'> & { ais: AiInfo[] }) =>

@@ -5,6 +5,7 @@ import { Button } from '@lacrax/components/ui/Button';
 import { Choice } from '@lacrax/components/ui/Choice';
 import { Popover } from '@lacrax/components/ui/Popover';
 import type { Prompt } from '@lacrax/lib/api';
+import { agentOf } from '@lacrax/utils/agents';
 import { moveFocus } from '@lacrax/utils/focus';
 import { permissionModes } from '@lacrax/utils/tasks';
 import { OnlyHere, Usual } from './Usual';
@@ -29,8 +30,7 @@ export function PermissionMenu({
   const t = useT();
   const modes = permissionModes(t);
   const name = modes.find(([id]) => id === prompt.permissions)?.[1] ?? modes[0]![1];
-  const found = forAgent ? undefined : app.agent(prompt.agent);
-  const agent = found?.is_gone ? undefined : found;
+  const agent = forAgent ? undefined : agentOf(app, prompt);
   return (
     <Popover
       name={t`Permissions`}

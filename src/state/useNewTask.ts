@@ -1,7 +1,8 @@
 import { useT } from '@verbaly/react';
 import { addToDraft } from '@lacrax/hooks/useDraft';
 import type { Agent, Prompt, SavedTask } from '@lacrax/lib/api';
-import { askedOf, crewOf } from '@lacrax/utils/agents';
+import { agentOf, askedOf, crewOf } from '@lacrax/utils/agents';
+import { aiOf } from '@lacrax/utils/ais';
 import { choiceFor, firstChoice } from '@lacrax/utils/models';
 import { emptyPrompt } from '@lacrax/utils/tasks';
 import { useApp } from './context';
@@ -50,11 +51,10 @@ export function useSaved() {
   const possible = usePossible();
   return (draft: NewTask, saved: SavedTask): NewTask => {
     const next = { prompt: { ...draft.prompt, text: saved.instruction }, project: saved.project };
-    const agent = app.agent(saved.agent);
-    if (agent && !agent.is_gone) return possible(askedOf(t, app.ais, next, agent));
+    const agent = agentOf(app, saved);
+    if (agent) return possible(askedOf(t, app.ais, next, agent));
     const { permissions } = app.settings;
-    const ai = app.ais.find((x) => x.id === saved.ai) ?? app.ais[0]!;
-    const choice = choiceFor(t, ai, app.settings);
+    const choice = choiceFor(t, aiOf(app.ais, saved.ai), app.settings);
     return { ...next, prompt: { ...next.prompt, ...choice, permissions, agent: '' } };
   };
 }
