@@ -119,14 +119,13 @@ export function NewAgent() {
           <div ref={box} className="panel">
             <Composer
               tall
-              only="files"
               folder={t`Only its README, its instructions and the names of its files`}
               prompt={prompt}
               onChange={(next) => write({ ...draft, prompt: next })}
               send={build}
               label={t`What you want it for`}
               placeholder={t`To answer the questions of customers with what our documentation says`}
-              place={<BuiltBy prompt={prompt} choose={builder.choose} />}
+              tools={<BuiltBy prompt={prompt} choose={builder.choose} />}
               after={
                 <Button variant="primary" disabled={!canBuild} onClick={build}>
                   {t`Build the agent`}
