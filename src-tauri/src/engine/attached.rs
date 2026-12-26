@@ -29,7 +29,7 @@ pub struct Looked {
     pub attached: Vec<Attached>,
 }
 
-fn unreadable(path: &Path) -> impl Fn(io::Error) -> crate::common::Problem {
+pub(super) fn unreadable(path: &Path) -> impl Fn(io::Error) -> crate::common::Problem {
     move |e| Reason::FileUnreadable.with(format!("{}: {e}", path.display()))
 }
 
@@ -137,9 +137,7 @@ impl Engine {
             instruction: text.into(),
             images: images.len() as u32,
             attached,
-            pid: 0,
-            started_at: 0,
-            closed: false,
+            ..Default::default()
         })
     }
 

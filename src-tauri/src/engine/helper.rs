@@ -16,7 +16,7 @@ pub(super) fn helpers_in_use(home: &Path, db: &Db) -> Option<String> {
     // The one of Codex is open from beginning to end, and Windows does not delete what is open.
     let of_claude = |t: &&Task| t.status != Status::Queued && t.ai == Ai::Claude;
     for t in db.open_tasks().ok()?.iter().filter(of_claude) {
-        let turn = db.turns(&t.id).ok()?.pop()?;
+        let turn = db.last_turn(&t.id).ok()??;
         let file = Run::of(home, &turn.id).settings();
         settings.push_str(&fs::read_to_string(file).ok()?);
     }

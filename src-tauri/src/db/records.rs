@@ -1,5 +1,6 @@
 //! What the history keeps, as the rest of Lacrax and the window see it.
 
+use super::Decision;
 use crate::{
     ai::{Ai, Doing},
     common::Problem,
@@ -28,10 +29,11 @@ pub enum Pinnable {
     Task,
 }
 
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "lowercase")]
 pub enum Status {
+    #[default]
     Queued,
     Running,
     Permission,
@@ -58,7 +60,7 @@ impl Status {
     }
 }
 
-#[derive(Serialize, Clone, Debug)]
+#[derive(Serialize, Clone, Debug, Default)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Task {
     pub id: String,
@@ -70,7 +72,7 @@ pub struct Task {
     pub status: Status,
     /// What the person is asked for, depending on the status.
     #[cfg_attr(test, ts(type = "Decision | null"))]
-    pub decision: serde_json::Value,
+    pub decision: Option<Decision>,
     pub branch: String,
     pub folder: String,
     pub base: String,
@@ -222,7 +224,7 @@ pub struct Attached {
     pub is_folder: bool,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Default)]
 pub struct Turn {
     pub id: String,
     pub instruction: String,

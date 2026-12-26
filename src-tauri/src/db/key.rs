@@ -1,6 +1,11 @@
 //! What the history keeps by its name, besides its tables.
 
-use crate::ai::Ai;
+use super::{Db, Settings};
+use crate::{
+    ai::Ai,
+    common::{Reason, Res},
+};
+use serde::{Serialize, de::DeserializeOwned};
 
 #[derive(Clone, Copy, Debug)]
 pub enum Key {
@@ -23,7 +28,7 @@ pub enum Key {
 
 impl Key {
     /// As it is written there. Claude, which was alone, has the plain names.
-    pub(super) fn name(self) -> &'static str {
+    fn name(self) -> &'static str {
         match self {
             Self::Settings => "settings",
             Self::Window => "window",
@@ -38,6 +43,23 @@ impl Key {
             Self::Limits(Ai::Codex) => "codex_limits",
             Self::Session(Ai::Codex) => "codex_session",
         }
+    }
+}
+
+impl Db {
+    pub fn data<T: DeserializeOwned>(&self, key: Key) -> Option<T> {
+        let ask = "select value from data where name = ?1";
+        let value: String = self.one(ask, [key.name()], |r| r.get("value")).ok()??;
+        serde_json::from_str(&value).ok()
+    }
+
+    pub fn set_data(&self, key: Key, value: &impl Serialize) -> Res<()> {
+        let t = serde_json::to_string(value).map_err(|x| Reason::HistoryError.with(x))?;
+        self.change("insert or replace into data values (?1, ?2)", [key.name(), &t])
+    }
+
+    pub fn settings(&self) -> Settings {
+        self.data(Key::Settings).unwrap_or_default()
     }
 }
 

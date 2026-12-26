@@ -1,8 +1,8 @@
 //! Conversations with no project, what each one is called and how one goes away for good.
 
-use super::{Engine, Event};
+use super::{Engine, copies::throw};
 use crate::{
-    ai::{self, CHAT, RULES},
+    ai,
     common::{Reason, Res},
     db::Task,
 };
@@ -10,16 +10,10 @@ use std::{
     fs,
     path::{Path, PathBuf},
 };
-use uuid::Uuid;
 
 const LONGEST: usize = 90;
 /// To name a conversation, how it begins is enough.
 const ENOUGH: usize = 2000;
-
-/// What whoever does it is told, before anything else.
-pub(super) fn rules_of(t: &Task) -> &'static str {
-    if t.is_chat() { CHAT } else { RULES }
-}
 
 pub(super) fn clean(title: &str) -> String {
     let words = title.split_whitespace().collect::<Vec<_>>().join(" ");
@@ -53,7 +47,7 @@ impl Engine {
             };
             let title = if title.is_empty() { &t.title } else { &title };
             if self.db().name_task(id, title)? {
-                (self.notify)(Event::Tasks);
+                self.tasks_changed();
             }
             Ok(())
         });
@@ -63,21 +57,20 @@ impl Engine {
         let title = clean(title);
         if !title.is_empty() {
             self.db().rename_task(id, &title)?;
-            (self.notify)(Event::Tasks);
+            self.tasks_changed();
         }
         Ok(())
     }
 
     /// All that Lacrax keeps of a conversation. A branch with work in it is of the person.
     pub fn delete(&self, id: &str) -> Res<()> {
-        let failed = |e: String| Reason::TaskNotDeleted.with(e);
-        let gone = self.gone().map_err(|e| failed(e.to_string()))?;
+        let gone = self.gone().map_err(|e| Reason::TaskNotDeleted.with(e))?;
         let is_ready = |t: &Task| t.status.is_closed() || (t.is_chat() && !t.status.is_open());
         // Of a task that is not closed, part of the work may be only in its copy.
         if !is_ready(&self.db().task(id)?) {
             return Err(Reason::TaskOpen.into());
         }
-        self.release(id, &gone).map_err(failed)?;
+        self.release(id, &gone).map_err(|e| Reason::TaskNotDeleted.with(e))?;
         {
             let _copies = self.lock_copies();
             let _step = self.lock_step();
@@ -89,26 +82,18 @@ impl Engine {
             let turns = self.db().turns(id)?;
             // First what is on disk: if Lacrax closes right here, it can be deleted again.
             if t.is_chat() {
-                throw(Path::new(&t.folder), &gone).map_err(|e| failed(e.to_string()))?;
+                throw(Path::new(&t.folder), &gone)?;
             }
             for turn in &turns {
-                throw(self.run(&turn.id).folder(), &gone).map_err(|e| failed(e.to_string()))?;
+                throw(self.run(&turn.id).folder(), &gone)?;
             }
             let _ = fs::remove_dir_all(self.crew_folder(id));
             self.db().delete_task(id)?;
             self.readers().tasks.remove(id);
         }
-        (self.notify)(Event::Tasks);
-        (self.notify)(Event::Settled(id.into()));
+        self.tasks_changed();
+        self.settled(id);
         self.empty(&gone);
         Ok(())
     }
-}
-
-/// Out of its place at once, whatever it takes to delete it.
-pub(super) fn throw(folder: &Path, gone: &Path) -> std::io::Result<()> {
-    if !folder.exists() {
-        return Ok(());
-    }
-    fs::rename(folder, gone.join(Uuid::new_v4().to_string()))
 }

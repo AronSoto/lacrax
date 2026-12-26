@@ -1,13 +1,12 @@
-//! What the person asks for: a new task, one more message, or to go on.
+//! What the person asks for: a new task, one more message, to go on, or to keep it for later.
 
-use super::{Engine, Event, Prompt, Said};
+use super::{Engine, Prompt, Said};
 use crate::{
     ai::{self, Ai},
     common::{Reason, Res, lock, now},
-    db::{Project, Status, Task, Turn},
+    db::{Decision, Project, SavedTask, Status, Task, Turn},
     git,
 };
-use serde_json::{Value, json};
 use std::{
     fs,
     path::{Path, PathBuf},
@@ -28,10 +27,7 @@ struct Place {
 
 impl Engine {
     pub fn create(&self, project: &str, p: Prompt) -> Res<Task> {
-        let text = p.text.trim();
-        if text.is_empty() {
-            return Err(Reason::PromptEmpty.into());
-        }
+        let text = p.words()?;
         // Without one it is a chat.
         let proj = if project.is_empty() { None } else { Some(self.db().project(project)?) };
         // First of all: one that cannot do it leaves nothing half made.
@@ -40,7 +36,7 @@ impl Engine {
         let creating = lock(&self.creating);
         // Again: somebody may have just taken it out, and nobody would see what works in it.
         let proj = proj.map(|p| self.db().project(&p.id)).transpose()?;
-        let title = ai::truncate_text(text.lines().next().unwrap_or(text).trim(), 90);
+        let title = first_line(text, 90);
         let id = Uuid::new_v4().to_string();
         let place = match &proj {
             Some(proj) => self.new_copy(proj, &title)?,
@@ -50,35 +46,19 @@ impl Engine {
             id: id.clone(),
             project: proj.map(|p| p.id).unwrap_or_default(),
             title,
-            is_named: false,
             status: Status::Queued,
-            decision: Value::Null,
             branch: place.branch,
             folder: place.folder.to_string_lossy().into_owned(),
             base: place.base,
             session: Uuid::new_v4().to_string(),
-            session_started: false,
             ai: p.ai,
             agent: p.agent.clone(),
             model: p.model.clone(),
-            actual_model: String::new(),
             effort: p.effort.clone(),
             permissions: valid_mode(&p.permissions)?.into(),
-            tokens: 0,
-            files: 0,
-            added: 0,
-            removed: 0,
             created_at: now(),
-            since: now(),
-            is_seen: false,
-            is_pinned: false,
-            starts_at: 0,
             started_from: place.started_from,
-            merged_into: String::new(),
-            discarded: false,
-            pull_request: String::new(),
-            uploaded: String::new(),
-            doing: None,
+            ..Default::default()
         };
         {
             // Together: the watcher never sees a task without its instruction.
@@ -89,8 +69,31 @@ impl Engine {
         }
         drop(creating);
         self.dispatch();
-        (self.notify)(Event::Tasks);
+        self.tasks_changed();
         self.db().task(&id)
+    }
+
+    pub fn save_task(&self, project: &str, p: &Prompt) -> Res<()> {
+        let text = p.words()?;
+        let name = first_line(text, 60);
+        let db = self.db();
+        // Asked for again just as it was, it is the same one.
+        let is_same = |s: &SavedTask| {
+            s.instruction == text && s.project == project && s.ai == p.ai && s.agent == p.agent
+        };
+        if !db.saved_tasks()?.iter().any(is_same) {
+            db.save_task(&SavedTask {
+                id: Uuid::new_v4().to_string(),
+                name,
+                instruction: text.into(),
+                project: db.project(project)?.id,
+                ai: p.ai,
+                agent: p.agent.clone(),
+            })?;
+        }
+        drop(db);
+        self.tasks_changed();
+        Ok(())
     }
 
     /// The copy of a new task, and the branch that is only its own.
@@ -174,7 +177,7 @@ impl Engine {
                 None => db.create_turn(id, &turn)?,
             }
             db.set_start(id, starts_at)?;
-            db.set_status(id, Status::Queued, &Value::Null)?;
+            db.set_status(id, Status::Queued, None)?;
             // Whatever it does now is not there yet.
             db.set_merged(id, "")?;
         }
@@ -183,19 +186,23 @@ impl Engine {
             None => self.forget_unsaid(&last),
         }
         self.dispatch_now();
-        (self.notify)(Event::Tasks);
-        (self.notify)(Event::Settled(id.into()));
-        (self.notify)(Event::Conversation(id.into()));
+        self.tasks_changed();
+        self.settled(id);
+        self.conversation_changed(id);
         Ok(())
     }
 
-    /// If the person wrote nothing the agent reads `otherwise`, which comes in their language.
-    pub fn resume(&self, id: &str, mut p: Prompt, otherwise: &str) -> Res<()> {
+    pub fn resume(&self, id: &str, p: Prompt, otherwise: &str) -> Res<()> {
         let t = self.db().task(id)?;
-        if p.text.trim().is_empty() && self.unread(&t)?.is_none() {
+        self.send(id, self.written_or(&t, p, otherwise)?)
+    }
+
+    /// If the person wrote nothing the agent reads `otherwise`, which comes in their language.
+    fn written_or(&self, t: &Task, mut p: Prompt, otherwise: &str) -> Res<Prompt> {
+        if p.text.trim().is_empty() && self.unread(t)?.is_none() {
             p.text = otherwise.into();
         }
-        self.send(id, p)
+        Ok(p)
     }
 
     /// The last message, if nobody read it: its agent never opened, or failed before anything else.
@@ -211,11 +218,12 @@ impl Engine {
     /// The person signed in again: what could not get through goes on its way.
     pub(super) fn retry_signed_out(&self, ai: Ai) {
         self.guard("sending again after signing in", || {
-            let reason = json!(ai.signed_out());
             let tasks = self.db().tasks()?;
-            let waits = |t: &&Task| {
-                t.ai == ai && t.status == Status::Stopped && t.decision["reason"] == reason
+            let is_signed_out = |t: &Task| {
+                matches!(&t.decision, Some(Decision::Problem(p)) if p.reason == ai.signed_out())
             };
+            let waits =
+                |t: &&Task| t.ai == ai && t.status == Status::Stopped && is_signed_out(t);
             for t in tasks.iter().filter(waits) {
                 // One that cannot go does not keep the others waiting.
                 self.guard("sending again after signing in", || {
@@ -237,16 +245,16 @@ impl Engine {
     }
 
     /// Goes on by itself when the window of the plan that ran out is back, at the time it says.
-    pub fn wait_for_limit(&self, id: &str, mut p: Prompt, otherwise: &str) -> Res<()> {
+    pub fn wait_for_limit(&self, id: &str, p: Prompt, otherwise: &str) -> Res<()> {
         let t = self.db().task(id)?;
-        let resets_at = t.decision["limit"]["resets_at"].as_i64().unwrap_or(0);
+        let resets_at = match &t.decision {
+            Some(Decision::Limit(spent)) => spent.limit.resets_at,
+            _ => 0,
+        };
         if t.status != Status::Limit || resets_at == 0 {
             return Err(Reason::RequestGone.into());
         }
-        if p.text.trim().is_empty() && self.unread(&t)?.is_none() {
-            p.text = otherwise.into();
-        }
-        self.send_at(id, p, resets_at + MARGIN)
+        self.send_at(id, self.written_or(&t, p, otherwise)?, resets_at + MARGIN)
     }
 }
 
@@ -256,6 +264,11 @@ pub(super) fn valid_mode(p: &str) -> Res<&str> {
         "default" | "acceptEdits" | "plan" => Ok(p),
         _ => Err(Reason::PermissionMode.into()),
     }
+}
+
+/// What names something of the person: short enough for the sidebar.
+pub(super) fn first_line(text: &str, most: usize) -> String {
+    ai::truncate_text(text.lines().next().unwrap_or_default().trim(), most)
 }
 
 /// A short, safe name for the branch: "Añadir envío" becomes "anadir-envio".

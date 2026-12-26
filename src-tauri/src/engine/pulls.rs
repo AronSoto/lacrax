@@ -1,6 +1,6 @@
 //! Publishes the work of a closed task on GitHub, only when the person asks: nothing else leaves.
 
-use super::{Engine, Event};
+use super::Engine;
 use crate::{
     ai::MessageKind,
     common::{Reason, Res, lock},
@@ -148,7 +148,7 @@ impl Engine {
             let before = db.task(id)?.uploaded;
             db.set_pull(id, url, uploaded.unwrap_or(&before))?;
         }
-        (self.notify)(Event::Tasks);
+        self.tasks_changed();
         Ok(())
     }
 

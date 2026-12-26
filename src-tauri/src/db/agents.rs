@@ -1,40 +1,42 @@
-//! The agents of the person, what they asked of each one, and the tasks they keep to repeat.
+//! The agents of the person, and what they asked of each one.
 
-use super::{Agent, AgentTurn, Db, Proposal, SavedTask, db_error};
+use super::{Agent, AgentTurn, Db, Proposal, ai, from_json};
 use crate::{
     ai::Ai,
     common::{Problem, Res},
 };
-use rusqlite::{OptionalExtension, Params, Row, params};
+use rusqlite::{Row, params};
 use serde_json::{Value, json};
 
-const AGENT_COLUMNS: &str = "id, name, job, about, face, model, effort, permissions, is_draft, is_gone, approved, hooks_off, proposal, problem, ai, is_named, is_pinned, \
-(select ai from agent_turns where agent = agents.id and closed = 0 limit 1)";
+const AGENTS: &str = "select id, name, job, about, is_named, face, ai, model, effort, permissions, is_draft, is_gone, is_pinned, approved, hooks_off, proposal, problem, \
+(select ai from agent_turns where agent = agents.id and closed = 0 limit 1) as builder from agents";
+
+const AGENT_TURNS: &str = "select id, agent, ai, instruction, answer, pid, started_at, closed, asked_at, images, attached, made from agent_turns";
 
 fn read_agent(r: &Row) -> rusqlite::Result<Agent> {
-    let json = |i: usize| -> rusqlite::Result<String> { r.get(i) };
-    let proposal: Option<Proposal> = serde_json::from_str(&json(12)?).unwrap_or_default();
-    let problem: Option<Problem> = serde_json::from_str(&json(13)?).unwrap_or_default();
-    let is_draft: bool = r.get(8)?;
-    let builder = r.get::<_, Option<String>>(17)?.map(|ai| Ai::from_text(&ai).unwrap_or_default());
+    let proposal: Option<Proposal> = from_json(r, "proposal")?;
+    let problem: Option<Problem> = from_json(r, "problem")?;
+    let is_draft: bool = r.get("is_draft")?;
+    let builder: Option<String> = r.get("builder")?;
+    let builder = builder.map(|ai| Ai::from_text(&ai).unwrap_or_default());
     let mut agent = Agent {
-        id: r.get(0)?,
-        name: r.get(1)?,
-        job: r.get(2)?,
-        about: r.get(3)?,
-        is_named: r.get(15)?,
-        face: r.get(4)?,
-        ai: Ai::from_text(&json(14)?).unwrap_or_default(),
-        model: r.get(5)?,
-        effort: r.get(6)?,
-        permissions: r.get(7)?,
+        id: r.get("id")?,
+        name: r.get("name")?,
+        job: r.get("job")?,
+        about: r.get("about")?,
+        is_named: r.get("is_named")?,
+        face: r.get("face")?,
+        ai: ai(r)?,
+        model: r.get("model")?,
+        effort: r.get("effort")?,
+        permissions: r.get("permissions")?,
         is_draft,
-        is_gone: r.get(9)?,
+        is_gone: r.get("is_gone")?,
         is_waiting: builder.is_none() && (is_draft || proposal.is_some() || problem.is_some()),
-        is_pinned: r.get(16)?,
+        is_pinned: r.get("is_pinned")?,
         builder,
-        approved: r.get(10)?,
-        hooks_off: serde_json::from_str(&json(11)?).unwrap_or_default(),
+        approved: r.get("approved")?,
+        hooks_off: from_json(r, "hooks_off")?,
         proposal,
         problem,
     };
@@ -48,36 +50,29 @@ fn read_agent(r: &Row) -> rusqlite::Result<Agent> {
 
 fn read_agent_turn(r: &Row) -> rusqlite::Result<AgentTurn> {
     Ok(AgentTurn {
-        id: r.get(0)?,
-        agent: r.get(1)?,
-        ai: Ai::from_text(&r.get::<_, String>(2)?).unwrap_or_default(),
-        instruction: r.get(3)?,
-        answer: r.get(4)?,
-        pid: r.get(5)?,
-        started_at: r.get::<_, i64>(6)? as u64,
-        closed: r.get(7)?,
-        asked_at: r.get(8)?,
-        images: r.get(9)?,
-        attached: serde_json::from_str(&r.get::<_, String>(10)?).unwrap_or_default(),
-        made: serde_json::from_str(&r.get::<_, String>(11)?).unwrap_or_default(),
+        id: r.get("id")?,
+        agent: r.get("agent")?,
+        ai: ai(r)?,
+        instruction: r.get("instruction")?,
+        answer: r.get("answer")?,
+        pid: r.get("pid")?,
+        started_at: r.get::<_, i64>("started_at")? as u64,
+        closed: r.get("closed")?,
+        asked_at: r.get("asked_at")?,
+        images: r.get("images")?,
+        attached: from_json(r, "attached")?,
+        made: from_json(r, "made")?,
     })
 }
 
 impl Db {
-    fn change(&self, sql: &str, values: impl Params) -> Res<()> {
-        self.0.execute(sql, values).map_err(db_error).map(drop)
-    }
-
     /// Also those that are gone: the tasks they did still have their face.
     pub fn agents(&self) -> Res<Vec<Agent>> {
-        let ask = format!("select {AGENT_COLUMNS} from agents order by created_at, rowid");
-        let mut q = self.0.prepare_cached(&ask).map_err(db_error)?;
-        q.query_map([], read_agent).map_err(db_error)?.collect::<Result<_, _>>().map_err(db_error)
+        self.all(&format!("{AGENTS} order by created_at, rowid"), [], read_agent)
     }
 
     pub fn agent(&self, id: &str) -> Res<Option<Agent>> {
-        let ask = format!("select {AGENT_COLUMNS} from agents where id = ?1");
-        self.0.query_row(&ask, [id], read_agent).optional().map_err(db_error)
+        self.one(&format!("{AGENTS} where id = ?1"), [id], read_agent)
     }
 
     pub fn create_agent(&self, a: &Agent, now: i64) -> Res<()> {
@@ -163,22 +158,13 @@ impl Db {
     }
 
     pub fn agent_turns(&self, agent: &str) -> Res<Vec<AgentTurn>> {
-        self.read_agent_turns("agent = ?1", [agent])
+        let ask = format!("{AGENT_TURNS} where agent = ?1 order by n");
+        self.all(&ask, [agent], read_agent_turn)
     }
 
     /// Those that an AI is answering, or was when Lacrax closed.
     pub fn open_agent_turns(&self) -> Res<Vec<AgentTurn>> {
-        self.read_agent_turns("closed = 0", [])
-    }
-
-    fn read_agent_turns(&self, which: &str, values: impl Params) -> Res<Vec<AgentTurn>> {
-        let columns = "id, agent, ai, instruction, answer, pid, started_at, closed, asked_at, images, attached, made";
-        let ask = format!("select {columns} from agent_turns where {which} order by n");
-        let mut q = self.0.prepare_cached(&ask).map_err(db_error)?;
-        q.query_map(values, read_agent_turn)
-            .map_err(db_error)?
-            .collect::<Result<_, _>>()
-            .map_err(db_error)
+        self.all(&format!("{AGENT_TURNS} where closed = 0 order by n"), [], read_agent_turn)
     }
 
     pub fn create_agent_turn(&self, t: &AgentTurn) -> Res<()> {
@@ -193,43 +179,5 @@ impl Db {
             "update agent_turns set closed = 1, answer = ?2, made = ?3 where id = ?1",
             [id, answer, &made.to_string()],
         )
-    }
-
-    pub fn saved_tasks(&self) -> Res<Vec<SavedTask>> {
-        let ask = "select id, name, instruction, project, ai, agent from saved order by rowid";
-        let mut q = self.0.prepare(ask).map_err(db_error)?;
-        let read = |r: &Row| {
-            Ok(SavedTask {
-                id: r.get(0)?,
-                name: r.get(1)?,
-                instruction: r.get(2)?,
-                project: r.get(3)?,
-                ai: Ai::from_text(&r.get::<_, String>(4)?).unwrap_or_default(),
-                agent: r.get(5)?,
-            })
-        };
-        q.query_map([], read).map_err(db_error)?.collect::<Result<_, _>>().map_err(db_error)
-    }
-
-    pub fn save_task(&self, s: &SavedTask) -> Res<()> {
-        self.change(
-            "insert into saved (id, name, instruction, project, ai, agent) values (?1, ?2, ?3, ?4, ?5, ?6)",
-            [&s.id, &s.name, &s.instruction, &s.project, s.ai.as_str(), &s.agent],
-        )
-    }
-
-    pub fn forget_saved(&self, id: &str) -> Res<()> {
-        self.change("delete from saved where id = ?1", [id])
-    }
-
-    /// The agent of a task as it was when it was asked: what changed later is not for it.
-    pub fn plugin_of(&self, task: &str) -> Res<String> {
-        self.0
-            .query_row("select plugin from tasks where id = ?1", [task], |r| r.get(0))
-            .map_err(db_error)
-    }
-
-    pub fn set_plugin(&self, task: &str, plugin: &str) -> Res<()> {
-        self.change("update tasks set plugin = ?2 where id = ?1", [task, plugin])
     }
 }

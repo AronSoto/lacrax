@@ -1,12 +1,11 @@
 //! Creates tasks, watches their processes and decides their status. Knows nothing of the window.
 
 use crate::{
-    ai::{self, Account, Ai, Limit, Run, permissions},
+    ai::{self, Ai, Run, permissions},
     common::{Log, Problem, Reason, Res, lock},
-    db::{Agent, Attached, Db, Key, Project, SavedTask, Settings, Status, Task, Turn},
+    db::{Agent, Attached, Db, Decision, Key, Project, SavedTask, Settings, Status, Task, Turn},
 };
 use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
 use std::{
     fs,
     panic::{AssertUnwindSafe, catch_unwind},
@@ -17,9 +16,9 @@ use std::{
     },
 };
 
+mod accounts;
 mod agents;
 mod attached;
-mod building;
 mod chats;
 mod conversation;
 mod copies;
@@ -30,11 +29,13 @@ mod said;
 mod turns;
 mod watch;
 
-pub use agents::{AgentPage, FileEdit, ProjectPage, Suggestion, Talk};
+pub use crate::db::{Review, SpentLimit};
+pub use accounts::AiAccount;
+pub use agents::{AgentPage, FileEdit, Made, NewAgent, Stage, Suggestion, Talk};
 pub use attached::{Looked, look_at};
-pub use building::{Made, NewAgent, Stage};
 use conversation::Readers;
 pub use copies::Loss;
+pub use projects::ProjectPage;
 pub use pulls::{ProjectRepo, PullCheck, PullOffer};
 pub use said::Said;
 
@@ -42,7 +43,7 @@ pub use said::Said;
 pub enum Event {
     /// The task list or something in it changed.
     Tasks,
-    /// There is something new in this task's conversation.
+    /// There is something new in this conversation: of a task, or of an agent being built.
     Conversation(String),
     /// Whose account an AI works with, or what is left of its plan.
     Account,
@@ -64,21 +65,7 @@ pub struct Notice {
     pub ai: Ai,
     pub status: Status,
     #[cfg_attr(test, ts(type = "Decision | null"))]
-    pub decision: Value,
-}
-
-/// The window of the plan that ran out, and when it is back.
-#[derive(Serialize)]
-#[cfg_attr(test, derive(ts_rs::TS))]
-pub struct SpentLimit {
-    pub limit: Limit,
-}
-
-/// What a finished task shows until the person closes it.
-#[derive(Serialize)]
-#[cfg_attr(test, derive(ts_rs::TS))]
-pub struct Review {
-    pub summary: String,
+    pub decision: Option<Decision>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -105,6 +92,14 @@ pub struct Prompt {
     pub permissions: String,
 }
 
+impl Prompt {
+    /// What the person wrote. With nothing in it, there is nothing to ask for.
+    fn words(&self) -> Res<&str> {
+        let text = self.text.trim();
+        if text.is_empty() { Err(Reason::PromptEmpty.into()) } else { Ok(text) }
+    }
+}
+
 #[derive(Serialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 pub struct AppState {
@@ -121,15 +116,6 @@ pub struct AppState {
     /// The task that was open when an update closed the window.
     pub reopen: Option<String>,
     pub version: &'static str,
-}
-
-/// As each AI last said it.
-#[derive(Serialize)]
-#[cfg_attr(test, derive(ts_rs::TS))]
-pub struct AiAccount {
-    pub ai: Ai,
-    pub account: Option<Account>,
-    pub limits: Vec<Limit>,
 }
 
 /// What a version brings: for the first time it opens.
@@ -215,43 +201,6 @@ impl Engine {
         })
     }
 
-    /// Asks an AI for the account, its models and what is left of the plan.
-    pub fn refresh_account(&self, ai: Ai) -> Res<()> {
-        let (mut account, limits) = ai.account(&self.program(ai)?, &self.home)?;
-        let is_back = {
-            let db = self.db();
-            let session: Session = db.data(Key::Session(ai)).unwrap_or_default();
-            // One that ended still says whose it is. What is used of its plan proves it is back.
-            account.signed_in &= session != Session::Ended || !limits.is_empty();
-            let is_back = session != Session::Open && account.signed_in;
-            if is_back {
-                db.set_data(Key::Session(ai), &Session::Open)?;
-            }
-            db.set_data(Key::Account(ai), &account)?;
-            db.set_data(Key::Limits(ai), &limits)?;
-            is_back
-        };
-        (self.notify)(Event::Account);
-        if is_back {
-            self.retry_signed_out(ai);
-        }
-        Ok(())
-    }
-
-    pub fn update_program(&self, ai: Ai) -> Res<()> {
-        ai.update(&self.program(ai)?, &self.home)
-    }
-
-    /// Its program does it, in a window of its own: Lacrax finds out when the person comes back.
-    pub fn sign_in(&self, ai: Ai) -> Res<()> {
-        ai.sign_in(&self.program(ai)?)?;
-        let db = self.db();
-        if db.data(Key::Session(ai)) == Some(Session::Ended) {
-            db.set_data(Key::Session(ai), &Session::Opening)?;
-        }
-        Ok(())
-    }
-
     pub fn load_state(&self) -> Res<AppState> {
         let mut tasks = self.db().tasks()?;
         for t in tasks.iter_mut().filter(|t| t.status == Status::Running) {
@@ -293,17 +242,22 @@ impl Engine {
     ) -> Res<()> {
         let _step = self.lock_step();
         let t = self.db().task(id)?;
-        if t.status != Status::Permission || t.decision["id"] != request {
-            return Err(Reason::RequestGone.into());
-        }
+        let asked = match &t.decision {
+            Some(Decision::Permission(asked))
+                if t.status == Status::Permission && asked.id == request =>
+            {
+                asked
+            }
+            _ => return Err(Reason::RequestGone.into()),
+        };
         let turn = self.last_turn(id)?;
         permissions::answer(&self.run(&turn.id), request, allow, message)?;
-        if let (true, true, Some(c)) = (allow, always, t.decision["command"].as_str()) {
-            self.db().allow(&t.project, c)?;
+        if let (true, true, Some(command)) = (allow, always, &asked.command) {
+            self.db().allow(&t.project, command)?;
         }
-        self.db().set_status(id, Status::Running, &Value::Null)?;
-        (self.notify)(Event::Tasks);
-        (self.notify)(Event::Settled(id.into()));
+        self.db().set_status(id, Status::Running, None)?;
+        self.tasks_changed();
+        self.settled(id);
         Ok(())
     }
 
@@ -311,7 +265,7 @@ impl Engine {
     pub fn see(&self, id: &str) -> Res<()> {
         let is_new = self.db().see(id)?;
         if is_new {
-            (self.notify)(Event::Tasks);
+            self.tasks_changed();
         }
         Ok(())
     }
@@ -352,6 +306,22 @@ impl Engine {
         self.log.last(most)
     }
 
+    fn tasks_changed(&self) {
+        (self.notify)(Event::Tasks);
+    }
+
+    fn conversation_changed(&self, id: &str) {
+        (self.notify)(Event::Conversation(id.into()));
+    }
+
+    fn account_changed(&self) {
+        (self.notify)(Event::Account);
+    }
+
+    fn settled(&self, task: &str) {
+        (self.notify)(Event::Settled(task.into()));
+    }
+
     fn is_leaving(&self) -> bool {
         self.leaving.load(Ordering::Relaxed)
     }
@@ -363,11 +333,12 @@ impl Engine {
         }
         let turn = self.last_turn(id)?;
         ai::stop(turn.pid, turn.started_at);
-        self.finish_turn(&t, &turn, Status::Stopped, json!(Problem::from(Reason::StoppedByPerson)))
+        let stopped = Decision::Problem(Reason::StoppedByPerson.into());
+        self.finish_turn(&t, &turn, Status::Stopped, stopped)
     }
 
     fn last_turn(&self, task: &str) -> Res<Turn> {
-        self.db().turns(task)?.pop().ok_or(Reason::TaskEmpty.into())
+        self.db().last_turn(task)?.ok_or(Reason::TaskEmpty.into())
     }
 
     /// Nobody waits for the answer of what runs here: a failure is written down and shown.
@@ -390,17 +361,6 @@ impl Engine {
     fn lock_step(&self) -> MutexGuard<'_, ()> {
         lock(&self.step)
     }
-}
-
-/// Whether an AI lets anything through, as its tasks found out.
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq)]
-#[serde(rename_all = "lowercase")]
-enum Session {
-    #[default]
-    Open,
-    Ended,
-    /// The person went to sign in: an account with no plan has no other way to prove it.
-    Opening,
 }
 
 #[cfg(test)]

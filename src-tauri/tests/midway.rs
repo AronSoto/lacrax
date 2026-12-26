@@ -154,7 +154,7 @@ fn what_codex_was_told_and_never_answered_still_waits() {
     m.wait_for(&t.id, Status::Running);
     m.engine.send_at_work(&t.id, says("In blue")).unwrap();
     let t = m.wait_for(&t.id, Status::Stopped);
-    assert_eq!(t.decision["reason"], "codex_unguarded");
+    assert_eq!(asked(&t)["reason"], "codex_unguarded");
     assert_eq!(told(&m, &t.id).pop(), told_as(&[(MessageKind::Said, "In blue", true)]).pop());
 }
 

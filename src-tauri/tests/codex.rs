@@ -47,7 +47,7 @@ fn turn_of(t: &Task) -> Value {
 fn without_a_session_of_codex_the_same_message_goes_again() {
     let m = bench();
     let t = m.wait_for(&create(&m, "expired one").id, Status::Stopped);
-    assert_eq!(t.decision["reason"], "codex_signed_out");
+    assert_eq!(asked(&t)["reason"], "codex_signed_out");
     fs::write(Path::new(&t.folder).join("signed-in"), "").unwrap();
     m.engine.resume(&t.id, Prompt { ai: Ai::Codex, ..Default::default() }, "Go on").unwrap();
     m.wait_for(&t.id, Status::Review);
@@ -62,7 +62,7 @@ fn a_task_from_beginning_to_end_and_then_on() {
     assert_eq!((t.ai, t.actual_model.as_str(), t.tokens), (Ai::Codex, "gpt-large", 100));
     assert!(t.session.starts_with("thread-"), "it is Codex who names it: {}", t.session);
     assert_eq!(
-        (t.added, t.decision["summary"].as_str()),
+        (t.added, asked(&t)["summary"].as_str()),
         (2, Some("Got: fix the cart, with 0 images"))
     );
     m.engine.close(&t.id, true).unwrap();
@@ -143,7 +143,7 @@ fn nothing_runs_until_the_person_allows_it() {
     let (yes, no) =
         (m.wait_for(&yes.id, Status::Permission), m.wait_for(&no.id, Status::Permission));
     assert_eq!(
-        (&yes.decision["code"], &yes.decision["detail"]),
+        (&asked(&yes)["code"], &asked(&yes)["detail"]),
         (&shown("npm test").into(), &"Test".into())
     );
     assert!(!has_run(&yes) && !has_run(&no));
@@ -182,7 +182,7 @@ fn out_of_windows_every_reading_asks() {
         let text = "permission cat README.md";
         let t = m.wait_for(&ask(&m, text, permissions).id, Status::Permission);
         assert!(!has_run(&t));
-        assert_eq!(t.decision["code"], shown("cat README.md"));
+        assert_eq!(asked(&t)["code"], shown("cat README.md"));
     }
 }
 
@@ -218,7 +218,7 @@ fn a_command_for_another_folder_says_so_and_is_not_remembered() {
     let m = bench();
     let t = m.wait_for(&create(&m, "elsewhere npm test").id, Status::Permission);
     assert_eq!(
-        (&t.decision["outside"], &t.decision["command"]),
+        (&asked(&t)["outside"], &asked(&t)["command"]),
         (&"C:/Windows".into(), &Value::Null)
     );
     m.engine.answer(&t.id, &Bench::id(&t), true, None, true).unwrap();
@@ -235,7 +235,7 @@ fn a_command_for_another_folder_says_so_and_is_not_remembered() {
 fn an_edit_is_shown_before_it_is_made() {
     let m = bench();
     let t = m.wait_for(&create(&m, "edit notes.txt").id, Status::Permission);
-    let d = &t.decision;
+    let d = &asked(&t);
     assert_eq!(
         (&d["kind"], &d["detail"], &d["code"]),
         (&"write".into(), &"notes.txt".into(), &"+ one\n+ two".into())
@@ -276,7 +276,7 @@ fn accepting_edits_is_only_that_and_planning_changes_nothing() {
 fn a_tool_that_says_it_only_reads_asks_like_any_other() {
     let m = bench();
     let t = m.wait_for(&create(&m, "tool").id, Status::Permission);
-    let d = &t.decision;
+    let d = &asked(&t);
     assert_eq!((&d["kind"], &d["detail"]), (&"tool".into(), &"shop js".into()));
     assert!(d["code"].as_str().unwrap().contains("rm()") && !has_run(&t));
     m.engine.answer(&t.id, &Bench::id(&t), false, None, false).unwrap();
@@ -291,7 +291,7 @@ fn if_it_would_not_ask_for_everything_it_does_not_start() {
     let m = bench();
     let t = m.wait_for(&create(&m, "surprise").id, Status::Stopped);
     assert_eq!(
-        (&t.decision["reason"], &t.decision["detail"]),
+        (&asked(&t)["reason"], &asked(&t)["detail"]),
         (&"codex_unguarded".into(), &"brand-new".into())
     );
     // The rules of a company that are above what Lacrax asks for.
@@ -299,7 +299,7 @@ fn if_it_would_not_ask_for_everything_it_does_not_start() {
     git_in(&m.dir.join("shop"), &["add", "."]);
     git_in(&m.dir.join("shop"), &["commit", "-qm", "managed"]);
     let t = m.wait_for(&create(&m, "permission rm all").id, Status::Stopped);
-    assert_eq!(t.decision["reason"], "codex_unguarded");
+    assert_eq!(asked(&t)["reason"], "codex_unguarded");
     assert!(!has_run(&t));
 }
 
@@ -307,9 +307,9 @@ fn if_it_would_not_ask_for_everything_it_does_not_start() {
 fn what_it_did_before_being_cut_off_stays_in_the_conversation() {
     let m = bench();
     let t = m.wait_for(&create(&m, "surprise npm test").id, Status::Permission);
-    m.engine.answer(&t.id, t.decision["id"].as_str().unwrap(), true, None, false).unwrap();
+    m.engine.answer(&t.id, asked(&t)["id"].as_str().unwrap(), true, None, false).unwrap();
     let t = m.wait_for(&t.id, Status::Stopped);
-    assert_eq!(t.decision["reason"], "codex_unguarded");
+    assert_eq!(asked(&t)["reason"], "codex_unguarded");
     m.engine.resume(&t.id, Prompt { ai: Ai::Codex, ..Default::default() }, "Go on").unwrap();
     m.wait_for(&t.id, Status::Review);
     let told: Vec<_> = m.engine.conversation(&t.id).unwrap().into_iter().map(|x| x.text).collect();
@@ -332,7 +332,7 @@ fn allowed_once_it_is_not_asked_again_to_leave_the_sandbox() {
     // Only that same command goes on by itself. What it is answered, or another one, waits.
     for what in ["yes to all", "Remove-Item all"] {
         let t = m.wait_for(&t.id, Status::Permission);
-        assert!(t.decision["code"].as_str().unwrap().contains(what), "{}", t.decision);
+        assert!(asked(&t)["code"].as_str().unwrap().contains(what), "{}", asked(&t));
         m.engine.answer(&t.id, &Bench::id(&t), false, None, false).unwrap();
     }
     m.wait_for(&t.id, Status::Review);
@@ -343,12 +343,12 @@ fn allowed_once_it_is_not_asked_again_to_leave_the_sandbox() {
 fn a_request_that_codex_takes_back_stops_waiting() {
     let m = bench();
     let t = m.wait_for(&create(&m, "both npm test").id, Status::Permission);
-    assert_eq!(t.decision["code"], "gone");
+    assert_eq!(asked(&t)["code"], "gone");
     let next = (0..200).find_map(|_| {
         sleep(Duration::from_millis(50));
         m.engine.tick();
         let t = m.engine.db().task(&t.id).unwrap();
-        (t.decision["code"] == shown("npm test")).then_some(t)
+        (asked(&t)["code"] == shown("npm test")).then_some(t)
     });
     let next = next.expect("the next one stayed behind it");
     m.engine.answer(&t.id, &Bench::id(&next), true, None, false).unwrap();
@@ -369,7 +369,7 @@ fn it_outlives_the_window_and_dies_with_the_program_that_stays() {
     let turn = m.engine.db().turns(&t.id).unwrap().pop().unwrap();
     kill(turn.pid);
     let t = m.wait_for(&t.id, Status::Stopped);
-    assert_eq!(t.decision["reason"], "process_closed");
+    assert_eq!(asked(&t)["reason"], "process_closed");
     assert!(!has_run(&t));
     m.engine.resume(&t.id, Prompt::default(), "go on").unwrap();
     assert_eq!(m.wait_for(&t.id, Status::Review).session, t.session, "the conversation was lost");
@@ -379,13 +379,13 @@ fn it_outlives_the_window_and_dies_with_the_program_that_stays() {
 fn a_question_a_failure_and_a_crash() {
     let m = bench();
     let (q, e, c) = (create(&m, "question"), create(&m, "error"), create(&m, "crash"));
-    assert_eq!(m.wait_for(&q.id, Status::Question).decision["options"][1], "Green");
+    assert_eq!(asked(&m.wait_for(&q.id, Status::Question))["options"][1], "Green");
     let e = m.wait_for(&e.id, Status::Stopped);
     assert_eq!(
-        (&e.decision["reason"], &e.decision["detail"]),
+        (&asked(&e)["reason"], &asked(&e)["detail"]),
         (&"codex_error".into(), &"Overloaded".into())
     );
-    assert_eq!(m.wait_for(&c.id, Status::Stopped).decision["reason"], "process_closed");
+    assert_eq!(asked(&m.wait_for(&c.id, Status::Stopped))["reason"], "process_closed");
     let live = create(&m, "slow");
     while m.engine.conversation(&live.id).unwrap().len() < 2 {
         sleep(Duration::from_millis(50));
@@ -438,7 +438,7 @@ fn without_plan_left_it_is_one_more_decision_and_it_can_wait_for_it() {
         let prompt = Prompt { ai, text: format!("limit {soon}"), ..Default::default() };
         let t = m.engine.create(&m.project, prompt).unwrap();
         let t = m.wait_for(&t.id, Status::Limit);
-        let limit = &t.decision["limit"];
+        let limit = &asked(&t)["limit"];
         assert_eq!(limit["resets_at"], soon * 1000, "{ai:?}: {limit}");
         let told = |e: &Event| matches!(e, Event::Notice(n) if n.task == t.id && n.status == Status::Limit);
         assert!(m.events.lock().unwrap().iter().any(told));
@@ -473,7 +473,7 @@ fn when_the_plan_is_back_is_known_whoever_reads_it_first() {
     let t = create(&m, &format!("limit {soon}"));
     m.read_to_the_end(&t.id);
     let t = m.wait_for(&t.id, Status::Limit);
-    assert_eq!(t.decision["limit"]["resets_at"], soon * 1000, "{}", t.decision);
+    assert_eq!(asked(&t)["limit"]["resets_at"], soon * 1000, "{}", asked(&t));
 }
 
 #[test]
