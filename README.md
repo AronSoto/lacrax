@@ -23,7 +23,8 @@
 
 ## How it works
 
-1. **You ask.** Write what you need, attach files or a folder, and pick an AI and a model. With no project it is a chat. With one, it is a task.
+1. **You ask.** Write what you need, attach files or a folder, and pick an AI and a model, or an agent of your own. With no project it is a chat. With one, it is a task.
+   - An agent is your AI, working your way: you say what you want it for, your AI builds it, and nothing of it is created or changed until you say yes.
 2. **A task works on its own copy.** Each agent gets its own worktree and branch, so several at once never collide. When you close the task, its work stays in the branch and the copy is deleted.
 3. **It waits for you.** When it needs something, its task is marked wherever you are in Lacrax. The others keep going.
 4. **You decide.** Approve, answer or correct in the chat itself, also while it works, and the next one that waits is one press away.
