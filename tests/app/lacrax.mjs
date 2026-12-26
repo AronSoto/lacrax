@@ -215,8 +215,10 @@ export async function open({ home, complaints }, size) {
     key,
     press,
     ctrl: (letter) => key(letter, 2),
-    // Once a decision is settled the app ignores the next click for 700 ms, faster than any person
+    // The app ignores a click on what has just come or moved: no person reads it that fast
     decide: async (name, times) => {
+      await point(name);
+      await sleep(600);
       await press(name, times);
       await until(`"${name}" settled`, () =>
         page.run(`return !document.querySelector('[aria-busy=true]')`),

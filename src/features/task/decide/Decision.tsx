@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { useApp } from '@lacrax/app/context';
 import { DecisionCard } from '@lacrax/components/DecisionCard';
 import { Button } from '@lacrax/components/ui/Button';
+import { Bone } from '@lacrax/components/ui/Skeleton';
 import { ChangeCount } from '@lacrax/features/task/code/ChangeCount';
 import { useNow } from '@lacrax/hooks/useNow';
 import { api, type FileChange, type Task } from '@lacrax/lib/api';
@@ -24,7 +25,8 @@ export function Decision({
 }: {
   task: Task;
   answer: Answer;
-  changes: FileChange[];
+  // Nothing: they are still being read.
+  changes?: FileChange[];
   openChanges: (path?: string) => void;
 }) {
   const card: Parts['card'] = (title, about, actions, label) => (
@@ -134,22 +136,29 @@ function Finished({
   card,
   changes,
   openChanges,
-}: Parts & { changes: FileChange[]; openChanges: (path?: string) => void }) {
+}: Parts & { changes?: FileChange[]; openChanges: (path?: string) => void }) {
   const t = useT();
-  const many = task.files || changes.length;
-  const more = changes.length - SHOWN;
+  // Their place is there before they come: they would push the buttons from under a click.
+  const many = changes?.length ?? task.files;
+  const more = many - SHOWN;
   return card(
     t`It finished. Do you take it as good?`,
-    changes.length > 0 && (
-      <ul className={styles.files}>
-        {changes.slice(0, SHOWN).map(({ path, added, removed }) => (
-          <li key={path}>
-            <button type="button" className="code truncate" onClick={() => openChanges(path)}>
-              {path}
-            </button>
-            <ChangeCount added={added} removed={removed} />
-          </li>
-        ))}
+    many > 0 && (
+      <ul className={styles.files} aria-busy={!changes}>
+        {changes
+          ? changes.slice(0, SHOWN).map(({ path, added, removed }) => (
+              <li key={path}>
+                <button type="button" className="code truncate" onClick={() => openChanges(path)}>
+                  {path}
+                </button>
+                <ChangeCount added={added} removed={removed} />
+              </li>
+            ))
+          : Array.from({ length: Math.min(many, SHOWN) }, (_, i) => (
+              <li key={i}>
+                <Bone width={180} />
+              </li>
+            ))}
         {more > 0 && <li className="muted">{t`{${more} | one: # file | other: # files} more`}</li>}
       </ul>
     ),
@@ -157,7 +166,9 @@ function Finished({
       <Button variant="decide" disabled={busy} onClick={() => close(true)}>
         {t`Mark as done`}
       </Button>
-      {many > 0 && <Button onClick={() => openChanges()}>{t`See the changes`}</Button>}
+      {(many || task.files) > 0 && (
+        <Button onClick={() => openChanges()}>{t`See the changes`}</Button>
+      )}
     </>,
   );
 }

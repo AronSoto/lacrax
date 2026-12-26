@@ -9,6 +9,7 @@ import { isBlocked } from '@lacrax/utils/tasks';
 import { turnsOf } from '@lacrax/utils/turns';
 import { ConversationTurn } from './ConversationTurn';
 import { Ending } from './Ending';
+import { useStill } from './useStill';
 import { WaitingMessage } from './WaitingMessage';
 import styles from './Conversation.module.css';
 
@@ -46,6 +47,7 @@ export function Conversation({
     let i = requestAnimationFrame(() => (i = requestAnimationFrame(goToEnd)));
     return () => cancelAnimationFrame(i);
   }, [messages, task.status, task.decision, changes]);
+  const { thread, isStill } = useStill(`${task.since} ${task.decision?.id}`);
   const name = t`Go to the end`;
   // Of those that nobody has read, each one with its way back. The rest is what was said.
   const waiting = messages?.filter((m) => m.waiting) ?? [];
@@ -61,7 +63,7 @@ export function Conversation({
           setAtEnd(followed.current);
         }}
       >
-        <div className={styles.thread}>
+        <div ref={thread} className={styles.thread}>
           {error && (
             <p className="red" role="alert">
               {explain(t, error)}
@@ -96,7 +98,17 @@ export function Conversation({
             />
           ))}
           {messages && <Ending task={task} />}
-          {decision && <div className={styles.decision}>{decision}</div>}
+          {decision && (
+            <div
+              className={styles.decision}
+              // With the keyboard there is no place to miss: that click has no count.
+              onClickCapture={(e) => {
+                if (e.detail > 0 && !isStill()) e.stopPropagation();
+              }}
+            >
+              {decision}
+            </div>
+          )}
         </div>
       </div>
       {!isAtEnd && (

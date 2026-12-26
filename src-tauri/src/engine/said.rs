@@ -3,7 +3,7 @@
 use super::{Engine, Event, ImageAttachment, Prompt, attached};
 use crate::{
     ai::{permissions, said},
-    common::{Reason, Res, now},
+    common::{Reason, Res},
     db::{Attached, Status, Task, Turn},
 };
 use serde::{Deserialize, Serialize};
@@ -12,7 +12,6 @@ use std::{
     fs,
     path::{Path, PathBuf},
 };
-use uuid::Uuid;
 
 #[derive(Serialize, Clone, Debug, Default)]
 #[cfg_attr(test, derive(ts_rs::TS))]
@@ -55,12 +54,12 @@ impl Said {
 
 impl Engine {
     /// False: no agent is at work in it, and it goes as a message of its own.
-    pub(super) fn say_midway(&self, id: &str, p: &Prompt, was_at_work: bool) -> Res<bool> {
+    pub(super) fn say_midway(&self, id: &str, p: &Prompt) -> Res<bool> {
         let _step = self.lock_step();
         let status = self.db().task(id)?.status;
-        // It waits for something else that the person has not read yet.
+        // What it asked for since then, the person has not read: this is never its answer.
         let waits = matches!(status, Status::Question | Status::Limit | Status::Stopped);
-        if !status.is_open() && !(was_at_work && waits) {
+        if !status.is_open() && !waits {
             return Ok(false);
         }
         let text = p.text.trim();
@@ -68,8 +67,7 @@ impl Engine {
             return Err(Reason::PromptEmpty.into());
         }
         let run = self.run(&self.last_turn(id)?.id);
-        // By their names they are in order.
-        let said = format!("{:013}-{}", now(), Uuid::new_v4());
+        let said = said::next_id(&run);
         fs::create_dir_all(said::folder(&run)).map_err(|e| Reason::PromptNotSaved.with(e))?;
         // The files as they are now, not as they will be when it ends.
         attached::keep_images(&beside(&run, &said), &p.images)?;

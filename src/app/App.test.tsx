@@ -333,11 +333,67 @@ test('allowing sends the request that is on screen, and only that', async () => 
 });
 
 test('a double click does not approve the next request', async () => {
-  vi.spyOn(Date, 'now').mockReturnValue((now += 1000));
+  const clock = vi.spyOn(Date, 'now').mockReturnValue((now += 1000));
   const { rust, person } = await open({ load_state: state([permission()]) });
   await choose(person, 'A task in permission');
+  clock.mockReturnValue((now += 600));
   await person.dblClick(decision().getByRole('button', { name: 'Allow' }));
   expect(rust.asked('answer_permission')).toHaveLength(1);
+});
+
+test('a press that was for something else does not decide', async () => {
+  // Only what the page does by itself: nobody is scrolling
+  let grows: () => void = () => {};
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      constructor(told: () => void) {
+        grows = told;
+      }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  const clock = vi.spyOn(Date, 'now').mockReturnValue((now += 1000));
+  const { rust, person } = await open({ load_state: state([permission()]) });
+  const allow = () => person.click(decision().getByRole('button', { name: 'Allow' }));
+  // The second click on the row that opened it lands here
+  await allow();
+  clock.mockReturnValue((now += 600));
+  // Something above has just come, and the button is where another thing was
+  grows();
+  clock.mockReturnValue((now += 200));
+  await allow();
+  expect(rust.asked('answer_permission')).toEqual([]);
+  clock.mockReturnValue((now += 400));
+  await allow();
+  expect(rust.asked('answer_permission')).toHaveLength(1);
+  vi.unstubAllGlobals();
+});
+
+test('what changed has its place in the card before it is read', async () => {
+  let answer: (changes: unknown) => void = () => {};
+  await open({
+    load_state: state([task('review', { id: 'room', files: 9, added: 9 })]),
+    list_changes: () => new Promise((done) => (answer = done)),
+  });
+  const rows = () => decision().getAllByRole('listitem').length;
+  const before = rows();
+  expect(before).toBe(7);
+  const all = Array.from({ length: 9 }, (_, i) => ({ path: `${i}.ts`, added: 1, removed: 0 }));
+  await act(async () => answer(all));
+  expect(await decision().findByRole('button', { name: '0.ts' })).toBeTruthy();
+  expect(rows()).toBe(before);
+});
+
+test('changes that cannot be read still have their way in', async () => {
+  await open({
+    load_state: state([task('review', { id: 'unread', files: 2, added: 2 })]),
+    list_changes: () => Promise.reject({ reason: 'git_failed', detail: 'it is locked' }),
+  });
+  await waitFor(() => expect(decision().queryAllByRole('listitem')).toEqual([]));
+  expect(decision().getByRole('button', { name: 'See the changes' })).toBeTruthy();
 });
 
 test('no single key approves anything', async () => {
@@ -559,6 +615,7 @@ test('a click repeated while the answer is slow does not approve the next reques
     load_state: asks('first', 1),
     answer_permission: () => new Promise<void>((done) => (saved = done)),
   });
+  clock.mockReturnValue((now += 600));
   await person.click(decision().getByRole('button', { name: 'Allow' }));
   clock.mockReturnValue((now += 900));
   await act(async () => saved());

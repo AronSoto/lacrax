@@ -1,10 +1,12 @@
 //! What the person writes while a turn works: it waits on disk until its agent reads it.
 
+use crate::common::now;
 use serde_json::Value;
 use std::{
     fs,
     path::{Path, PathBuf},
 };
+use uuid::Uuid;
 
 /// Claude Code takes 10,000 characters at a time, and cuts the rest.
 const MOST: usize = 9000;
@@ -19,6 +21,13 @@ fn names(run: &Path) -> Vec<String> {
     // Each one starts with its moment.
     names.sort();
     names
+}
+
+/// A name that goes after all the others, also with several in the same moment.
+pub fn next_id(run: &Path) -> String {
+    let moment = |name: &String| name.get(..13)?.parse::<i64>().ok();
+    let last = names(run).iter().filter_map(moment).max().unwrap_or_default();
+    format!("{:013}-{}", now().max(last + 1), Uuid::new_v4())
 }
 
 /// Those that nobody has read, in the order they were written.

@@ -118,14 +118,14 @@ impl Engine {
         Ok(Place { folder, ..Default::default() })
     }
 
-    /// Continues a task that waits for the person or has already ended. At work, it reads it then.
+    /// Continues a task that waits for the person or has already ended.
     pub fn send(&self, id: &str, p: Prompt) -> Res<()> {
-        if self.say_midway(id, &p, false)? { Ok(()) } else { self.send_at(id, p, 0) }
+        self.send_at(id, p, 0)
     }
 
-    /// The same, written while the window showed it at work: it never answers what it asked since.
+    /// Written while the window showed it at work: it reads it then, or it goes on with it.
     pub fn send_at_work(&self, id: &str, p: Prompt) -> Res<()> {
-        if self.say_midway(id, &p, true)? { Ok(()) } else { self.send_at(id, p, 0) }
+        if self.say_midway(id, &p)? { Ok(()) } else { self.send_at(id, p, 0) }
     }
 
     /// The same, but in the queue until that moment.

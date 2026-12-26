@@ -763,7 +763,6 @@
   "w-g6r1Dc": "It lets you know when an agent needs you. To close it completely, right-click its icon and choose Quit Lacrax.",
   "w4EvxKy4": "Remove",
   "wEYoASjA": "It has an answer for you",
-  "wLaLQoLT": "The agent is still working. Wait for it to finish, or stop it to write to it.",
   "wSEkriKY": "The task goes on by itself when {name} is back.",
   "wXSWiEDK": "Codex did not answer.",
   "wc8aaCk6": "{name} does not change.",
@@ -797,5 +796,6 @@
   "zMoYF1dT": "Conversation",
   "zOvlbm6P": "Project added.",
   "zTTY1OnQ": "What whoever works here already knows",
-  "ziXMvDBC": "{name} reached its limit"
+  "ziXMvDBC": "{name} reached its limit",
+  "zzQUhOxw": "The agent was already at work again. Send it once more, and it reads it while it works."
 }

@@ -21,7 +21,7 @@ const texts = (t: T, detail: string): Record<Reason, string> => ({
   project_not_saved: t`The project could not be saved.`,
   task_missing: t`That task no longer exists.`,
   task_empty: t`The task has no messages.`,
-  task_busy: t`The agent is still working. Wait for it to finish, or stop it to write to it.`,
+  task_busy: t`The agent was already at work again. Send it once more, and it reads it while it works.`,
   task_open: t`Stop the task before closing it.`,
   task_not_prepared: t`The task could not be prepared: ${detail}`,
   task_not_deleted: t`It could not be deleted, because something is using its files: ${detail}`,

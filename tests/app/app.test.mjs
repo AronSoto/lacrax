@@ -418,7 +418,7 @@ describe.for([
     await app.see('Codex reached its 30-day limit');
     await app.decide('Wait until');
     await app.see('Codex has no plan left until');
-    await app.press('Stop waiting');
+    await app.decide('Stop waiting');
     await app.see('You stopped it.');
     await app.decide('Cancel task');
     // The other one goes on as if nothing had happened

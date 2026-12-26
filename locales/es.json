@@ -763,7 +763,6 @@
   "w-g6r1Dc": "Te avisa cuando un agente te necesite. Para cerrarlo del todo, clic derecho en su icono y Salir de Lacrax.",
   "w4EvxKy4": "Quitar",
   "wEYoASjA": "Ya tiene tu respuesta",
-  "wLaLQoLT": "El agente sigue trabajando. Espera a que termine o detenlo para escribirle.",
   "wSEkriKY": "La tarea sigue sola cuando vuelva {name}.",
   "wXSWiEDK": "Codex no respondió.",
   "wc8aaCk6": "{name} no cambia.",
@@ -797,5 +796,6 @@
   "zMoYF1dT": "Conversación",
   "zOvlbm6P": "Proyecto agregado.",
   "zTTY1OnQ": "Lo que ya sabe quien trabaja aquí",
-  "ziXMvDBC": "A {name} se le acabó el límite"
+  "ziXMvDBC": "A {name} se le acabó el límite",
+  "zzQUhOxw": "El agente ya se había puesto a trabajar otra vez. Envíalo de nuevo, y lo lee mientras trabaja."
 }

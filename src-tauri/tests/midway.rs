@@ -41,7 +41,7 @@ fn what_the_person_writes_while_it_works_is_read_between_two_steps() {
     while !acts(&t.id) {
         sleep(Duration::from_millis(20));
     }
-    m.engine.send(&t.id, says("In blue")).unwrap();
+    m.engine.send_at_work(&t.id, says("In blue")).unwrap();
     let start = [(User, "steps", false), (Action, "README.md", false)];
     assert_eq!(told(&m, &t.id), told_as(&[start[0], start[1], (Said, "In blue", true)]));
     let_go(&t);
@@ -65,8 +65,8 @@ fn what_it_did_not_get_to_read_goes_next_by_itself() {
     fs::write(&notes, "as it was").unwrap();
     let mut second = says("and look at this");
     second.attached = look_at(std::slice::from_ref(&notes)).unwrap().attached;
-    m.engine.send(&t.id, says("In blue")).unwrap();
-    m.engine.send(&t.id, second).unwrap();
+    m.engine.send_at_work(&t.id, says("In blue")).unwrap();
+    m.engine.send_at_work(&t.id, second).unwrap();
     // It goes as it was when the person gave it.
     fs::remove_file(&notes).unwrap();
     m.events.lock().unwrap().clear();
@@ -90,7 +90,7 @@ fn what_waits_goes_with_the_answer_if_it_stopped_to_ask() {
     let m = bench();
     let question = "waits QUESTION: {\"question\": \"Which?\", \"options\": [\"A\", \"B\"]}";
     let t = m.wait_for(&m.create(question).id, Status::Running);
-    m.engine.send(&t.id, says("In blue")).unwrap();
+    m.engine.send_at_work(&t.id, says("In blue")).unwrap();
     let_go(&t);
     m.wait_for(&t.id, Status::Question);
     assert_eq!(told(&m, &t.id).pop(), told_as(&[(MessageKind::Said, "In blue", true)]).pop());
@@ -106,15 +106,15 @@ fn the_person_takes_back_what_nobody_read() {
     let m = bench();
     let t = m.wait_for(&m.create("waits").id, Status::Running);
     let image = ImageAttachment { mime: "image/png".into(), data: "aGk=".into() };
-    m.engine.send(&t.id, Prompt { images: vec![image], ..says("In blue") }).unwrap();
-    m.engine.send(&t.id, says("In green")).unwrap();
+    m.engine.send_at_work(&t.id, Prompt { images: vec![image], ..says("In blue") }).unwrap();
+    m.engine.send_at_work(&t.id, says("In green")).unwrap();
     let waiting = m.engine.conversation(&t.id).unwrap();
     let id = waiting[waiting.len() - 2].waiting.clone().unwrap();
     let back = m.engine.take_back(&t.id, &id).unwrap().unwrap();
     assert_eq!((back.text.as_str(), back.images[0].data.as_str()), ("In blue", "aGk="));
     assert!(m.engine.take_back(&t.id, &id).unwrap().is_none(), "only once");
     assert_eq!(
-        m.engine.send(&t.id, says("  ")).unwrap_err().reason,
+        m.engine.send_at_work(&t.id, says("  ")).unwrap_err().reason,
         Reason::PromptEmpty,
         "nothing to say"
     );
@@ -130,7 +130,7 @@ fn codex_hears_it_too_and_what_it_does_not_take_goes_next() {
     let say = |text: &str| {
         let t = m.engine.create(&m.project, Prompt { ai: Ai::Codex, ..says(text) }).unwrap();
         m.wait_for(&t.id, Status::Running);
-        m.engine.send(&t.id, says("In blue")).unwrap();
+        m.engine.send_at_work(&t.id, says("In blue")).unwrap();
         m.wait_for(&t.id, Status::Review);
         told(&m, &t.id)
     };
@@ -152,7 +152,7 @@ fn what_codex_was_told_and_never_answered_still_waits() {
     let prompt = Prompt { ai: Ai::Codex, ..says("ambush") };
     let t = m.engine.create(&m.project, prompt).unwrap();
     m.wait_for(&t.id, Status::Running);
-    m.engine.send(&t.id, says("In blue")).unwrap();
+    m.engine.send_at_work(&t.id, says("In blue")).unwrap();
     let t = m.wait_for(&t.id, Status::Stopped);
     assert_eq!(t.decision["reason"], "codex_unguarded");
     assert_eq!(told(&m, &t.id).pop(), told_as(&[(MessageKind::Said, "In blue", true)]).pop());
@@ -173,4 +173,28 @@ fn what_was_written_to_an_agent_at_work_never_answers_what_nobody_saw() {
     m.engine.send_at_work(&t.id, says("And more")).unwrap();
     m.wait_for(&t.id, Status::Review);
     assert_eq!(told(&m, &t.id).last().unwrap().1, "Got: And more");
+}
+
+#[test]
+fn a_message_that_was_not_written_to_an_agent_at_work_is_never_a_second_one() {
+    let m = bench();
+    let t = m.wait_for(&m.create("waits").id, Status::Running);
+    // As when it is pressed twice, and the first one has already put it to work.
+    let again = m.engine.send(&t.id, says("In blue")).unwrap_err();
+    assert_eq!(again.reason, Reason::TaskBusy);
+    assert_eq!(told(&m, &t.id), told_as(&[(MessageKind::User, "waits", false)]));
+    let_go(&t);
+    m.wait_for(&t.id, Status::Review);
+    assert_eq!(m.engine.db().turns(&t.id).unwrap().len(), 1);
+}
+
+#[test]
+fn what_is_written_in_the_same_moment_keeps_its_order() {
+    let m = bench();
+    let t = m.wait_for(&m.create("waits").id, Status::Running);
+    let all: Vec<_> = (1..=12).map(|n| format!("number {n}")).collect();
+    all.iter().for_each(|text| m.engine.send_at_work(&t.id, says(text)).unwrap());
+    let waiting = told(&m, &t.id).into_iter().filter(|x| x.2).map(|x| x.1);
+    assert_eq!(waiting.collect::<Vec<_>>(), all);
+    m.engine.stop(&t.id).unwrap();
 }

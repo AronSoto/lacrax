@@ -133,7 +133,7 @@ export function TaskView({ task }: { task: Task }) {
                 key={`${task.since} ${task.decision?.id}`}
                 task={task}
                 answer={answer}
-                changes={changes.data ?? []}
+                changes={changes.data ?? (changes.error ? [] : undefined)}
                 openChanges={openChanges}
               />
             }
