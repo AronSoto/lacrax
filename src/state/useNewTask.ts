@@ -2,7 +2,7 @@ import { useT } from '@verbaly/react';
 import { addToDraft } from '@lacrax/hooks/useDraft';
 import type { Agent, Prompt, SavedTask } from '@lacrax/lib/api';
 import { askedOf, crewOf } from '@lacrax/utils/agents';
-import { choiceFor, firstChoice } from '@lacrax/utils/ais';
+import { choiceFor, firstChoice } from '@lacrax/utils/models';
 import { emptyPrompt } from '@lacrax/utils/tasks';
 import { useApp } from './context';
 

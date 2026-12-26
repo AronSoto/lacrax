@@ -2,7 +2,8 @@ import { useT } from '@verbaly/react';
 import { useApp } from '@lacrax/state/context';
 import { AiOrb } from '@lacrax/components/who/AiOrb';
 import { EffortChoice } from '@lacrax/components/write/EffortChoice';
-import { aiNames, canWork, effortFor, effortsOf, modelsOf } from '@lacrax/utils/ais';
+import { aiNames, canWork } from '@lacrax/utils/ais';
+import { effortFor, effortsOf, modelsOf } from '@lacrax/utils/models';
 import styles from './ModelSettings.module.css';
 
 export function ModelSettings() {

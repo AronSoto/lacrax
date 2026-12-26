@@ -9,8 +9,9 @@ import { useLeftOut } from '@lacrax/hooks/useLeftOut';
 import { useUsage } from '@lacrax/hooks/useUsage';
 import type { Prompt } from '@lacrax/lib/api';
 import { askedOf, crewOf } from '@lacrax/utils/agents';
-import { type AiInfo, aiNames, canWork, choiceFor } from '@lacrax/utils/ais';
+import { type AiInfo, aiNames, canWork } from '@lacrax/utils/ais';
 import { moveFocus } from '@lacrax/utils/focus';
+import { choiceFor } from '@lacrax/utils/models';
 import { Face } from '@lacrax/components/who/Face';
 import styles from './WhoMenu.module.css';
 

@@ -6,8 +6,8 @@ import { Asked } from '@lacrax/components/talk/Asked';
 import { Face } from '@lacrax/components/who/Face';
 import { Working } from '@lacrax/components/talk/Working';
 import type { PieceKind, Talk } from '@lacrax/lib/api';
-import { madeWords, stageWords } from '@lacrax/utils/agents';
 import { aiNames } from '@lacrax/utils/ais';
+import { madeWords, stageWords } from '@lacrax/utils/pieces';
 import styles from './AgentTalk.module.css';
 
 const ICONS: Record<PieceKind, typeof Zap> = {

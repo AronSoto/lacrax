@@ -5,7 +5,8 @@ import { Meter } from '@lacrax/components/ui/Meter';
 import { Option } from '@lacrax/components/ui/Option';
 import { Bone } from '@lacrax/components/ui/Skeleton';
 import { useNow } from '@lacrax/hooks/useNow';
-import { type AiInfo, aiNames, aiState, standingOf } from '@lacrax/utils/ais';
+import { type AiInfo, aiNames } from '@lacrax/utils/ais';
+import { aiState, standingOf } from '@lacrax/utils/usage';
 import styles from './AiList.module.css';
 
 // One place to press at the foot of the sidebar, since all of them lead to the same page.

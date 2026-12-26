@@ -1,4 +1,4 @@
-import type { AiState } from '@lacrax/utils/ais';
+import type { AiState } from '@lacrax/utils/usage';
 import type { Ai } from './backend';
 import fragment from './orb.frag?raw';
 

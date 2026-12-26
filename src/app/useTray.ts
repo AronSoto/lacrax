@@ -6,10 +6,11 @@ import { useNow } from '@lacrax/hooks/useNow';
 import { useOneAtATime } from '@lacrax/hooks/useOneAtATime';
 import { api, type Cue, type TrayWords } from '@lacrax/lib/api';
 import { currentLocale, type T } from '@lacrax/lib/i18n';
-import { type AiInfo, aiNames, ownAis, standingOf, tightest } from '@lacrax/utils/ais';
+import { type AiInfo, aiNames, ownAis } from '@lacrax/utils/ais';
 import { formatMoment } from '@lacrax/utils/format';
 import { waitingOf } from '@lacrax/utils/lists';
 import { needsYou } from '@lacrax/utils/tasks';
+import { standingOf, tightest } from '@lacrax/utils/usage';
 import type { AppValue } from '@lacrax/state/context';
 
 // The plan of an AI in its line. Near the end, also when it is back.

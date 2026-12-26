@@ -6,8 +6,10 @@ import { ModelMenu } from '@lacrax/components/write/ModelMenu';
 import { PermissionMenu } from '@lacrax/components/write/PermissionMenu';
 import { Button } from '@lacrax/components/ui/Button';
 import { type Agent, api, type Piece, type Prompt } from '@lacrax/lib/api';
-import { agentName, leftOut, worksWith } from '@lacrax/utils/agents';
+import { agentName } from '@lacrax/utils/agents';
 import { aiNames } from '@lacrax/utils/ais';
+import { worksWith } from '@lacrax/utils/models';
+import { leftOut } from '@lacrax/utils/pieces';
 import { emptyPrompt, permissionModes } from '@lacrax/utils/tasks';
 import styles from './AgentOptions.module.css';
 

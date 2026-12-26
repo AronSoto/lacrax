@@ -2,8 +2,8 @@ import { useT } from '@verbaly/react';
 import { Meter } from '@lacrax/components/ui/Meter';
 import { useNow } from '@lacrax/hooks/useNow';
 import type { Limit } from '@lacrax/lib/api';
-import { limitName, usedOf } from '@lacrax/utils/ais';
 import { formatMoment } from '@lacrax/utils/format';
+import { limitName, usedOf } from '@lacrax/utils/usage';
 import styles from './LimitMeter.module.css';
 
 // How much is used of one window of the plan.

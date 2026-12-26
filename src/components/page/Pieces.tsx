@@ -14,9 +14,9 @@ import { AgentText } from '@lacrax/components/talk/AgentText';
 import { IconButton } from '@lacrax/components/ui/IconButton';
 import { Option } from '@lacrax/components/ui/Option';
 import type { Piece, PieceKind } from '@lacrax/lib/api';
-import { kindNames, whenRuns } from '@lacrax/utils/agents';
 import { classes } from '@lacrax/utils/classes';
 import { fileName } from '@lacrax/utils/format';
+import { kindNames, whenRuns } from '@lacrax/utils/pieces';
 import styles from './Pieces.module.css';
 
 const ICONS: Record<PieceKind, typeof Zap> = {

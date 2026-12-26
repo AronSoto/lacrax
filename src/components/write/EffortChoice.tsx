@@ -1,8 +1,9 @@
 import { useT } from '@verbaly/react';
 import { Slider } from '@lacrax/components/ui/Slider';
 import type { Agent } from '@lacrax/lib/api';
-import { type AiInfo, effortOf, effortsOf, effortWord } from '@lacrax/utils/ais';
+import { type AiInfo } from '@lacrax/utils/ais';
 import { classes } from '@lacrax/utils/classes';
+import { effortOf, effortsOf, effortWord } from '@lacrax/utils/models';
 import styles from './EffortChoice.module.css';
 
 // How hard a model tries, with the scale of its AI. One that takes none has nothing to choose.
