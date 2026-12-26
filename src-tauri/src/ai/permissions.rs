@@ -146,6 +146,24 @@ pub fn ask(
     }
 }
 
+/// What the person let through in a turn, as its AI asked for it, the oldest first.
+pub fn allowed(run: &Path) -> Vec<Value> {
+    let read = |path: &Path| serde_json::from_slice::<Value>(&fs::read(path).ok()?).ok();
+    let mut all: Vec<_> = fs::read_dir(folder(run))
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|e| {
+            let id = e.file_name().to_str()?.strip_suffix(".request.json")?.to_owned();
+            let answer = read(&folder(run).join(format!("{id}.response.json")))?;
+            let when = e.metadata().and_then(|m| m.modified()).ok()?;
+            (answer["allow"] == true).then_some((when, id, e.path()))
+        })
+        .collect();
+    all.sort();
+    all.iter().filter_map(|(_, _, path)| read(path)).collect()
+}
+
 /// The oldest request without an answer, as its AI sent it.
 pub fn pending(run: &Path) -> Option<(String, Value)> {
     fs::read_dir(folder(run))

@@ -32,6 +32,7 @@ fn types() -> String {
         db::Attached,
         engine::Looked,
         engine::Prompt,
+        engine::Said,
         engine::Review,
         engine::Notice,
         permissions::RequestKind,

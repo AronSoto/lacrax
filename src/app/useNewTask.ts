@@ -1,6 +1,6 @@
 import { useT } from '@verbaly/react';
 import { addToDraft } from '@lacrax/hooks/useDraft';
-import type { Prompt, SavedTask } from '@lacrax/lib/api';
+import type { Agent, Prompt, SavedTask } from '@lacrax/lib/api';
 import { askedOf, crewOf } from '@lacrax/utils/agents';
 import { choiceFor, firstChoice } from '@lacrax/utils/ais';
 import { emptyPrompt } from '@lacrax/utils/tasks';
@@ -32,6 +32,14 @@ export function usePossible() {
     const choice = firstChoice(t, app.ais, app.settings);
     return { ...draft, prompt: { ...draft.prompt, ...choice, permissions, agent: '' } };
   };
+}
+
+// What a box begins with where the place, or who does it, is already known.
+export function useOwnTask({ project = '', agent }: { project?: string; agent?: Agent }): NewTask {
+  const app = useApp();
+  const t = useT();
+  const empty = { ...useEmptyTask(), project };
+  return agent ? askedOf(t, app.ais, empty, agent) : empty;
 }
 
 // A task that was kept, for who it was kept for. Nothing stays of who was chosen before.

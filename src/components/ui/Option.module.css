@@ -25,4 +25,7 @@
     min-height: 26px;
     gap: 8px;
   }
+  .tall {
+    padding-block: 6px;
+  }
 }

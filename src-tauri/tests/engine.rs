@@ -126,6 +126,46 @@ fn a_notice_is_old_once_the_person_has_answered() {
 }
 
 #[test]
+fn what_ended_is_new_until_the_person_opens_it() {
+    let m = bench();
+    let t = m.wait_for(&m.create("fix it").id, Status::Review);
+    assert!(!t.is_seen);
+    m.events.lock().unwrap().clear();
+    let see = || {
+        m.engine.see(&t.id).unwrap();
+        m.engine.db().task(&t.id).unwrap()
+    };
+    let seen = see();
+    assert!(seen.is_seen && seen.since == t.since && seen.status == Status::Review);
+    see();
+    assert_eq!(*m.events.lock().unwrap(), [Event::Tasks], "seen again, it says nothing");
+    // Looking around does not make it old, and one more answer is new again.
+    m.engine.tick();
+    assert!(m.engine.db().task(&t.id).unwrap().is_seen);
+    m.engine.send(&t.id, Prompt { text: "and more".into(), ..Default::default() }).unwrap();
+    assert!(!m.wait_for(&t.id, Status::Review).is_seen);
+}
+
+#[test]
+fn what_the_person_let_through_is_told_apart() {
+    let m = bench();
+    let t = m.wait_for(&m.create("permission echo hi").id, Status::Permission);
+    let action = |id: &str| {
+        let all = m.engine.conversation(id).unwrap();
+        all.into_iter().find(|x| x.kind == MessageKind::Action).unwrap()
+    };
+    assert!(!action(&t.id).allowed);
+    m.engine.answer(&t.id, &Bench::id(&t), true, None, false).unwrap();
+    m.wait_for(&t.id, Status::Review);
+    let done = action(&t.id);
+    assert!(done.allowed && done.denied.is_none());
+    let t = m.wait_for(&m.create("permission echo no").id, Status::Permission);
+    m.engine.answer(&t.id, &Bench::id(&t), false, None, false).unwrap();
+    m.wait_for(&t.id, Status::Review);
+    assert_eq!((action(&t.id).allowed, action(&t.id).denied), (false, Some(Denier::Person)));
+}
+
+#[test]
 fn stopping_a_task_takes_away_what_it_was_asking() {
     let m = bench();
     let t = m.wait_for(&m.create("permission echo hi").id, Status::Permission);
@@ -657,7 +697,6 @@ fn what_an_agent_writes_is_seen_live_and_stays_if_it_is_stopped() {
     }
     let live = m.engine.conversation(&a.id).unwrap().pop().unwrap();
     assert!(live.live && live.text == "Half wa");
-    assert!(m.engine.send(&a.id, Prompt { text: "hello".into(), ..Default::default() }).is_err());
     m.engine.stop(&a.id).unwrap();
     assert_eq!(m.engine.db().task(&a.id).unwrap().status, Status::Stopped);
     let rest_message = m.engine.conversation(&a.id).unwrap().pop().unwrap();

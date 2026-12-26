@@ -13,7 +13,6 @@ import { AiView } from '@lacrax/features/ais/AiView';
 import { Chats } from '@lacrax/features/chats/Chats';
 import { Home } from '@lacrax/features/home/Home';
 import { ProjectView } from '@lacrax/features/projects/ProjectView';
-import { Queue } from '@lacrax/features/queue/Queue';
 import { DiagnosisDialog } from '@lacrax/features/settings/DiagnosisDialog';
 import { SettingsDialog } from '@lacrax/features/settings/SettingsDialog';
 import { CommandPalette } from '@lacrax/features/shell/CommandPalette';
@@ -21,7 +20,6 @@ import { LeaveDialog } from '@lacrax/features/shell/LeaveDialog';
 import { NewsCard } from '@lacrax/features/shell/NewsCard';
 import { Sidebar } from '@lacrax/features/shell/Sidebar';
 import { TitleBar } from '@lacrax/features/shell/TitleBar';
-import { FinishedCard } from '@lacrax/features/task/finish/FinishedCard';
 import { TaskView } from '@lacrax/features/task/TaskView';
 import { api } from '@lacrax/lib/api';
 import { classes } from '@lacrax/utils/classes';
@@ -34,8 +32,7 @@ import styles from './App.module.css';
 
 export function App() {
   const t = useT();
-  const { value, homeKey, dialog, setDialog, finished, closeFinished, notice, error, setError } =
-    useAppState();
+  const { value, pageKey, dialog, setDialog, notice, error, setError } = useAppState();
   const [isTelling, setIsTelling] = useState(false);
   const isReady = !!value || !!error;
   useEffect(() => {
@@ -101,28 +98,13 @@ export function App() {
               <AiView />
             ) : value.view === 'task' && selected ? (
               <TaskView key={selected.id} task={selected} />
-            ) : agent || project ? (
-              <div className={styles.body}>
-                <Queue width={settings.queue_width} />
-                <ResizeHandle
-                  name={t`Width of the list`}
-                  value={settings.queue_width}
-                  min={240}
-                  max={520}
-                  onChange={(n) => value.updateSettings({ queue_width: n })}
-                />
-                {selected ? (
-                  <TaskView key={selected.id} task={selected} />
-                ) : agent ? (
-                  <AgentView key={agent.id} agent={agent} />
-                ) : (
-                  project && <ProjectView key={project.id} project={project} />
-                )}
-              </div>
+            ) : agent ? (
+              <AgentView key={pageKey} agent={agent} />
+            ) : project ? (
+              <ProjectView key={pageKey} project={project} />
             ) : (
-              <Home key={homeKey} />
+              <Home key={pageKey} />
             )}
-            {finished && <FinishedCard key={finished.id} task={finished} onClose={closeFinished} />}
           </div>
         </div>
         <Toast className={styles.toast}>{notice}</Toast>

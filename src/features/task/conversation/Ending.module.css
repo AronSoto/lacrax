@@ -1,0 +1,12 @@
+.ending {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 18px 0 0 36px;
+  font-size: var(--text-m);
+  color: var(--muted);
+}
+.ending time {
+  margin-left: auto;
+  font-size: var(--text-s);
+}

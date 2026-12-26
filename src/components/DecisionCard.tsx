@@ -9,6 +9,7 @@ export function DecisionCard({
   title,
   about,
   waits = true,
+  label,
   busy,
   settled,
   children,
@@ -19,6 +20,8 @@ export function DecisionCard({
   // What it takes to decide.
   about?: ReactNode;
   waits?: boolean;
+  // What it is, when it is neither a decision nor a box to write in.
+  label?: string;
   busy: boolean;
   settled: boolean;
   children?: ReactNode;
@@ -35,7 +38,7 @@ export function DecisionCard({
       ref={card}
       tabIndex={-1}
       className={classes('panel', styles.card)}
-      aria-label={waits ? t`Pending decision` : t`Write to the agent`}
+      aria-label={label ?? (waits ? t`Pending decision` : t`Write to the agent`)}
       aria-busy={busy}
       data-settled={settled || undefined}
     >

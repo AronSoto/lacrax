@@ -5,6 +5,7 @@ mod messages;
 pub mod permissions;
 mod process;
 mod reader;
+pub mod said;
 
 pub use account::*;
 pub use messages::*;
@@ -128,6 +129,14 @@ impl Ai {
         match self {
             Self::Claude => claude::on_event(reader, e),
             Self::Codex => codex::on_event(reader, e),
+        }
+    }
+
+    /// Whether this action is the one that a permission was asked for.
+    pub(crate) fn is_about(self, asked: &Value, folder: &str, action: &Message) -> bool {
+        match self {
+            Self::Claude => claude::is_about(asked, folder, action),
+            Self::Codex => codex::is_about(asked, action),
         }
     }
 

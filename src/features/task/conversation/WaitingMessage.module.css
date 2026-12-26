@@ -1,0 +1,8 @@
+.when {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 2px 0 -6px;
+  font-size: var(--text-s);
+  color: var(--muted);
+}

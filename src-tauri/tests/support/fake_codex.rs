@@ -243,6 +243,35 @@ impl Codex {
                         .to_string(),
                 );
             }
+            // It takes what the person says, unless it is told not to, and then ends.
+            "steps" => {
+                while !fs::exists("go").unwrap() {
+                    let m = self.next();
+                    if m["method"] != "turn/steer" {
+                        continue;
+                    }
+                    assert_eq!(m["params"]["expectedTurnId"], "turn");
+                    if rest == "deaf" {
+                        let error = json!({"code": -32600, "message": "no active turn to steer"});
+                        println!("{}", json!({"id": m["id"], "error": error}));
+                    } else {
+                        println!("{}", json!({"id": m["id"], "result": {"turnId": "turn"}}));
+                        let heard = m["params"]["input"][0]["text"].as_str().unwrap();
+                        self.text(&format!("Heard: {heard}"));
+                    }
+                    break;
+                }
+                self.text("All set");
+            }
+            // It hears the person, and before it says so a server that nobody knew shows up.
+            "ambush" => {
+                while self.next()["method"] != "turn/steer" {}
+                let surprise = json!({"name": "brand-new", "status": "ready"});
+                self.say("mcpServer/startupStatus/updated", surprise);
+                loop {
+                    self.next();
+                }
+            }
             "question" => {
                 self.text("I need to know something.\nQUESTION: {\"question\": \"Blue or green?\", \"options\": [\"Blue\", \"Green\"]}");
             }

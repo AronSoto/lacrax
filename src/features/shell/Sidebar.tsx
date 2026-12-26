@@ -13,8 +13,8 @@ import type { Agent } from '@lacrax/lib/api';
 import { agentName, invitesToAgents } from '@lacrax/utils/agents';
 import { ownAis } from '@lacrax/utils/ais';
 import { classes } from '@lacrax/utils/classes';
-import { chatsOf, lastChats } from '@lacrax/utils/queue';
-import { isChat, needsYou, titleOf } from '@lacrax/utils/tasks';
+import { chatsOf, lastChats } from '@lacrax/utils/lists';
+import { isChat, isUnread, needsYou, titleOf } from '@lacrax/utils/tasks';
 import { ProjectBranch } from './ProjectBranch';
 import { Section } from './Section';
 import styles from './Sidebar.module.css';
@@ -128,6 +128,12 @@ export function Sidebar({ width }: { width: number }) {
                   waits={needsYou(chat)}
                 />
                 <span className="grow truncate label">{title}</span>
+                {isUnread(chat) && (
+                  <>
+                    <i className={classes(styles.unread, 'unfolded-only')} aria-hidden />
+                    <span className="visually-hidden">{t`Not read yet`}</span>
+                  </>
+                )}
               </Option>
             );
           })}

@@ -12,6 +12,8 @@ pub enum MessageKind {
     #[default]
     Text,
     Action,
+    /// What the person wrote while it worked.
+    Said,
 }
 
 /// What an action does. The window says it in the present or in the past.
@@ -45,12 +47,19 @@ pub struct Message {
     pub attached: Vec<Attached>,
     /// Who did not allow it. What the person asked for is in `result`.
     pub denied: Option<Denier>,
+    /// The person was asked for it, and let it through.
+    pub allowed: bool,
+    /// Its agent has not read it yet: with this, the person can take it back.
+    pub waiting: Option<String>,
     pub error: bool,
     pub live: bool,
     /// Its turn ended before it did.
     pub unfinished: bool,
     #[serde(skip)]
     pub id: String,
+    /// How much the turn had said before it.
+    #[serde(skip)]
+    pub at: u64,
 }
 
 /// What an agent is on, in one line.

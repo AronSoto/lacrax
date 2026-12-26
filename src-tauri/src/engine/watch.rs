@@ -92,7 +92,13 @@ impl Engine {
                     (Status::Stopped, json!(problem))
                 }
             };
-            return self.finish_turn(t, &turn, status, decision);
+            // Whatever it left unread is next. If that cannot go, it is told as ended all the same.
+            let is_done = matches!(status, Status::Review | Status::Idle);
+            let went_on = if is_done { self.go_on(t, &turn) } else { Ok(false) };
+            return match went_on {
+                Ok(true) => Ok(()),
+                _ => self.finish_turn(t, &turn, status, decision).and(went_on.map(drop)),
+            };
         }
         match t.ai.pending(&run, Path::new(&t.folder)) {
             Some(s) => {
@@ -161,13 +167,8 @@ impl Engine {
         Ok(limit)
     }
 
-    pub(super) fn finish_turn(
-        &self,
-        t: &Task,
-        turn: &Turn,
-        status: Status,
-        decision: Value,
-    ) -> Res<()> {
+    /// Its figures and its changes, once its agent is gone.
+    pub(super) fn end_turn(&self, t: &Task, turn: &Turn) -> Res<()> {
         let run = self.run(&turn.id);
         let _ = fs::write(run.join("done"), "");
         let tokens = self.with_reader(t, &turn.id, |l| {
@@ -176,7 +177,17 @@ impl Engine {
         });
         self.db().close_turn(&turn.id, tokens)?;
         let base = self.move_base(t)?;
-        self.count_changes(&Task { base, ..t.clone() })?;
+        self.count_changes(&Task { base, ..t.clone() })
+    }
+
+    pub(super) fn finish_turn(
+        &self,
+        t: &Task,
+        turn: &Turn,
+        status: Status,
+        decision: Value,
+    ) -> Res<()> {
+        self.end_turn(t, turn)?;
         self.change_status(t, status, decision)?;
         {
             let mut r = self.readers();

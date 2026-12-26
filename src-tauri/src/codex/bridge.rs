@@ -10,6 +10,7 @@ use crate::{
     ai::{
         Launch,
         permissions::{Answer, ask, denial, write_whole},
+        said,
     },
     common::{Problem, Reason, Res, lock},
 };
@@ -123,7 +124,11 @@ fn serve(run: &Path) -> Res<()> {
         server.ask("skills/extraRoots/set", json!({"extraRoots": [skills]}))?;
     }
     let thread = open_thread(&mut server, &job, &servers)?;
-    start_turn(&mut server, &job, &thread, input(run, &text))?;
+    let id = start_turn(&mut server, &job, &thread, input(run, &text))?;
+    let midway = Midway::default();
+    if !job.only_answers {
+        midway.listen(run, &server.input, &thread, &id);
+    }
     // Now, before anything of this turn could have touched them.
     let given = skills.iter().chain(&job.reads).filter_map(|p| p.canonicalize().ok()).collect();
     let mut turn = Turn {
@@ -138,7 +143,9 @@ fn serve(run: &Path) -> Res<()> {
     while let Some(m) = server.next() {
         let (method, p) = (m["method"].as_str().unwrap_or_default(), &m["params"]);
         if !m["id"].is_null() {
-            if !method.is_empty() {
+            if method.is_empty() {
+                midway.on_answer(run, &m);
+            } else {
                 turn.on_request(&m);
             }
             continue;
@@ -146,16 +153,19 @@ fn serve(run: &Path) -> Res<()> {
         turn.listen(method, p);
         // One that nobody told to ask first could act on its own.
         if method == "mcpServer/startupStatus/updated" && !is_known(&servers, &p["name"]) {
+            midway.end(run);
             return Err(Reason::CodexUnguarded.with(p["name"].as_str().unwrap_or_default()));
         }
         if SHOWN.contains(&method) {
             write(&m);
         }
         if method == "turn/completed" && p["threadId"] == thread {
+            midway.end(run);
             return Ok(());
         }
     }
     // It left before the end: who watches sees that nothing says how it went.
+    midway.end(run);
     Ok(())
 }
 
@@ -213,7 +223,8 @@ fn input(run: &Path, text: &str) -> Vec<Value> {
     std::iter::once(text).chain(images).collect()
 }
 
-fn start_turn(server: &mut Server, job: &Job, thread: &Value, input: Vec<Value>) -> Res<()> {
+/// The name that Codex gives to it.
+fn start_turn(server: &mut Server, job: &Job, thread: &Value, input: Vec<Value>) -> Res<Value> {
     let mut turn = json!({
         "threadId": thread,
         "input": input,
@@ -227,7 +238,7 @@ fn start_turn(server: &mut Server, job: &Job, thread: &Value, input: Vec<Value>)
     if effort.is_string() {
         turn["effort"] = effort;
     }
-    server.ask("turn/start", turn).map(drop)
+    server.ask("turn/start", turn).map(|started| started["turn"]["id"].clone())
 }
 
 /// A conversation keeps its last effort: the normal one has to be said by its name.
@@ -238,6 +249,60 @@ fn normal_effort(server: &mut Server, job: &Job) -> Value {
     let all = server.ask("model/list", json!({"includeHidden": true})).unwrap_or_default();
     let known = all["data"].as_array().into_iter().flatten().find(|m| m["model"] == *job.model);
     known.map_or(Value::Null, |m| m["defaultReasoningEffort"].clone())
+}
+
+/// One more message of the person, in the middle of a turn.
+fn steer(id: &str, thread: &Value, turn: &Value, text: &str) -> Value {
+    json!({"id": id, "method": "turn/steer", "params": {
+        "threadId": thread, "expectedTurnId": turn,
+        "input": [{"type": "text", "text": text, "text_elements": []}]}})
+}
+
+/// What the person writes meanwhile, on its way to Codex.
+#[derive(Clone, Default)]
+struct Midway(Arc<Mutex<Told>>);
+
+#[derive(Default)]
+struct Told {
+    is_over: bool,
+    /// Those that Codex has not said yet whether it takes.
+    asked: HashSet<String>,
+}
+
+impl Midway {
+    fn listen(&self, run: &Path, input: &Input, thread: &Value, turn: &Value) {
+        let (told, run, input) = (self.0.clone(), run.to_owned(), input.clone());
+        let (thread, turn) = (thread.clone(), turn.clone());
+        thread::spawn(move || {
+            loop {
+                {
+                    let mut told = lock(&told);
+                    if told.is_over {
+                        return;
+                    }
+                    for (id, text) in said::take(&run) {
+                        input.say(&steer(&id, &thread, &turn, &text));
+                        told.asked.insert(id);
+                    }
+                }
+                thread::sleep(Duration::from_millis(300));
+            }
+        });
+    }
+
+    fn on_answer(&self, run: &Path, m: &Value) {
+        let id = m["id"].as_str().unwrap_or_default();
+        if lock(&self.0).asked.remove(id) && m["error"].is_object() {
+            said::give_back(run, id);
+        }
+    }
+
+    /// Without an answer, nobody read them.
+    fn end(&self, run: &Path) {
+        let mut told = lock(&self.0);
+        told.is_over = true;
+        told.asked.drain().for_each(|id| said::give_back(run, &id));
+    }
 }
 
 struct Turn {
@@ -378,11 +443,8 @@ impl Turn {
                     "threadId": p["threadId"], "itemId": p["itemId"], "message": why}}));
                 // Before the answer: until it comes, the turn is there to hear it.
                 if let Some(text) = said(&why) {
-                    input.say(
-                        &json!({"id": format!("said {id}"), "method": "turn/steer", "params": {
-                        "threadId": p["threadId"], "expectedTurnId": p["turnId"],
-                        "input": [{"type": "text", "text": text, "text_elements": []}]}}),
-                    );
+                    let steer = steer(&format!("said {id}"), &p["threadId"], &p["turnId"], &text);
+                    input.say(&steer);
                 }
             }
             let result = if asked["method"] == "mcpServer/elicitation/request" {

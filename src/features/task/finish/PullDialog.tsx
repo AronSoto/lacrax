@@ -17,15 +17,7 @@ import { pullName } from '@lacrax/utils/tasks';
 import styles from './PullDialog.module.css';
 
 // The only thing that leaves this PC: where it goes, with what words and who can read it.
-export function PullDialog({
-  task,
-  onClose,
-  onPublished,
-}: {
-  task: Task;
-  onClose: () => void;
-  onPublished: () => void;
-}) {
+export function PullDialog({ task, onClose }: { task: Task; onClose: () => void }) {
   const app = useApp();
   const t = useT();
   const { data: check, error, refresh } = useLoad(task.id, () => api.checkPull(task.id));
@@ -69,7 +61,6 @@ export function PullDialog({
     clear();
     await app.run(app.reload, url ? t`The new work is in the PR.` : t`PR created.`);
     if (!isGone.current) close();
-    onPublished();
   };
 
   // Once it goes up nothing takes it back: closing is not cancelling.

@@ -79,6 +79,8 @@ pub struct Task {
     pub created_at: i64,
     /// When it entered this status.
     pub since: i64,
+    /// The person had it in front since then.
+    pub is_seen: bool,
     /// In the queue, it does not start before this moment: its AI has no plan left until then.
     pub starts_at: i64,
     /// The branch that the person had open when it was created.
@@ -235,7 +237,6 @@ pub struct Settings {
     /// Closing the window leaves Lacrax next to the clock.
     pub stay_open: bool,
     pub sidebar_width: u32,
-    pub queue_width: u32,
     /// The parts of the window that are folded. Not an enum: a new one would reset every setting.
     pub folded: Vec<String>,
     /// What was explained already, or put away for good. Not an enum either.
@@ -263,7 +264,6 @@ impl Default for Settings {
             check_updates: true,
             stay_open: true,
             sidebar_width: 236,
-            queue_width: 340,
             folded: Vec::new(),
             seen: Vec::new(),
         }

@@ -1,3 +1,12 @@
+/* It tells its own width: with little of it, what can be done goes by its icon. */
+.box {
+  container: box / inline-size;
+}
+.tail {
+  padding: 2px 18px 4px;
+  font-size: var(--text-s);
+  color: var(--muted);
+}
 .text {
   display: block;
   width: 100%;
@@ -26,8 +35,8 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  padding: 6px 12px 12px;
+  gap: 2px;
+  padding: 6px 10px 10px;
 }
 .images {
   display: flex;

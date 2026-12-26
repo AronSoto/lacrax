@@ -126,6 +126,18 @@ fn deny(r: &mut EventReader, p: &Value) {
     }
 }
 
+/// Codex says for which one it asks, but not when it is a tool of a server.
+pub fn is_about(asked: &Value, action: &Message) -> bool {
+    let p = &asked["params"];
+    match p["itemId"].as_str() {
+        Some(id) => action.id == id,
+        None => {
+            let tool = format!("{} {}", text(&p["serverName"]), text(&p["_meta"]["tool_name"]));
+            action.verb == Some(Verb::Use) && action.text == tool
+        }
+    }
+}
+
 /// What an item does: nothing when it only thinks, and several things when it is of several files.
 fn actions(folder: &str, agent: &str, item: &Value) -> Vec<(Verb, String)> {
     let one = |verb: Verb, text: String| vec![(verb, text)];

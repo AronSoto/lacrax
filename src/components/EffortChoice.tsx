@@ -1,5 +1,6 @@
 import { useT } from '@verbaly/react';
 import { Slider } from '@lacrax/components/ui/Slider';
+import type { Agent } from '@lacrax/lib/api';
 import { type AiInfo, effortOf, effortsOf, effortWord } from '@lacrax/utils/ais';
 import { classes } from '@lacrax/utils/classes';
 import styles from './EffortChoice.module.css';
@@ -10,6 +11,7 @@ export function EffortChoice({
   model,
   effort,
   forEveryTask,
+  usual,
   onChange,
 }: {
   ai: AiInfo;
@@ -17,6 +19,8 @@ export function EffortChoice({
   // Empty: the one its app starts with.
   effort: string;
   forEveryTask?: boolean;
+  // The agent that does it, and how hard it always tries.
+  usual?: Pick<Agent, 'name' | 'model' | 'effort'>;
   onChange: (effort: string) => void;
 }) {
   const t = useT();
@@ -28,6 +32,14 @@ export function EffortChoice({
   if (!start) return null;
   const now = steps.find((x) => x.id === effort) ?? start;
   const name = effortWord(t, ai.id);
+  const own = usual && effortOf(t, ai, usual.model, usual.effort);
+  const { name: whose } = usual ?? {};
+  const always = own?.name;
+  const note = own
+    ? own.id === now.id
+      ? t`It is ${whose}'s.`
+      : t`${whose} uses ${always}.`
+    : now.id === start.id && t`It is where it starts.`;
   return (
     <div className={styles.effort}>
       <div className={styles.line} aria-hidden>
@@ -44,7 +56,7 @@ export function EffortChoice({
         <span>{t`Faster`}</span>
         <span>{t`More thorough`}</span>
       </div>
-      <p>{now.id === start.id ? t`${now.note} It is where it starts.` : now.note}</p>
+      <p>{[now.note, note].filter(Boolean).join(' ')}</p>
     </div>
   );
 }

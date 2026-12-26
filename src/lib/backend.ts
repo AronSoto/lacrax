@@ -47,6 +47,8 @@ export type Task = {
   created_at: number;
   // When it entered this status.
   since: number;
+  // The person had it in front since then.
+  is_seen: boolean;
   // In the queue, it does not start before this moment: its AI has no plan left until then.
   starts_at: number;
   // The branch that the person had open when it was created.
@@ -116,7 +118,6 @@ export type Settings = {
   // Closing the window leaves Lacrax next to the clock.
   stay_open: boolean;
   sidebar_width: number;
-  queue_width: number;
   // The parts of the window that are folded. Not an enum: a new one would reset every setting.
   folded: Array<string>;
   // What was explained already, or put away for good. Not an enum either.
@@ -169,6 +170,8 @@ export type Prompt = {
   effort: string;
   permissions: string;
 };
+
+export type Said = { text: string; images: Array<ImageAttachment>; attached: Array<Attached> };
 
 export type Review = { summary: string };
 
@@ -253,7 +256,7 @@ export type ModelRecord = {
   first_try: number;
 };
 
-export type MessageKind = 'user' | 'text' | 'action';
+export type MessageKind = 'user' | 'text' | 'action' | 'said';
 
 export type Verb =
   'read' | 'edit' | 'write' | 'delete' | 'run' | 'search' | 'open' | 'delegate' | 'use' | 'propose';
@@ -278,6 +281,10 @@ export type Message = {
   attached: Array<Attached>;
   // Who did not allow it. What the person asked for is in `result`.
   denied: Denier | null;
+  // The person was asked for it, and let it through.
+  allowed: boolean;
+  // Its agent has not read it yet: with this, the person can take it back.
+  waiting: string | null;
   error: boolean;
   live: boolean;
   // Its turn ended before it did.

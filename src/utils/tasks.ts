@@ -5,9 +5,9 @@ import { fileName, formatMoment } from './format';
 
 export const permissionModes = (t: T) =>
   [
-    ['default', t`Ask for permission`],
-    ['acceptEdits', t`Accept edits`],
-    ['plan', t`Plan only`],
+    ['default', t`Ask for permission`, t`It asks before changing or running something`],
+    ['acceptEdits', t`Accept edits`, t`It changes files without asking. Commands, it asks`],
+    ['plan', t`Plan only`, t`It reads and proposes. It changes nothing`],
   ] as const;
 
 export const statusLabels = (t: T): Record<Status, string> => ({
@@ -30,8 +30,18 @@ export const isChat = (t: Pick<Task, 'project'>) => !t.project;
 export const titleOf = (t: T, task: Task) =>
   task.is_named ? task.title : isChat(task) ? t`New chat` : t`New task`;
 
-export const needsYou = (t: Task) =>
-  ['permission', 'question', 'review', 'stopped', 'limit'].includes(t.status);
+// Its agent does not go on until the person says something.
+export const isBlocked = (t: Task) =>
+  ['permission', 'question', 'stopped', 'limit'].includes(t.status);
+
+// Its work is there to look at, and nobody is held up by it.
+export const isFinished = (t: Task) => t.status === 'review';
+
+// What ended is news only until it is opened: with ten of them, what is urgent would be lost.
+export const needsYou = (t: Task) => isBlocked(t) || (isFinished(t) && !t.is_seen);
+
+// A chat with an answer that nobody has read.
+export const isUnread = (t: Task) => t.status === 'idle' && !t.is_seen;
 
 export const isActive = (t: Task) => ['queued', 'running', 'permission'].includes(t.status);
 

@@ -10,6 +10,8 @@ import type { Problem } from '@lacrax/utils/problems';
 import { AttachedList } from './AttachedList';
 import { AttachMenu } from './AttachMenu';
 import { ModelMenu } from './ModelMenu';
+import { PermissionMenu } from './PermissionMenu';
+import { WhoMenu } from './WhoMenu';
 import styles from './Composer.module.css';
 
 const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];
@@ -33,10 +35,11 @@ export function Composer({
   send,
   label,
   placeholder,
-  note,
+  tail,
   only,
   tall,
   crew,
+  inChat,
   place,
   before,
   after,
@@ -47,12 +50,15 @@ export function Composer({
   send?: () => void;
   label: string;
   placeholder: string;
-  note?: string;
+  // What sending it does, while there is something to send.
+  tail?: string;
   // What it takes, if not everything: text, or also what is attached but with no options.
   only?: 'text' | 'files';
   tall?: boolean;
-  // Agents can be chosen too, and where it works.
+  // Something new: who does it is chosen too, and where it works.
   crew?: boolean;
+  // With no project, what is chosen is for a chat and not for a task.
+  inChat?: boolean;
   place?: ReactNode;
   before?: ReactNode;
   after?: ReactNode;
@@ -99,7 +105,7 @@ export function Composer({
     }
   };
   return (
-    <div className={classes(isOver && styles.over)}>
+    <div className={classes(styles.box, isOver && styles.over)}>
       {prompt.images.length > 0 && (
         <div className={styles.images}>
           {prompt.images.map((image, i) => {
@@ -141,13 +147,18 @@ export function Composer({
           }
         }}
       />
+      {tail && prompt.text.trim() && <p className={styles.tail}>{tail}</p>}
       <div className={styles.toolbar}>
         {before}
         {before && <span className="grow" />}
         {only !== 'text' && <AttachMenu onChoose={attach} />}
         {place}
+        {crew && <WhoMenu prompt={prompt} onChange={onChange} />}
         {!only && (
-          <ModelMenu prompt={prompt} note={note} crew={crew} keepsAi={!!note} onChange={onChange} />
+          <>
+            <ModelMenu prompt={prompt} inChat={inChat} onChange={onChange} />
+            <PermissionMenu prompt={prompt} inChat={inChat} onChange={onChange} />
+          </>
         )}
         {!before && <span className="grow" />}
         {after}

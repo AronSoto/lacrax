@@ -1,6 +1,6 @@
 //! Reads what the agent of a turn writes, in parts: only what is new since last time.
 
-use super::{Ai, Doing, Limit, Message, MessageKind, truncate_text};
+use super::{Ai, Doing, Limit, Message, MessageKind, permissions, truncate_text};
 use crate::common::Reason;
 use serde_json::Value;
 use std::{
@@ -45,6 +45,8 @@ pub struct EventReader {
     pub finish: Option<Finish>,
     /// How many actions the window was told about.
     told: usize,
+    /// Its turn is over, and what the person let through in it is marked for good.
+    is_marked: bool,
 }
 
 impl EventReader {
@@ -66,13 +68,39 @@ impl EventReader {
         self.rest.extend(fresh);
         // The last line may be half written: it waits for the next read.
         let Some(cut) = self.rest.iter().rposition(|b| *b == b'\n') else { return true };
+        let mut at = self.position - self.rest.len() as u64;
         let lines: Vec<u8> = self.rest.drain(..=cut).collect();
-        for l in lines.split(|b| *b == b'\n') {
+        for l in lines.split_inclusive(|b| *b == b'\n') {
+            let before = self.messages.len();
             if let Ok(v) = serde_json::from_slice::<Value>(l) {
                 self.ai.on_event(self, &v);
             }
+            self.messages.iter_mut().skip(before).for_each(|m| m.at = at);
+            at += l.len() as u64;
         }
         true
+    }
+
+    /// Marks what the person let through. Of a turn that is over, it is read from disk only once.
+    pub fn mark_allowed(&mut self, run: &Path, is_over: bool) {
+        if !self.is_marked {
+            self.mark(&permissions::allowed(run));
+            self.is_marked = is_over;
+        }
+    }
+
+    fn mark(&mut self, asked: &[Value]) {
+        self.messages.iter_mut().for_each(|m| m.allowed = false);
+        for asked in asked {
+            let is_it = |m: &&mut Message| {
+                let is_free = m.kind == MessageKind::Action && !m.allowed && m.denied.is_none();
+                is_free && self.ai.is_about(asked, &self.folder, m)
+            };
+            // One change of several files is asked for once.
+            if let Some(id) = self.messages.iter_mut().find(is_it).map(|m| m.id.clone()) {
+                self.messages.iter_mut().filter(|m| m.id == id).for_each(|m| m.allowed = true);
+            }
+        }
     }
 
     /// It failed before its AI read anything. Without plan it waits, which is another matter.

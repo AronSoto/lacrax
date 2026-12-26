@@ -60,23 +60,22 @@ fn rules(tool: &str, folders: &[PathBuf]) -> Vec<String> {
 }
 
 pub fn launch(claude: &Path, program: &Path, l: &Launch) -> Res<(u32, u64)> {
-    let forward_slashes = |p: &Path| p.to_string_lossy().replace('\\', "/");
-    let hook = format!(
-        "\"{}\" permission \"{}\" {}",
-        forward_slashes(program),
-        forward_slashes(l.run),
-        l.seconds
-    );
+    let [program, run] = [program, l.run].map(|p| p.to_string_lossy().replace('\\', "/"));
+    let hook = format!("\"{program}\" permission \"{run}\" {}", l.seconds);
+    let told = format!("\"{program}\" told \"{run}\"");
     let settings = l.run.join("settings.json");
     let contents = if l.only_answers {
         json!({"disableAllHooks": true})
     } else {
         let of = |tool: &str| rules(tool, l.reads);
         json!({
-            "hooks": {"PermissionRequest": [{"matcher": "*", "hooks": [
-                // Leaves room for Lacrax to deny before Claude cuts the hook off.
-                {"type": "command", "command": hook, "timeout": l.seconds + 60}
-            ]}]},
+            "hooks": {
+                "PermissionRequest": [{"matcher": "*", "hooks": [
+                    // Leaves room for Lacrax to deny before Claude cuts the hook off.
+                    {"type": "command", "command": hook, "timeout": l.seconds + 60}
+                ]}],
+                "PostToolBatch": [{"hooks": [{"type": "command", "command": told, "timeout": 10}]}],
+            },
             // What the person gave is only to be read, whatever their own settings allow.
             "permissions": {"allow": of("Read"), "ask": of("Edit")},
         })

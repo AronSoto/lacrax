@@ -21,6 +21,7 @@ import type {
   PullOffer,
   PullState,
   PullTarget,
+  Said,
   Settings,
   Task,
   TrayLine,
@@ -63,7 +64,12 @@ export const api = {
   rename: (task: string, title: string) => invoke<void>('rename_task', { task, title }),
   deleteTask: (task: string) => invoke<void>('delete_task', { task }),
   openFolder: (task: string) => invoke<void>('open_folder', { task }),
-  send: (task: string, prompt: Prompt) => invoke<void>('send_message', { task, prompt }),
+  // At work, as the person saw it: what it asked for since then is not answered with this.
+  send: (task: string, prompt: Prompt, atWork = false) =>
+    invoke<void>('send_message', { task, prompt, atWork }),
+  // Nothing: its agent had already read it.
+  takeBack: (task: string, said: string) => invoke<Said | null>('take_back', { task, said }),
+  see: (task: string) => invoke<void>('see_task', { task }),
   answer: (task: string, request: string, allow: boolean, message = '', always = false) =>
     invoke<void>('answer_permission', { task, request, allow, message, always }),
   stop: (task: string) => invoke<void>('stop_task', { task }),
@@ -91,6 +97,7 @@ export const api = {
   read: (task: string, path: string) => invoke<string>('read_file', { task, path }),
   openEditor: (task: string) => invoke<void>('open_editor', { task }),
   openProject: (project: string) => invoke<void>('open_project', { project }),
+  openProjectFolder: (project: string) => invoke<void>('open_project_folder', { project }),
   openLink: (url: string) => invoke<void>('open_link', { url }),
   saveSettings: (settings: Settings) => invoke<void>('save_settings', { settings }),
   revokeCommand: (p: AllowedCommand) => invoke<void>('revoke_command', { ...p }),

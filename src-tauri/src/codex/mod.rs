@@ -13,6 +13,6 @@ mod title;
 pub use account::account;
 pub use bridge::run;
 pub use cli::*;
-pub(crate) use events::on_event;
+pub(crate) use events::{is_about, on_event};
 pub use permissions::describe;
 pub use title::title;

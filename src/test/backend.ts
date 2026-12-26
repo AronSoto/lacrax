@@ -37,7 +37,6 @@ export const settings: Settings = {
   check_updates: true,
   stay_open: true,
   sidebar_width: 236,
-  queue_width: 340,
   folded: [],
   seen: [],
 };
@@ -66,6 +65,7 @@ export const task = (status: Status, change: Partial<Task> = {}): Task => ({
   removed: 0,
   created_at: Date.now() - 3600000,
   since: Date.now() - 120000,
+  is_seen: false,
   starts_at: 0,
   started_from: 'develop',
   merged_into: '',
@@ -247,6 +247,8 @@ export const message = (change: Partial<Message> = {}): Message => ({
   images: 0,
   attached: [],
   denied: null,
+  allowed: false,
+  waiting: null,
   error: false,
   live: false,
   unfinished: false,
@@ -264,14 +266,13 @@ export const emptyPrompt: Prompt = {
   permissions: 'default',
 };
 
-// The page of the project of every test, with the first of its tasks open
+// The page of the project of every test, and from it the first of its tasks, if it has any
 export function goToTasks() {
   const shop = screen.queryByRole('button', { name: /^shop/ });
   if (!shop) return;
   fireEvent.click(shop);
-  const list = within(screen.getByRole('navigation', { name: /^(Tasks|Tareas)$/ }));
-  const [first] = list.queryAllByRole('button');
-  if (first) fireEvent.click(first);
+  const list = screen.queryByRole('region', { name: /^(Tasks|Tareas)$/ });
+  if (list) fireEvent.click(within(list).getAllByRole('button')[0]!);
 }
 
 type Args = Record<string, unknown>;

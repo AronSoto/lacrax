@@ -1,8 +1,8 @@
 //! What the window reads of a task: what was said in it, and what its agent is on.
 
-use super::Engine;
+use super::{Engine, said::Waiting};
 use crate::{
-    ai::{self, Doing, EventReader, Message, MessageKind},
+    ai::{self, Doing, EventReader, Message, MessageKind, said},
     common::{Res, lock},
     db::Task,
 };
@@ -29,7 +29,9 @@ impl Engine {
         };
         self.show(id);
         let mut v = Vec::new();
+        let last = turns.last().map(|turn| turn.id.clone());
         for turn in turns {
+            let run = self.run(&turn.id);
             v.push(Message {
                 kind: MessageKind::User,
                 text: turn.instruction.clone(),
@@ -37,8 +39,10 @@ impl Engine {
                 attached: turn.attached.clone(),
                 ..Default::default()
             });
+            let start = v.len();
             self.with_reader(&t, &turn.id, |l| {
-                l.read(&self.run(&turn.id).join("events.jsonl"));
+                l.read(&run.join("events.jsonl"));
+                l.mark_allowed(&run, turn.closed);
                 v.extend(l.messages.iter().cloned().filter_map(|mut m| {
                     if m.kind == MessageKind::Text {
                         m.text = ai::split_question(&m.text).0;
@@ -52,9 +56,31 @@ impl Engine {
                 if !l.partial.is_empty() {
                     let text = l.partial.split("QUESTION:").next().unwrap_or_default();
                     let text = text.trim_end_matches(['*', '`']).to_owned();
-                    v.push(Message { text, live: !turn.closed, ..Default::default() });
+                    v.push(Message {
+                        text,
+                        live: !turn.closed,
+                        at: u64::MAX,
+                        ..Default::default()
+                    });
                 }
             });
+            for (at, text) in said::heard(&run) {
+                let i = v[start..].iter().position(|m| m.at >= at).map_or(v.len(), |i| start + i);
+                v.insert(i, Message { kind: MessageKind::Said, text, at, ..Default::default() });
+            }
+            if last.as_ref() == Some(&turn.id) {
+                v.extend(said::waiting(&run).into_iter().filter_map(|(id, one)| {
+                    let one: Waiting = serde_json::from_value(one).ok()?;
+                    Some(Message {
+                        kind: MessageKind::Said,
+                        text: one.text,
+                        images: one.images,
+                        attached: one.attached,
+                        waiting: Some(id),
+                        ..Default::default()
+                    })
+                }));
+            }
         }
         Ok(v)
     }
@@ -124,6 +150,7 @@ mod tests {
                 removed: 0,
                 created_at: 0,
                 since: 0,
+                is_seen: false,
                 starts_at: 0,
                 started_from: String::new(),
                 merged_into: String::new(),

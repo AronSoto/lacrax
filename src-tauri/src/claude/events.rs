@@ -124,6 +124,13 @@ fn place(folder: &str, path: &str) -> String {
     }
 }
 
+/// Claude Code does not say for which one it asks, but it says what it is.
+pub fn is_about(asked: &Value, folder: &str, action: &Message) -> bool {
+    let name = asked["tool_name"].as_str().unwrap_or_default();
+    let (verb, text) = describe_action(folder, name, &asked["tool_input"]);
+    action.verb == Some(verb) && action.text == text
+}
+
 fn describe_action(folder: &str, name: &str, e: &Value) -> (Verb, String) {
     let t = |k: &str| e[k].as_str().unwrap_or_default().to_owned();
     let path = |k: &str| place(folder, &t(k));

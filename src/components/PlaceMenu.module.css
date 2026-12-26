@@ -7,13 +7,3 @@
   border: 0;
   background: var(--border);
 }
-.place {
-  padding: 6px 10px;
-}
-.place b,
-.place small {
-  display: block;
-}
-.place b {
-  font-weight: 500;
-}

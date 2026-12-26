@@ -8,9 +8,10 @@ pub mod permissions;
 mod pieces;
 pub mod plugin;
 mod title;
+pub mod told;
 
 pub use account::*;
 pub use cli::*;
-pub(crate) use events::on_event;
+pub(crate) use events::{is_about, on_event};
 pub use pieces::*;
 pub use title::title;

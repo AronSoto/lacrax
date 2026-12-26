@@ -26,7 +26,7 @@
 1. **You ask.** Write what you need, attach files or a folder, and pick an AI and a model. With no project it is a chat. With one, it is a task.
 2. **A task works on its own copy.** Each agent gets its own worktree and branch, so several at once never collide. When you close the task, its work stays in the branch and the copy is deleted.
 3. **It waits for you.** When it needs something, its task is marked wherever you are in Lacrax. The others keep going.
-4. **You decide.** Approve, answer or correct, and the next one that waits opens on its own.
+4. **You decide.** Approve, answer or correct in the chat itself, also while it works, and the next one that waits is one press away.
 5. **You keep it or not.** Merge its changes into your branch, ready for you to read and commit, create a PR on GitHub, or discard them.
 
 ## Nothing important happens without you

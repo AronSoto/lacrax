@@ -1,92 +1,81 @@
 import { useT } from '@verbaly/react';
-import { CodeXml, GitBranch, Plus } from 'lucide-react';
+import { Folder, PanelRight } from 'lucide-react';
+import { useRef, useState } from 'react';
 import { useApp } from '@lacrax/app/context';
-import { useNewTask } from '@lacrax/app/useNewTask';
-import { PageHeader } from '@lacrax/components/PageHeader';
-import { Pieces, PiecesComing } from '@lacrax/components/Pieces';
+import { useOwnTask } from '@lacrax/app/useNewTask';
+import { SheetHeader } from '@lacrax/components/SheetHeader';
+import { StartBox, useStart } from '@lacrax/components/StartBox';
+import { TaskList } from '@lacrax/components/TaskList';
 import { Button } from '@lacrax/components/ui/Button';
-import { EmptyState } from '@lacrax/components/ui/EmptyState';
-import { Bone } from '@lacrax/components/ui/Skeleton';
 import { useLoad } from '@lacrax/hooks/useLoad';
 import { api, type Project } from '@lacrax/lib/api';
-import { classes } from '@lacrax/utils/classes';
-import { explain } from '@lacrax/utils/problems';
+import { listOf } from '@lacrax/utils/lists';
+import { emptyPrompt, joinPrompts } from '@lacrax/utils/tasks';
+import { ProjectDetails } from './ProjectDetails';
 import styles from './ProjectView.module.css';
 
-// What a project already tells to whoever works in it, with an agent or without one.
+// A project begins in its box, with all its tasks under it. What it is made of is one step away.
 export function ProjectView({ project }: { project: Project }) {
   const app = useApp();
   const t = useT();
   const { id, name } = project;
-  const startTask = useNewTask();
+  const start = useStart(`start project ${id}`, useOwnTask({ project: id }));
   const page = useLoad(id, () => api.projectPage(id), 'project');
   const { data: repos, error: noRepos } = useLoad('repos', api.projectRepos, 'every');
   const repo = repos?.find((r) => r.project === id)?.repo;
-  const editor = app.settings.editor === 'cursor' ? 'Cursor' : 'VS Code';
-  const pieces = page.data?.pieces ?? [];
+  const [isOpen, setOpen] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  const branch = page.data?.branch;
+  const about = [
+    branch && t`Branch ${branch}`,
+    repo ? t`${repo} on GitHub` : repo === '' && t`only on this PC`,
+  ];
   return (
-    <main className={classes(styles.project, 'arrives')} aria-label={name}>
-      <PageHeader
+    <main className={styles.project} aria-label={name}>
+      <SheetHeader
         picture={
-          <span className={styles.initial} aria-hidden>
-            {[...name][0]?.toUpperCase()}
+          <span className={styles.tile} aria-hidden>
+            <Folder size={16} />
           </span>
         }
         name={name}
-        about={<p className="code muted truncate selectable">{project.path}</p>}
-        actions={
-          <>
-            <Button onClick={() => void app.run(() => api.openProject(id))}>
-              <CodeXml size={16} aria-hidden />
-              <span className={styles.editor}>{t`Open in ${editor}`}</span>
-            </Button>
-            <Button onClick={() => startTask((draft) => ({ ...draft, project: id }))}>
-              <Plus size={16} aria-hidden />
-              {t`New task`}
-            </Button>
-          </>
-        }
+        about={about.filter(Boolean).join(', ') || project.path}
       >
-        <p className={styles.facts}>
-          {repo === undefined ? (
-            !noRepos && <Bone width={150} />
-          ) : repo ? (
-            <Button
-              variant="faint"
-              onClick={() => void app.run(() => api.openLink(`https://github.com/${repo}`))}
-            >
-              {t`${repo} on GitHub`}
-            </Button>
-          ) : (
-            <span>{t`Only on this PC, without GitHub`}</span>
-          )}
-          {page.data?.branch && (
-            <span className="row">
-              <GitBranch size={14} aria-hidden />
-              {page.data.branch}
-            </span>
-          )}
-        </p>
-        <p className={styles.about}>
-          {t`What the repository already brings. Every task of this project reads it, with an agent or without one.`}
-        </p>
-      </PageHeader>
-      {page.error ? (
-        <EmptyState role="alert">{explain(t, page.error)}</EmptyState>
-      ) : pieces.length ? (
-        <Pieces
-          pieces={pieces}
-          general={t`What every session should know`}
-          note={t`It lives in your repository, so it changes with a task and goes through your review.`}
-          onEdit={(file) => void app.run(() => api.openProjectFile(id, file))}
-        />
-      ) : !page.data ? (
-        <PiecesComing />
-      ) : (
-        <EmptyState title={t`It tells nothing to the agents yet`}>
-          <p>{t`With a CLAUDE.md or an AGENTS.md at its top, every task starts knowing how you work here. You can ask for it as a task.`}</p>
-        </EmptyState>
-      )}
+        <Button ref={button} aria-expanded={isOpen} onClick={() => setOpen(!isOpen)}>
+          <PanelRight size={16} aria-hidden />
+          {t`Details`}
+        </Button>
+      </SheetHeader>
+      <div className={styles.sheet}>
+        <StartBox
+          start={start}
+          title={t`What do we do in ${name}?`}
+          placeholder={t`Ask something, or ask for some work`}
+        >
+          <TaskList
+            title={t`Tasks`}
+            tasks={listOf(app.tasks.filter((task) => task.project === id))}
+          />
+        </StartBox>
+        {isOpen && (
+          <ProjectDetails
+            project={project}
+            page={page}
+            repo={noRepos ? undefined : repo}
+            onAsk={(text) => {
+              const { draft, write } = start;
+              // After what was already written: it is not in the way of anything.
+              const asked = { ...emptyPrompt(draft.prompt), text };
+              write({ project: id, prompt: joinPrompts(draft.prompt, asked) });
+              setOpen(false);
+            }}
+            onClose={() => {
+              setOpen(false);
+              button.current?.focus();
+            }}
+          />
+        )}
+      </div>
     </main>
   );
 }

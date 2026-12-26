@@ -1,77 +1,7 @@
 .agent {
-  container-type: inline-size;
   flex: 1;
   min-width: 0;
-  display: flex;
-  flex-direction: column;
-}
-.face {
-  position: relative;
-  padding: 0;
-  border: 0;
-  border-radius: 14px;
-  background: transparent;
-}
-.face > svg {
-  position: absolute;
-  inset: 0;
-  margin: auto;
-  color: #fff;
-  opacity: 0;
-  z-index: 1;
-  transition: opacity var(--fast);
-}
-/* Dark in both themes: what is under it is always light. */
-.face::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: rgb(8 9 11 / 0.6);
-  opacity: 0;
-  transition: opacity var(--fast);
-}
-.face:is(:hover, :focus-visible) > svg,
-.face:is(:hover, :focus-visible)::after {
-  opacity: 1;
-}
-.about {
-  max-width: 68ch;
-  margin-top: 12px;
-  font-size: var(--text-l);
-  line-height: 1.55;
-}
-.chips {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 10px;
-  margin: 8px 0 0 -12px;
-}
-.leftOut {
-  display: flex;
-  gap: 8px;
-  margin-top: 8px;
-  color: var(--muted);
-}
-.leftOut svg {
-  flex: none;
-  margin-top: 1px;
-}
-.tabs {
-  margin: 8px -20px 0 -28px;
-  padding: 0 28px;
-}
-.part {
-  flex: 1;
   min-height: 0;
   display: flex;
-}
-.panel {
-  width: 240px;
-}
-@media (max-height: 720px) {
-  .about {
-    display: none;
-  }
+  flex-direction: column;
 }

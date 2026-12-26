@@ -1,6 +1,6 @@
 import { useT } from '@verbaly/react';
 import { Image } from 'lucide-react';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Button } from '@lacrax/components/ui/Button';
 import type { Attached } from '@lacrax/lib/api';
 import { classes } from '@lacrax/utils/classes';
@@ -16,10 +16,15 @@ export function Asked({
   text,
   images = 0,
   attached = [],
+  waits,
+  children,
 }: {
   text: string;
   images?: number;
   attached?: Attached[];
+  // Nobody has read it yet.
+  waits?: boolean;
+  children?: ReactNode;
 }) {
   const t = useT();
   const [isWhole, setWhole] = useState(false);
@@ -27,7 +32,7 @@ export function Asked({
   return (
     <div className={styles.asked}>
       <h2 className="visually-hidden">{t`You`}</h2>
-      <div className={styles.bubble}>
+      <div className={styles.bubble} data-waits={waits || undefined}>
         <div className={classes(styles.words, 'selectable', isLong && !isWhole && styles.cut)}>
           {text.split(/(\n{2,})/).map((part, i) =>
             hasColumns(part) ? (
@@ -56,6 +61,7 @@ export function Asked({
           </small>
         )}
         <AttachedList attached={attached} className={styles.attached} />
+        {children}
       </div>
     </div>
   );

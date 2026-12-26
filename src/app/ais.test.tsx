@@ -142,11 +142,11 @@ test('who does a new task is chosen, with a model of its own', async () => {
   });
   await person.click(screen.getByRole('button', { name: 'New chat' }));
   const dialog = within(screen.getByRole('main', { name: 'Start' }));
-  const who = within(dialog.getByRole('group', { name: 'Who does it' }));
-  expect(who.getByRole('button', { name: /Claude/ }).getAttribute('aria-pressed')).toBe('true');
+  const who = within(dialog.getByRole('menu', { name: 'Who does it' }));
+  expect(who.getByRole('menuitemradio', { name: /^Claude/, checked: true })).toBeTruthy();
   await person.type(dialog.getByRole('textbox'), 'Fix the cart');
-  await person.click(who.getByRole('button', { name: 'Codex' }));
-  expect(dialog.getByText('82% used')).toBeTruthy();
+  // How much is used of each plan is known before choosing
+  await person.click(who.getByRole('menuitemradio', { name: /^Codex.*82% used$/ }));
   expect(dialog.getByRole('button', { name: 'Model: GPT-6-Luna, Light' })).toBeTruthy();
   // With the words of its app, and not those of the other one.
   expect(dialog.getByRole('slider', { name: 'Reasoning' })).toBeTruthy();
@@ -165,7 +165,7 @@ test('a task goes on with the AI that started it', async () => {
   const models = within(screen.getByRole('menu', { name: 'Model' }));
   const names = models.getAllByRole('menuitemradio').map((x) => x.querySelector('b')!.textContent);
   expect(names).toEqual(['GPT-6-Luna', 'GPT-7']);
-  await person.type(decision().getByRole('textbox'), 'Shorter{Enter}');
+  await person.type(screen.getByRole('textbox'), 'Shorter{Enter}');
   expect(rust.asked('send_message')[0]!.prompt).toMatchObject({ ai: 'codex', model: 'gpt-6-luna' });
 });
 
@@ -177,8 +177,10 @@ test('if the AI of the settings cannot work, a new task is offered to the other'
   const dialog = within(screen.getByRole('main', { name: 'Start' }));
   expect(dialog.getByRole('button', { name: 'Model: GPT-6-Luna, Light' })).toBeTruthy();
   // Next to it, only the agents, that can work with this one too
-  const who = within(dialog.getByRole('group', { name: 'Who does it' })).getAllByRole('button');
-  expect(who.map((x) => x.textContent)).toEqual(['Codex', 'Agents']);
+  const who = within(dialog.getByRole('menu', { name: 'Who does it' }));
+  const names = who.getAllByRole('menuitemradio').map((x) => x.querySelector('b')!.textContent);
+  expect(names).toEqual(['Codex']);
+  expect(who.getByRole('menuitem', { name: 'Create an agent' })).toBeTruthy();
 });
 
 test('with only Codex, the first chat can start too', async () => {
@@ -209,8 +211,6 @@ const spent = (resets_at: number, change: Partial<Task> = {}) =>
 
 test('without plan left, the task asks what to do and can wait for it', async () => {
   const { person, rust } = await open([spent(inAnHour())]);
-  const row = screen.getByRole('navigation', { name: 'Tasks' });
-  expect(within(row).getByText('Limit reached on Codex')).toBeTruthy();
   expect(decision().getByText('Codex reached its 30-day limit')).toBeTruthy();
   await person.click(decision().getByRole('button', { name: /^Wait until/ }));
   expect(rust.asked('wait_for_limit')[0]).toMatchObject({
@@ -221,7 +221,8 @@ test('without plan left, the task asks what to do and can wait for it', async ()
   const waits = spent(0, { status: 'queued', starts_at: inAnHour(), decision: null });
   rust.answer('load_state', state([waits], { accounts: [claude(), codex()] }));
   await rust.tell('tasks');
-  await waitFor(() => expect(within(row).getByText(/^Waits for Codex until/)).toBeTruthy());
+  const waiting = await screen.findByRole('region', { name: 'Waiting for its plan' });
+  expect(within(waiting).getByText(/^Codex has no plan left until/)).toBeTruthy();
   expect(screen.queryByRole('region', { name: 'Pending decision' })).toBeNull();
   await person.click(screen.getByRole('button', { name: 'Stop waiting' }));
   expect(rust.asked('stop_task')).toEqual([{ task: 'limit' }]);
@@ -229,8 +230,8 @@ test('without plan left, the task asks what to do and can wait for it', async ()
 
 test('a limit does not stop who wants to go on with another model', async () => {
   const { person, rust } = await open([spent(inAnHour())]);
-  await person.click(decision().getByRole('menuitemradio', { name: /GPT-7/ }));
-  await person.type(decision().getByRole('textbox'), 'be brief');
+  await person.click(screen.getByRole('menuitemradio', { name: /GPT-7/ }));
+  await person.type(screen.getByRole('textbox'), 'be brief');
   await person.click(decision().getByRole('button', { name: 'Try now' }));
   expect(rust.asked('resume_task')[0]!.prompt).toMatchObject({ model: 'gpt-7', text: 'be brief' });
 });

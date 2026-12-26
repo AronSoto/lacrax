@@ -112,6 +112,12 @@ export function effortOf(t: T, ai: AiInfo, model: string, effort: string): Effor
   return all.find((x) => x.id === effort) ?? all.find((x) => x.id === start) ?? all[0];
 }
 
+// In a word, for where the model is already said. One that takes none has nothing to say.
+export function effortNameOf(t: T, ais: AiInfo[], by: Choice) {
+  const ai = ais.find((x) => x.id === by.ai);
+  return ai && effortOf(t, ai, by.model, by.effort)?.name;
+}
+
 // Another model may not take the effort of the one before.
 export const effortFor = (t: T, ai: AiInfo, model: string, effort: string) =>
   effortsOf(t, ai, model).some(({ id }) => id === effort) ? effort : '';

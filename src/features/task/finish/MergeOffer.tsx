@@ -13,7 +13,7 @@ import { PullDialog } from './PullDialog';
 import styles from './MergeOffer.module.css';
 
 // Where the work of a closed task is, and how it gets to the folder of the person or to GitHub.
-export function MergeOffer({ task, onSettled }: { task: Task; onSettled?: () => void }) {
+export function MergeOffer({ task }: { task: Task }) {
   const app = useApp();
   const t = useT();
   const { data, error, refresh } = useLoad(`${task.id} ${task.since}`, () =>
@@ -56,9 +56,7 @@ export function MergeOffer({ task, onSettled }: { task: Task; onSettled?: () => 
 
   const { into = '', files: found = [] } = check ?? {};
   const files = fileList(t, found);
-  const merge = async () => {
-    if (await run(() => api.merge(task.id, into))) onSettled?.();
-  };
+  const merge = () => run(() => api.merge(task.id, into));
   const askTheAgent = () => {
     const text = t`${into} changed while you worked, and your branch clashes with it in ${files}. Merge ${into} into your branch, solve it keeping what both sides wanted, and commit it.`;
     return run(() => api.send(task.id, { ...emptyPrompt(task), text }), t`Message sent.`);
@@ -164,7 +162,6 @@ export function MergeOffer({ task, onSettled }: { task: Task; onSettled?: () => 
             setPublishing(false);
             void refresh();
           }}
-          onPublished={() => onSettled?.()}
         />
       )}
     </div>

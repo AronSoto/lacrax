@@ -1,6 +1,6 @@
 //! What the person asks for: a new task, one more message, or to go on.
 
-use super::{Engine, Event, Prompt};
+use super::{Engine, Event, Prompt, Said};
 use crate::{
     ai::{self, Ai},
     common::{Reason, Res, lock, now},
@@ -68,6 +68,7 @@ impl Engine {
             removed: 0,
             created_at: now(),
             since: now(),
+            is_seen: false,
             starts_at: 0,
             started_from: place.started_from,
             merged_into: String::new(),
@@ -117,9 +118,14 @@ impl Engine {
         Ok(Place { folder, ..Default::default() })
     }
 
-    /// Continues a task that waits for the person or has already ended.
+    /// Continues a task that waits for the person or has already ended. At work, it reads it then.
     pub fn send(&self, id: &str, p: Prompt) -> Res<()> {
-        self.send_at(id, p, 0)
+        if self.say_midway(id, &p, false)? { Ok(()) } else { self.send_at(id, p, 0) }
+    }
+
+    /// The same, written while the window showed it at work: it never answers what it asked since.
+    pub fn send_at_work(&self, id: &str, p: Prompt) -> Res<()> {
+        if self.say_midway(id, &p, true)? { Ok(()) } else { self.send_at(id, p, 0) }
     }
 
     /// The same, but in the queue until that moment.
@@ -132,14 +138,17 @@ impl Engine {
         if t.discarded {
             return Err(Reason::WorkDiscarded.into());
         }
-        let (mut text, mut images, mut attached) = (p.text.trim().to_owned(), p.images, p.attached);
+        let last = self.last_turn(id)?;
         let unread = self.unread(&t)?;
-        if let Some(before) = &unread {
-            // Its agent never got to read what it was asked for: both go together.
-            text = format!("{}\n\n{text}", before.instruction).trim().to_owned();
-            images.splice(0..0, self.images_of(before));
-            attached.splice(0..0, self.attached_of(before));
-        }
+        // Its agent never got to read what it was asked for: it all goes together.
+        let before = unread.as_ref().map(|turn| Said {
+            text: turn.instruction.clone(),
+            images: self.images_of(turn),
+            attached: self.attached_of(turn),
+        });
+        let now = Said { text: p.text, images: p.images, attached: p.attached };
+        let all = before.into_iter().chain(self.left_unsaid(&last)).chain([now]);
+        let Said { text, images, attached } = Said::join(all);
         if text.is_empty() {
             return Err(Reason::PromptEmpty.into());
         }
@@ -162,8 +171,9 @@ impl Engine {
             // Whatever it does now is not there yet.
             db.set_merged(id, "")?;
         }
-        if let Some(before) = &unread {
-            let _ = fs::remove_dir_all(self.run(&before.id));
+        match &unread {
+            Some(before) => drop(fs::remove_dir_all(self.run(&before.id))),
+            None => self.forget_unsaid(&last),
         }
         self.dispatch_now();
         (self.notify)(Event::Tasks);

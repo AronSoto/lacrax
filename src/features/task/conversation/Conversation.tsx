@@ -1,11 +1,15 @@
 import { useT } from '@verbaly/react';
 import { ArrowDown } from 'lucide-react';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 import { Bone, Lines, Skeleton } from '@lacrax/components/ui/Skeleton';
 import type { FileChange, Message, Task } from '@lacrax/lib/api';
 import { explain, type Problem } from '@lacrax/utils/problems';
+import { classes } from '@lacrax/utils/classes';
+import { isBlocked } from '@lacrax/utils/tasks';
 import { turnsOf } from '@lacrax/utils/turns';
 import { ConversationTurn } from './ConversationTurn';
+import { Ending } from './Ending';
+import { WaitingMessage } from './WaitingMessage';
 import styles from './Conversation.module.css';
 
 // So close to the end, who reads is following it.
@@ -17,12 +21,17 @@ export function Conversation({
   error,
   changes,
   openChanges,
+  takeBack,
+  decision,
 }: {
   task: Task;
   messages?: Message[];
   error?: Problem;
   changes: FileChange[];
   openChanges: (path?: string) => void;
+  takeBack: (said: string) => void;
+  // What it waits for, where it happened. It is there also while the rest is read, or if it fails.
+  decision: ReactNode;
 }) {
   const t = useT();
   const container = useRef<HTMLDivElement>(null);
@@ -36,8 +45,11 @@ export function Conversation({
     // What was out of sight has its real height once it is painted: the end is a bit further.
     let i = requestAnimationFrame(() => (i = requestAnimationFrame(goToEnd)));
     return () => cancelAnimationFrame(i);
-  }, [messages, task.status]);
+  }, [messages, task.status, task.decision, changes]);
   const name = t`Go to the end`;
+  // Of those that nobody has read, each one with its way back. The rest is what was said.
+  const waiting = messages?.filter((m) => m.waiting) ?? [];
+  const said = messages?.filter((m) => !m.waiting);
   return (
     <div className={styles.conversation}>
       <div
@@ -64,8 +76,8 @@ export function Conversation({
               </div>
             </Skeleton>
           )}
-          {messages &&
-            turnsOf(messages, task.status).map((turn, i) => (
+          {said &&
+            turnsOf(said, task.status).map((turn, i) => (
               <ConversationTurn
                 key={i}
                 turn={turn}
@@ -75,21 +87,32 @@ export function Conversation({
                 openChanges={openChanges}
               />
             ))}
+          {waiting.map((m) => (
+            <WaitingMessage
+              key={m.waiting}
+              message={m}
+              status={task.status}
+              onTakeBack={() => takeBack(m.waiting!)}
+            />
+          ))}
+          {messages && <Ending task={task} />}
+          {decision && <div className={styles.decision}>{decision}</div>}
         </div>
       </div>
       {!isAtEnd && (
         <button
           type="button"
-          className={styles.end}
-          aria-label={name}
-          data-tip={name}
+          className={classes(styles.end, isBlocked(task) && styles.asks)}
+          aria-label={isBlocked(task) ? undefined : name}
+          data-tip={isBlocked(task) ? undefined : name}
           onClick={() => {
             goToEnd();
             // It leaves on arriving, and would take the focus with it.
             container.current?.focus({ preventScroll: true });
           }}
         >
-          <ArrowDown size={16} />
+          <ArrowDown size={16} aria-hidden />
+          {isBlocked(task) && t`An answer waits for you`}
         </button>
       )}
     </div>

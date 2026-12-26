@@ -5,7 +5,7 @@ import { classes } from '@lacrax/utils/classes';
 import { AiOrb } from './AiOrb';
 import styles from './Face.module.css';
 
-// Who does a task: an agent or, without one, its AI. With a piece, it waits for the person.
+// Who it is, by its shape: a square face, an agent, and a round sphere, an AI on its own.
 export function Face({
   ai,
   seed,
@@ -18,6 +18,7 @@ export function Face({
   seed?: string;
   size?: number;
   works?: boolean;
+  // With a piece, it waits for the person.
   waits?: boolean;
 }) {
   return (
@@ -25,7 +26,7 @@ export function Face({
       {seed ? (
         <Portrait key={seed} seed={seed} />
       ) : (
-        <AiOrb ai={ai} state={works ? 'working' : 'rest'} size={Math.round(size * 0.64)} />
+        <AiOrb ai={ai} state={works ? 'working' : 'rest'} size={size} />
       )}
       {waits && <i className={classes('piece', styles.corner)} />}
     </span>

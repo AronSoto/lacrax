@@ -59,7 +59,7 @@ test('what it does is in sight while it works, and does not fold when it ends', 
   rust.answer('load_state', state([task('review', { id: 'one' })]));
   await rust.tell('conversation', 'one');
   await rust.tell('tasks');
-  await screen.findByText('Finished and waits for your review');
+  await screen.findByText('It finished. Do you take it as good?');
   expect(thread().getByText('It is kept now.')).toBeTruthy();
   expect(thread().getByText('Let me look')).toBeTruthy();
 });
@@ -72,7 +72,9 @@ test('what was denied is told with the words of the person', async () => {
     denied({ result: 'Leave the backups alone' }),
     denied({ denied: 'time' }),
   ]);
-  expect(thread().getAllByText('Denied')).toHaveLength(2);
+  // By the person, or because nobody answered
+  expect(thread().getByText('You denied')).toBeTruthy();
+  expect(thread().getByText('Denied')).toBeTruthy();
   expect(thread().getByText('You denied 2')).toBeTruthy();
   expect(thread().getByText('Leave the backups alone')).toBeTruthy();
   expect(thread().getByText('Nobody answered in time, so it was denied.')).toBeTruthy();
@@ -82,8 +84,62 @@ test('several files denied at once are told with one answer', async () => {
   const denied = { denied: 'person', error: true, result: 'Only the first one' } as const;
   const files = ['a.ts', 'b.ts'].map((name) => did('edit', name, denied));
   await open('running', [you('Change them'), ...files], { change: { ai: 'codex' } });
-  expect(thread().getAllByText('Denied')).toHaveLength(2);
+  expect(thread().getAllByText('You denied')).toHaveLength(2);
   expect(thread().getAllByText('Only the first one')).toHaveLength(1);
+});
+
+test('what the person let through is told as theirs, once it ran', async () => {
+  const allowed = did('run', 'npm run migrate', { allowed: true, result: 'Done' });
+  const { rust } = await open('running', [you('Do it'), { ...allowed, live: true }]);
+  expect(thread().queryByText('You allowed')).toBeNull();
+  rust.answer('conversation', [you('Do it'), allowed, did('run', 'npm test')]);
+  await rust.tell('conversation', 'one');
+  const row = (await thread().findByText('You allowed')).closest('summary')!;
+  expect(row.textContent).toContain('npm run migrate');
+  // What nobody was asked for is told as always
+  const rows = thread()
+    .getAllByText('Ran')
+    .map((x) => x.closest('summary'));
+  expect(rows.length > 0 && !rows.includes(row)).toBe(true);
+});
+
+test('what the agent read halfway is one more step, and what it has not read is apart', async () => {
+  const said = (text: string, change: Partial<Message> = {}) =>
+    message({ kind: 'said', text, ...change });
+  const file = { name: 'a.pdf', path: '', is_folder: false };
+  await open('running', [
+    you('Do it'),
+    did('edit', 'a.ts'),
+    said('In blue'),
+    did('edit', 'b.ts'),
+    said('In green', { waiting: '1' }),
+    said('As in here', { waiting: '2', attached: [file] }),
+  ]);
+  const steps = within(screen.getByRole('tabpanel').querySelector('details')!);
+  expect(steps.getByText('It read your message')).toBeTruthy();
+  expect(steps.getByText('In blue')).toBeTruthy();
+  expect(steps.queryByText('In green')).toBeNull();
+  expect(thread().getByText('It reads it when this step ends')).toBeTruthy();
+  expect(thread().getByText('It reads it when it finishes')).toBeTruthy();
+  // One message of the person begins a turn: these do not
+  expect(thread().getAllByRole('heading', { name: 'Claude' })).toHaveLength(1);
+});
+
+test('what waited when it stopped to ask goes with the answer', async () => {
+  const waits = message({ kind: 'said', text: 'In blue', waiting: '1' });
+  await open('question', [you('Do it'), waits], { change: { decision: { question: 'Which?' } } });
+  expect(thread().getByText('It goes with the next thing you send')).toBeTruthy();
+});
+
+test('reading above, what waits for an answer says so and leads to it', async () => {
+  const decision = { id: 'r', kind: 'command' as const, code: 'npm test' };
+  const { person } = await open('permission', FIXED, { change: { decision } });
+  const card = screen.getByRole('region', { name: 'Pending decision' });
+  const scroll = card.closest<HTMLElement>('[tabindex="-1"]:not(section)')!;
+  Object.defineProperties(scroll, { scrollHeight: { value: 2000 }, clientHeight: { value: 500 } });
+  fireEvent.scroll(scroll, { target: { scrollTop: 100 } });
+  await person.click(screen.getByRole('button', { name: 'An answer waits for you' }));
+  expect(scroll.scrollTop).toBeGreaterThanOrEqual(1500);
 });
 
 test('a command that failed says why under it, and gives the whole output', async () => {
@@ -191,7 +247,7 @@ test('the header says how the task is, who does it and where', async () => {
   await open('running', FIXED, { change: { ai: 'codex', actual_model: 'gpt-6-luna' } });
   const header = within(screen.getByRole('main').querySelector('header')!);
   expect(header.getByText('In progress')).toBeTruthy();
-  expect(header.getByText('GPT-6-Luna in shop, branch running')).toBeTruthy();
+  expect(header.getByText('Codex, without an agent, with GPT-6-Luna, in shop')).toBeTruthy();
   expect(thread().getByRole('heading', { name: 'Codex' })).toBeTruthy();
   expect(header.getByRole('button', { name: 'Open in VS Code' })).toBeTruthy();
 });
@@ -201,6 +257,6 @@ test('a conversation is told apart without seeing it', async () => {
   const headings = thread()
     .getAllByRole('heading')
     .map((h) => h.textContent);
-  expect(headings).toEqual(['You', 'Claude']);
+  expect(headings).toEqual(['You', 'Claude', 'It finished. Do you take it as good?']);
   expect(work()).toBeTruthy();
 });

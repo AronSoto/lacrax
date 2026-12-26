@@ -76,6 +76,23 @@ fn free_name(dir: &Path, name: &str) -> String {
         .unwrap_or_default()
 }
 
+/// Each file as it is now, in `dir`. A folder stays where it is.
+pub(super) fn keep_files(dir: &Path, given: &[Attached]) -> Res<Vec<Attached>> {
+    let keep = |given: &Attached| {
+        let path = Path::new(&given.path);
+        let one = one_of(path, fs::metadata(path).map_err(unreadable(path))?.is_dir());
+        if one.is_folder {
+            return Ok(one);
+        }
+        fs::create_dir_all(dir).map_err(|e| Reason::PromptNotSaved.with(e))?;
+        let name = free_name(dir, &one.name);
+        let copy = dir.join(&name);
+        fs::copy(path, &copy).map_err(unreadable(path))?;
+        Ok(Attached { name, path: copy.to_string_lossy().into_owned(), is_folder: false })
+    };
+    given.iter().map(keep).collect()
+}
+
 impl Engine {
     /// Writes to disk what its AI will receive. A file goes as it is now, and a folder stays put.
     pub(super) fn prepare_turn(
@@ -101,25 +118,19 @@ impl Engine {
         if ai == Ai::Claude {
             tell("Attached images (open them to see them)", &seen);
         }
-        let dir = run.join("files");
-        let (mut attached, mut files, mut folders) = (Vec::new(), Vec::new(), Vec::new());
-        for path in given.iter().map(|x| PathBuf::from(&x.path)) {
-            let mut one = one_of(&path, fs::metadata(&path).map_err(unreadable(&path))?.is_dir());
-            if one.is_folder {
-                folders.push(path);
-            } else {
-                fs::create_dir_all(&dir).map_err(failed)?;
-                one.name = free_name(&dir, &one.name);
-                fs::copy(&path, dir.join(&one.name)).map_err(unreadable(&path))?;
-                files.push(dir.join(&one.name));
-            }
-            attached.push(one);
-        }
-        tell("Attached files (open them to see them)", &files);
+        let kept = keep_files(&run.join("files"), given)?;
+        let of = |is_folder: bool| -> Vec<PathBuf> {
+            kept.iter().filter(|x| x.is_folder == is_folder).map(|x| (&x.path).into()).collect()
+        };
+        tell("Attached files (open them to see them)", &of(false));
         tell(
             "Attached folders (read what you need there, and change nothing unless asked)",
-            &folders,
+            &of(true),
         );
+        // In the history, where each one was.
+        let was =
+            |(one, given): (Attached, &Attached)| Attached { path: given.path.clone(), ..one };
+        let attached = kept.into_iter().zip(given).map(was).collect();
         fs::write(run.join("instruction.txt"), full).map_err(failed)?;
         Ok(Turn {
             id,
@@ -134,14 +145,7 @@ impl Engine {
 
     /// Those of a turn, as they were kept for its AI. One that is gone is not worth stopping for.
     pub(super) fn images_of(&self, turn: &Turn) -> Vec<ImageAttachment> {
-        let folder = self.run(&turn.id).join("attachments");
-        let read = |n: u32| {
-            IMAGES.iter().find_map(|(mime, ext)| {
-                let data = fs::read(folder.join(format!("{n}.{ext}"))).ok()?;
-                Some(ImageAttachment { mime: (*mime).into(), data: BASE64_STANDARD.encode(data) })
-            })
-        };
-        (1..=turn.images).filter_map(read).collect()
+        read_images(&self.run(&turn.id).join("attachments"), turn.images)
     }
 
     /// The same with the rest: a file comes from the copy that was made of it.
@@ -171,7 +175,18 @@ impl Engine {
     }
 }
 
-fn keep_images(dir: &Path, images: &[ImageAttachment]) -> Res<Vec<PathBuf>> {
+/// Those that `keep_images` left there.
+pub(super) fn read_images(dir: &Path, how_many: u32) -> Vec<ImageAttachment> {
+    let read = |n: u32| {
+        IMAGES.iter().find_map(|(mime, ext)| {
+            let data = fs::read(dir.join(format!("{n}.{ext}"))).ok()?;
+            Some(ImageAttachment { mime: (*mime).into(), data: BASE64_STANDARD.encode(data) })
+        })
+    };
+    (1..=how_many).filter_map(read).collect()
+}
+
+pub(super) fn keep_images(dir: &Path, images: &[ImageAttachment]) -> Res<Vec<PathBuf>> {
     let failed = |e: io::Error| Reason::PromptNotSaved.with(e);
     if !images.is_empty() {
         fs::create_dir_all(dir).map_err(failed)?;

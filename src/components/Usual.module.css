@@ -1,0 +1,18 @@
+.scope {
+  padding: 8px 10px 10px;
+  font-size: var(--text-s);
+  color: var(--muted);
+}
+.scope b {
+  font-weight: 500;
+  color: var(--text);
+}
+.usual {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: var(--text-s);
+  font-weight: 400;
+  color: var(--muted);
+  white-space: nowrap;
+}

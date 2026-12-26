@@ -1,5 +1,5 @@
 import { useT } from '@verbaly/react';
-import { ChevronRight, Copy, FileDiff, LoaderCircle } from 'lucide-react';
+import { ChevronRight, Copy, FileDiff, LoaderCircle, MessageCircle } from 'lucide-react';
 import { useState } from 'react';
 import { useApp } from '@lacrax/app/context';
 import { AgentText } from '@lacrax/components/AgentText';
@@ -25,7 +25,9 @@ export function ConversationTurn({ turn, task, ...around }: { turn: Turn; task: 
   const app = useApp();
   const t = useT();
   const { asked, work, answer, isLast } = turn;
-  const hasActions = work.some((step) => step.kind === 'action');
+  // What it read of the person halfway is one more step of its work.
+  const hasActions = work.some((step) => step.kind !== 'text');
+  const isAgent = !!app.agent(task.agent);
   const isThinking = isLast && around.status === 'running' && !work.at(-1)?.live;
   return (
     <>
@@ -34,7 +36,10 @@ export function ConversationTurn({ turn, task, ...around }: { turn: Turn; task: 
         <div className={styles.agent}>
           <TaskFace task={task} size={24} />
           <div>
-            <h2 className="visually-hidden">{whoDoes(app, task)}</h2>
+            <h2 className={styles.author}>
+              {whoDoes(app, task)}
+              {isAgent && <span className="muted"> {t`agent`}</span>}
+            </h2>
             {hasActions ? (
               <Work turn={turn} {...around} />
             ) : (
@@ -90,6 +95,16 @@ function Work({
         <AgentText key={step.at} className={styles.said}>
           {step.text}
         </AgentText>
+      );
+    if (step.kind === 'said')
+      return (
+        <div key={step.at} className={styles.heard}>
+          <p className={classes(styles.read, 'muted')}>
+            <MessageCircle size={15} aria-hidden />
+            {t`It read your message`}
+          </p>
+          <p className={classes(styles.words, 'selectable')}>{step.text}</p>
+        </div>
       );
     const hasDiff = changes.some(({ path }) => path === step.text);
     // Codex asks for several files at once, and each one brings the same answer.

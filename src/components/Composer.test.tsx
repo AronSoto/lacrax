@@ -35,7 +35,7 @@ function open(only?: 'text' | 'files') {
     const [prompt, setPrompt] = useState(emptyPrompt);
     written = prompt;
     return (
-      <AppContext value={{ run, ais: [aiInfo()] } as unknown as AppValue}>
+      <AppContext value={{ run, ais: [aiInfo()], agent: () => undefined } as unknown as AppValue}>
         <Composer
           prompt={prompt}
           onChange={setPrompt}

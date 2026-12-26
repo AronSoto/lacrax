@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import type { Status } from '@lacrax/lib/api';
 import { task } from '@lacrax/test/backend';
-import { leavesOf, queue } from './queue';
+import { leavesOf, listOf } from './lists';
 
 const NOON = new Date('2026-12-23T12:00:00').getTime();
 const at = (status: Status, hoursAgo: number, id = `${status} ${hoursAgo}`) => {
@@ -9,21 +9,19 @@ const at = (status: Status, hoursAgo: number, id = `${status} ${hoursAgo}`) => {
   return task(status, { id, since, created_at: since });
 };
 const names = (tasks: ReturnType<typeof at>[]) => tasks.map((x) => x.id);
-const shown = (tasks: ReturnType<typeof at>[]) =>
-  queue(tasks).map((group) => [group.id, names(group.tasks)]);
 
-test('what waits for the person comes first, and the one that waits longest on top', () => {
-  const tasks = [at('done', 1), at('running', 1), at('review', 1), at('permission', 5)];
-  expect(shown([...tasks, at('stopped', 2), at('cancelled', 40)])).toEqual([
-    ['waiting', ['permission 5', 'stopped 2', 'review 1']],
-    ['working', ['running 1']],
-    ['closed', ['done 1', 'cancelled 40']],
+test('whoever cannot go on comes first, then what ended, what works and what is closed', () => {
+  const seen = { ...at('review', 9), id: 'seen', is_seen: true };
+  const tasks = [at('done', 1), seen, at('running', 1), at('review', 6), at('permission', 5)];
+  expect(names(listOf([...tasks, at('stopped', 2), at('cancelled', 40)]))).toEqual([
+    'permission 5',
+    'stopped 2',
+    'review 6',
+    'running 1',
+    'seen',
+    'done 1',
+    'cancelled 40',
   ]);
-});
-
-test('with nothing to show there are no empty groups', () => {
-  expect(shown([])).toEqual([]);
-  expect(shown([at('done', 40)])).toEqual([['closed', ['done 40']]]);
 });
 
 test('under a project is all that is alive, and the last ones that were closed', () => {

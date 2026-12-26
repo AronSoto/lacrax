@@ -1,12 +1,14 @@
 import { useT } from '@verbaly/react';
 import { ChevronDown, Folder } from 'lucide-react';
 import { useApp } from '@lacrax/app/context';
+import { TaskFace } from '@lacrax/components/TaskFace';
 import { Fold } from '@lacrax/components/ui/Fold';
 import { IconButton } from '@lacrax/components/ui/IconButton';
 import { Option } from '@lacrax/components/ui/Option';
 import type { Project, Task } from '@lacrax/lib/api';
+import { aiNames } from '@lacrax/utils/ais';
 import { classes } from '@lacrax/utils/classes';
-import { leavesOf } from '@lacrax/utils/queue';
+import { leavesOf } from '@lacrax/utils/lists';
 import { needsYou, statusLabels, titleOf } from '@lacrax/utils/tasks';
 import styles from './ProjectBranch.module.css';
 
@@ -29,8 +31,7 @@ export function ProjectBranch({ project }: { project: Project }) {
   // Unfolded, the piece is on the task that waits.
   const isTold = waits && !isOpen;
   const press = () => {
-    const isOnIt = isHere && !app.selected;
-    if (!app.folded && own.length > 0 && (isOnIt || !isOpen)) app.toggleSection(key);
+    if (!app.folded && own.length > 0 && (isHere || !isOpen)) app.toggleSection(key);
     app.openPlace('project', id);
   };
   return (
@@ -87,21 +88,19 @@ function Leaf({ task }: { task: Task }) {
   const t = useT();
   const title = titleOf(t, task);
   const status = statusLabels(t)[task.status];
+  const agent = app.agent(task.agent)?.name;
+  const who = agent ? t`${agent}, agent` : aiNames[task.ai];
   return (
     <Option
       dense
       className={styles.leaf}
-      tip={`${title}\n${status}`}
+      tip={`${title}\n${who}\n${status}`}
       aria-current={app.selected?.id === task.id}
       onClick={() => app.openTask(task.id)}
     >
-      {needsYou(task) ? (
-        <i className="piece" aria-hidden />
-      ) : (
-        <i className={styles.dot} data-works={task.status === 'running' || undefined} aria-hidden />
-      )}
+      <TaskFace task={task} size={18} works={task.status === 'running'} waits={needsYou(task)} />
       <span className="grow truncate">{title}</span>
-      <span className="visually-hidden">{status}</span>
+      <span className="visually-hidden">{`${who}. ${status}`}</span>
     </Option>
   );
 }

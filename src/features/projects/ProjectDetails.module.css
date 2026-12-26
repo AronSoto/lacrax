@@ -1,0 +1,26 @@
+.details {
+  display: grid;
+  gap: 22px;
+}
+.details h3 {
+  margin-bottom: 6px;
+  font-size: var(--text-s);
+  font-weight: 500;
+  color: var(--muted);
+}
+.details p {
+  overflow-wrap: anywhere;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.repo {
+  margin-left: -8px;
+}
+/* Its rows line up with the text, and what lights them goes out of it. */
+.pieces {
+  margin-inline: -10px;
+}

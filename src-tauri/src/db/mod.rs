@@ -16,7 +16,7 @@ use serde_json::json;
 pub struct Db(Connection);
 
 const TASK_COLUMNS: &str = "id, project, title, status, decision, branch, folder, base, session, session_started, model, actual_model, \
-effort, permissions, (select coalesce(sum(tokens), 0) from turns where task = tasks.id), added, removed, created_at, since, started_from, merged_into, discarded, files, pull_request, uploaded, ai, starts_at, agent, is_named";
+effort, permissions, (select coalesce(sum(tokens), 0) from turns where task = tasks.id), added, removed, created_at, since, started_from, merged_into, discarded, files, pull_request, uploaded, ai, starts_at, agent, is_named, is_seen";
 
 fn db_error(x: rusqlite::Error) -> Problem {
     Reason::HistoryError.with(x)
@@ -58,6 +58,7 @@ fn read_task(r: &Row) -> rusqlite::Result<Task> {
         starts_at: r.get(26)?,
         agent: r.get(27)?,
         is_named: r.get(28)?,
+        is_seen: r.get(29)?,
         doing: None,
     })
 }
@@ -183,13 +184,21 @@ impl Db {
         t.commit().map_err(db_error)
     }
 
-    /// "since" only moves when the status or the decision is a different one.
+    /// "since" only moves when the status or the decision is a different one, new to the person.
     pub fn set_status(&self, id: &str, status: Status, decision: &serde_json::Value) -> Res<bool> {
         self.0
             .execute(
-                "update tasks set status = ?2, decision = ?3, since = ?4 where id = ?1 and (status <> ?2 or decision <> ?3)",
+                "update tasks set status = ?2, decision = ?3, since = ?4, is_seen = 0 where id = ?1 and (status <> ?2 or decision <> ?3)",
                 params![id, status_text(status), decision.to_string(), now()],
             )
+            .map_err(db_error)
+            .map(|n| n > 0)
+    }
+
+    /// The person had it in front. False when they already had.
+    pub fn see(&self, id: &str) -> Res<bool> {
+        self.0
+            .execute("update tasks set is_seen = 1 where id = ?1 and is_seen = 0", [id])
             .map_err(db_error)
             .map(|n| n > 0)
     }

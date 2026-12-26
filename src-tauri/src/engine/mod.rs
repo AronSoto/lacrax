@@ -26,6 +26,7 @@ mod conversation;
 mod copies;
 mod helper;
 mod pulls;
+mod said;
 mod turns;
 mod watch;
 
@@ -34,6 +35,7 @@ pub use attached::{Looked, look_at};
 use conversation::Readers;
 pub use copies::Loss;
 pub use pulls::{ProjectRepo, PullCheck, PullOffer};
+pub use said::Said;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Event {
@@ -306,6 +308,15 @@ impl Engine {
         self.db().set_status(id, Status::Running, &Value::Null)?;
         (self.notify)(Event::Tasks);
         (self.notify)(Event::Settled(id.into()));
+        Ok(())
+    }
+
+    /// The person has it in front: what it ended with is no longer news.
+    pub fn see(&self, id: &str) -> Res<()> {
+        let is_new = self.db().see(id)?;
+        if is_new {
+            (self.notify)(Event::Tasks);
+        }
         Ok(())
     }
 

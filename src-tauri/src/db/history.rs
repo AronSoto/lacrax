@@ -54,6 +54,9 @@ const MIGRATIONS: &[&str] = &[
      alter table tasks add column is_named integer not null default 1;",
     "alter table agents add column is_named integer not null default 0;
      alter table turns add column attached text not null default '[]';",
+    // What was finished before stays waiting, as it was: nobody knows whether it was looked at.
+    "alter table tasks add column is_seen integer not null default 1;
+     update tasks set is_seen = 0 where status = 'review';",
 ];
 
 fn cannot_open(path: &Path, x: rusqlite::Error) -> Problem {
@@ -279,6 +282,18 @@ mod tests {
         for status in every {
             db.set_status("t1", status, &serde_json::Value::Null).unwrap();
             assert_eq!(db.open_tasks().unwrap().len(), status.is_open() as usize, "{status:?}");
+        }
+    }
+
+    #[test]
+    fn what_was_finished_before_still_waits_to_be_seen() {
+        for (status, is_seen) in [("review", false), ("done", true), ("idle", true)] {
+            let h = History::version_1(1);
+            let c = Connection::open(h.path()).unwrap();
+            c.execute("update tasks set status = ?1", [status]).unwrap();
+            drop(c);
+            let db = Db::open(&h.path()).unwrap();
+            assert_eq!(db.task("t1").unwrap().is_seen, is_seen, "{status}");
         }
     }
 

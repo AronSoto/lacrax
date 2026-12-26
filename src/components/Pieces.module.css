@@ -4,18 +4,18 @@
   display: grid;
   grid-template-columns: 232px minmax(0, 1fr);
 }
-.pieces nav {
+.pieces > .list {
   padding: 12px 10px 20px 18px;
   border-right: 1px solid var(--border);
   overflow-y: auto;
 }
-.pieces nav h2 {
+.list h3 {
   padding: 12px 10px 4px;
   font-size: var(--text-s);
   font-weight: 500;
   color: var(--muted);
 }
-.pieces nav section:first-child h2 {
+.list section:first-child h3 {
   padding-top: 0;
 }
 .coming > div {
@@ -25,14 +25,14 @@
   max-width: 700px;
   padding-left: 32px;
 }
-.piece {
+.page {
   padding: 20px 32px 32px;
   overflow-y: auto;
 }
-.piece:focus-visible {
+.page:focus-visible {
   outline-offset: -2px;
 }
-.piece > div {
+.page > .piece {
   max-width: 640px;
 }
 .piece header {
@@ -100,12 +100,12 @@
   background: var(--soft);
   color: var(--muted);
 }
-/* The sheet tells its own width, whatever the window and the queue take. */
+/* The sheet tells its own width, whatever the window and the sidebar take. */
 @container (max-width: 640px) {
   .pieces {
     grid-template-columns: 180px minmax(0, 1fr);
   }
-  .pieces nav {
+  .pieces > .list {
     padding-left: 8px;
   }
   /* Under its name, past its icon: next to it, there is no room for the two. */
@@ -117,7 +117,7 @@
     flex-basis: 100%;
     padding: 0 0 4px 23px;
   }
-  .piece {
+  .page {
     padding-inline: 18px;
   }
 }

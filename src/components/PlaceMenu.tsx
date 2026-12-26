@@ -1,8 +1,8 @@
 import { useT } from '@verbaly/react';
-import { Check, ChevronDown, Folder, FolderPlus, MessageCircle } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { ChevronDown, Folder, FolderPlus, MessageCircle } from 'lucide-react';
 import { useApp } from '@lacrax/app/context';
 import { Button } from '@lacrax/components/ui/Button';
+import { Choice } from '@lacrax/components/ui/Choice';
 import { Option } from '@lacrax/components/ui/Option';
 import { Popover } from '@lacrax/components/ui/Popover';
 import { moveFocus } from '@lacrax/utils/focus';
@@ -23,25 +23,6 @@ export function PlaceMenu({
   const t = useT();
   const none = t`No project`;
   const name = app.project(project)?.name ?? none;
-  const line = (
-    choose: (next: string) => void,
-    [id, icon, text, note]: [string, ReactNode, string, string],
-  ) => (
-    <Option
-      key={id}
-      role="menuitemradio"
-      aria-checked={id === project}
-      className={styles.place}
-      onClick={() => choose(id)}
-    >
-      {icon}
-      <span className="grow">
-        <b className="truncate">{text}</b>
-        <small className="muted truncate">{note}</small>
-      </span>
-      {id === project && <Check size={16} aria-hidden />}
-    </Option>
-  );
   return (
     <Popover
       name={t`Where`}
@@ -61,13 +42,26 @@ export function PlaceMenu({
           close();
           onChange(next);
         };
-        const alone = <MessageCircle size={16} aria-hidden />;
-        const folder = <Folder size={16} aria-hidden />;
         return (
           <>
-            {line(choose, ['', alone, none, t`Questions and quick things`])}
+            <Choice
+              picture={<MessageCircle size={16} aria-hidden />}
+              name={none}
+              note={t`Questions and quick things`}
+              isChosen={!project}
+              onChoose={() => choose('')}
+            />
             <hr className={styles.line} />
-            {app.projects.map((p) => line(choose, [p.id, folder, p.name, p.path]))}
+            {app.projects.map((p) => (
+              <Choice
+                key={p.id}
+                picture={<Folder size={16} aria-hidden />}
+                name={p.name}
+                note={p.path}
+                isChosen={p.id === project}
+                onChoose={() => choose(p.id)}
+              />
+            ))}
             <Option
               role="menuitem"
               onClick={() => void app.addProject().then((added) => added && choose(added.id))}

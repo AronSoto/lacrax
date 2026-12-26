@@ -8,7 +8,7 @@ import { api, type Cue, type TrayWords } from '@lacrax/lib/api';
 import { currentLocale, type T } from '@lacrax/lib/i18n';
 import { type AiInfo, aiNames, ownAis, standingOf, tightest } from '@lacrax/utils/ais';
 import { formatMoment } from '@lacrax/utils/format';
-import { waitingOf } from '@lacrax/utils/queue';
+import { waitingOf } from '@lacrax/utils/lists';
 import { needsYou } from '@lacrax/utils/tasks';
 import type { AppValue } from './context';
 

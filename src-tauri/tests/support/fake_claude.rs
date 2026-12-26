@@ -31,21 +31,32 @@ fn finish(t: &str, error: bool) {
         "usage": {"input_tokens": 10, "cache_creation_input_tokens": 80, "cache_read_input_tokens": 5000, "output_tokens": 10}}));
 }
 
-/// Runs the hook as Claude does: the request on stdin, the decision on stdout.
-fn ask_permission(settings: &str, command: &str) -> Value {
+/// Runs a hook as Claude does: what happened on stdin, and what it says on stdout.
+fn run_hook(settings: &str, name: &str, event: Value) -> Value {
     let a: Value = serde_json::from_str(&fs::read_to_string(settings).unwrap()).unwrap();
-    let hook = a["hooks"]["PermissionRequest"][0]["hooks"][0]["command"].as_str().unwrap();
+    let hook = a["hooks"][name][0]["hooks"][0]["command"].as_str().unwrap();
     let p: Vec<&str> = hook.split('"').collect(); // "exe" permission "run" seconds
     let mut h = Command::new(p[1])
-        .args([p[2].trim(), p[3], p[4].trim()])
+        .args([p[2], p[3], p[4]].map(str::trim).into_iter().filter(|a| !a.is_empty()))
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .spawn()
         .unwrap();
+    h.stdin.take().unwrap().write_all(event.to_string().as_bytes()).unwrap();
+    let said = h.wait_with_output().unwrap().stdout;
+    let s: Value = serde_json::from_slice(&said).unwrap_or_default();
+    s["hookSpecificOutput"].clone()
+}
+
+fn ask_permission(settings: &str, command: &str) -> Value {
     let e = json!({"tool_name": "Bash", "tool_input": {"command": command, "description": "Test"}});
-    h.stdin.take().unwrap().write_all(e.to_string().as_bytes()).unwrap();
-    let s: Value = serde_json::from_slice(&h.wait_with_output().unwrap().stdout).unwrap();
-    s["hookSpecificOutput"]["decision"].clone()
+    run_hook(settings, "PermissionRequest", e)["decision"].clone()
+}
+
+fn wait_for_the_test() {
+    while !Path::new("go").exists() {
+        sleep(Duration::from_millis(20));
+    }
 }
 
 /// Asked for no turn: who it is, and what is left of its plan.
@@ -136,8 +147,8 @@ fn main() {
                 fs::write("new.txt", "one\ntwo\n").unwrap();
             }
             // Works until the test says so, and only then asks
-            while word == "later" && !Path::new("go").exists() {
-                sleep(Duration::from_millis(20));
+            if word == "later" {
+                wait_for_the_test();
             }
             let command =
                 prompt.split_once(' ').map_or("", |p| p.1).lines().next().unwrap_or_default();
@@ -154,6 +165,30 @@ fn main() {
                 json!({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "t1", "is_error": !allowed, "content": r}]}}),
             );
             finish(if allowed { "Done" } else { "Could not" }, false);
+        }
+        // One step, and what the person wrote meanwhile. Its helper asks too, and hears nothing.
+        "steps" => {
+            say(
+                json!({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "t1", "name": "Read", "input": {"file_path": "README.md"}}]}}),
+            );
+            wait_for_the_test();
+            let settings = after_flag("--settings").unwrap();
+            let helper = json!({"agent_id": "helper", "tool_calls": []});
+            assert!(run_hook(&settings, "PostToolBatch", helper).is_null());
+            say(
+                json!({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "t1", "content": "# Shop"}]}}),
+            );
+            let told = run_hook(&settings, "PostToolBatch", json!({"tool_calls": []}));
+            let told = told["additionalContext"].as_str().unwrap_or("nothing").to_owned();
+            text(&format!("Heard: {}", told.rsplit("\n\n").next().unwrap()));
+            finish("All set", false);
+        }
+        // It ends without another step, as the rest of what it was asked for says.
+        "waits" => {
+            wait_for_the_test();
+            let end = prompt.split_once(' ').map_or("All set", |p| p.1).trim().to_owned();
+            text(&end);
+            finish(&end, false);
         }
         "question" => {
             let t = "I need to know something.\nQUESTION: {\"question\": \"Blue or green?\", \"options\": [\"Blue\", \"Green\"]}";

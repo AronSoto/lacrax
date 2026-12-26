@@ -1,0 +1,12 @@
+@layer ui {
+  .choice b {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 500;
+  }
+  .choice small {
+    display: block;
+    overflow-wrap: anywhere;
+  }
+}

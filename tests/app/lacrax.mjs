@@ -101,7 +101,10 @@ const nameOf = (e) => (e.getAttribute('aria-label') ?? e.labels?.[0]?.innerText 
 const isSeen = (e) => e.getClientRects().length > 0 && !e.closest('h1');
 const controls = () => [...document.querySelectorAll('button, [role=option], [role=tab], summary, select, input, textarea')].filter(isSeen);
 const top = [...document.querySelectorAll('dialog[open]')].at(-1);
-const reachable = () => controls().filter((e) => !top || top.contains(e));
+// An open menu is what a person is looking at, whatever else has the same name behind it
+const over = document.querySelector('[popover]:popover-open');
+const isBehind = (e) => (over && !over.contains(e) ? 1 : 0);
+const reachable = () => controls().filter((e) => !top || top.contains(e)).sort((a, b) => isBehind(a) - isBehind(b));
 const find = (name) => reachable().find((e) => nameOf(e) === name) ?? reachable().find((e) => nameOf(e).startsWith(name));
 `;
 

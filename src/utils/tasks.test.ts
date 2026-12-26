@@ -1,7 +1,7 @@
 import { verbaly } from 'verbaly/app';
 import { expect, test } from 'vitest';
 import type { Message, Status } from '@lacrax/lib/api';
-import { task } from '@lacrax/test/backend';
+import { message, task } from '@lacrax/test/backend';
 import { isActive, isClosed, modelName, needsYou, requestTitle, taskLine, verbFor } from './tasks';
 
 const { t } = verbaly;
@@ -21,6 +21,9 @@ test('every status needs the person, works or is closed', () => {
   const those = (is: (x: ReturnType<typeof task>) => boolean) =>
     STATUSES.filter((status) => is(task(status)));
   expect(those(needsYou)).toEqual(['permission', 'question', 'review', 'stopped', 'limit']);
+  // What only ended stops asking for them once they have opened it.
+  expect(needsYou(task('review', { is_seen: true }))).toBe(false);
+  expect(needsYou(task('stopped', { is_seen: true }))).toBe(true);
   expect(those(isActive)).toEqual(['queued', 'running', 'permission']);
   expect(those(isClosed)).toEqual(['done', 'cancelled']);
 });
@@ -63,19 +66,8 @@ test('a task says in its line what it needs and where, or what its agent is on',
 });
 
 test('an action that was denied is never told as done', () => {
-  const action = (change: Partial<Message>): Message => ({
-    kind: 'action',
-    text: 'rm all',
-    verb: 'run',
-    result: '',
-    images: 0,
-    attached: [],
-    denied: null,
-    error: false,
-    live: false,
-    unfinished: false,
-    ...change,
-  });
+  const action = (change: Partial<Message>) =>
+    message({ kind: 'action', text: 'rm all', verb: 'run', ...change });
   expect(verbFor(t, action({ live: true }))).toBe('Runs');
   expect(verbFor(t, action({}))).toBe('Ran');
   expect(verbFor(t, action({ unfinished: true }))).toBe('Runs');

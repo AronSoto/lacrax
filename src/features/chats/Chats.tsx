@@ -3,7 +3,7 @@ import { useApp } from '@lacrax/app/context';
 import { TaskRow } from '@lacrax/components/TaskRow';
 import { Button } from '@lacrax/components/ui/Button';
 import { EmptyState } from '@lacrax/components/ui/EmptyState';
-import { chatsOf } from '@lacrax/utils/queue';
+import { chatsOf } from '@lacrax/utils/lists';
 import styles from './Chats.module.css';
 
 // All of them: in the sidebar there is only room for the last ones.

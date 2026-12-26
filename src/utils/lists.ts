@@ -1,13 +1,8 @@
 import type { Task } from '@lacrax/lib/api';
-import { isActive, isChat, isClosed, needsYou } from './tasks';
+import { isActive, isBlocked, isChat, isClosed, needsYou } from './tasks';
 
 // "home" is where Lacrax begins, and "task", one of them, or a chat, with the whole sheet for it.
 export type ViewName = 'home' | 'task' | 'chats' | 'ais' | 'agent' | 'project';
-
-export interface Group {
-  id: 'waiting' | 'working' | 'closed';
-  tasks: Task[];
-}
 
 const oldest = (a: Task, b: Task) => a.since - b.since;
 const newest = (a: Task, b: Task) => b.since - a.since;
@@ -23,18 +18,15 @@ export function lastChats(chats: Task[], most: number) {
   return chats.filter((x) => stays(x) || rest.includes(x));
 }
 
-// The one that waits longest goes first.
-export const waitingOf = (tasks: Task[]) => tasks.filter(needsYou).sort(oldest);
+// The one that waits longest goes first, and before what only ended, whoever cannot go on.
+export const waitingOf = (tasks: Task[]) =>
+  tasks.filter(needsYou).sort((a, b) => +isBlocked(b) - +isBlocked(a) || oldest(a, b));
 
-// The tasks of an agent or of a project, in its page.
-export function queue(tasks: Task[]): Group[] {
-  const groups: Group[] = [
-    // A pending permission is active and needs the person: here it waits.
-    { id: 'waiting', tasks: waitingOf(tasks) },
-    { id: 'working', tasks: tasks.filter((x) => isActive(x) && !needsYou(x)).sort(oldest) },
-    { id: 'closed', tasks: tasks.filter(isClosed).sort(newest) },
-  ];
-  return groups.filter((group) => group.tasks.length);
+// Those of an agent or of a project: what waits, what works, what is open, and the rest.
+export function listOf(tasks: Task[]) {
+  const rest = tasks.filter((x) => !needsYou(x)).sort(newest);
+  const rank = (x: Task) => (isActive(x) ? 0 : isClosed(x) ? 2 : 1);
+  return [...waitingOf(tasks), ...rest.sort((a, b) => rank(a) - rank(b))];
 }
 
 // Those that are seen under their project: all that is alive, the open one, and the last closed.

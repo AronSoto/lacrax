@@ -1,0 +1,6 @@
+/* In a narrow box its icon is enough: its name is in its tip. */
+@container box (max-width: 560px) {
+  .wide {
+    display: none;
+  }
+}

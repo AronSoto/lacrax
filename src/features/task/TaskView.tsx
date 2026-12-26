@@ -9,14 +9,18 @@ import { useBackendEvent } from '@lacrax/hooks/useBackendEvent';
 import { useLoad } from '@lacrax/hooks/useLoad';
 import { api, type Task } from '@lacrax/lib/api';
 import { classes } from '@lacrax/utils/classes';
-import { isChat, isClosed, modelName, statusLabels } from '@lacrax/utils/tasks';
+import { aiNames, effortNameOf } from '@lacrax/utils/ais';
+import { isBlocked, isChat, isClosed, modelName, statusLabels } from '@lacrax/utils/tasks';
 import { Changes } from '@lacrax/features/task/code/Changes';
 import { Conversation } from '@lacrax/features/task/conversation/Conversation';
+import { Decision } from '@lacrax/features/task/decide/Decision';
 import { Dock } from '@lacrax/features/task/decide/Dock';
+import { useAnswer } from '@lacrax/features/task/decide/useAnswer';
 import { Files } from '@lacrax/features/task/code/Files';
 import { StatusIcon } from './StatusIcon';
 import { TaskMenu } from './TaskMenu';
 import { TaskTitle } from './TaskTitle';
+import { useSeen } from './useSeen';
 import styles from './TaskView.module.css';
 
 const TABS: TabName[] = ['conversation', 'changes', 'files'];
@@ -32,16 +36,24 @@ export function TaskView({ task }: { task: Task }) {
   const [isNaming, setNaming] = useState(false);
   const editor = app.settings.editor === 'cursor' ? 'Cursor' : 'VS Code';
   const openIn = t`Open in ${editor}`;
-  const model = modelName(t, task);
   const project = app.project(task.project)?.name ?? '';
   const agent = app.agent(task.agent);
-  // Its prefix is the same in every task: it is whole in the menu.
-  const branch = task.branch.replace(/^lacrax\//, '');
+  const works = [modelName(t, task), effortNameOf(t, app.ais, task)].filter(Boolean).join(' ');
+  const ai = aiNames[task.ai];
+  const who = agent
+    ? inChat
+      ? t`${agent.name}, your agent, with ${works}, with no project`
+      : t`${agent.name}, your agent, with ${works}, in ${project}`
+    : inChat
+      ? t`${ai}, without an agent, with ${works}, with no project`
+      : t`${ai}, without an agent, with ${works}, in ${project}`;
+  const answer = useAnswer(task);
+  useSeen(task);
   // The one that is open in the changes. On coming back to them, the first one again.
   const [file, setFile] = useState('');
   const show = (next: TabName, path = '') => {
     if (next !== tab) setFile(path);
-    app.showTask(task.id, next);
+    app.showTab(next);
   };
   const thread = useLoad(task.id, () => api.conversation(task.id), 'conversation');
   const changes = useLoad(
@@ -60,6 +72,14 @@ export function TaskView({ task }: { task: Task }) {
     }
   });
 
+  const openChanges = (path?: string) => {
+    show('changes', path);
+    // What was pressed leaves with the conversation, and the keyboard goes on from here.
+    document.getElementById('task-changes')?.focus();
+  };
+  // In another part of it, what it waits for is out of sight.
+  const isAway = !inChat && tab !== 'conversation' && (isBlocked(task) || task.status === 'review');
+
   return (
     <main className={classes(styles.task, 'arrives')}>
       <header className={styles.header}>
@@ -71,15 +91,7 @@ export function TaskView({ task }: { task: Task }) {
               <StatusIcon status={task.status} />
               {statusLabels(t)[task.status]}
             </span>
-            <span className="truncate muted">
-              {inChat
-                ? agent
-                  ? t`${agent.name} with ${model}, with no project`
-                  : t`${model}, with no project`
-                : agent
-                  ? t`${agent.name} with ${model}, in ${project}, branch ${branch}`
-                  : t`${model} in ${project}, branch ${branch}`}
-            </span>
+            <span className="truncate muted">{who}</span>
           </p>
         </div>
         {hasCopy && (
@@ -114,11 +126,17 @@ export function TaskView({ task }: { task: Task }) {
             messages={thread.data}
             error={thread.error}
             changes={changes.data ?? []}
-            openChanges={(path) => {
-              show('changes', path);
-              // What was pressed leaves with the conversation, and the keyboard goes on from here.
-              document.getElementById('task-changes')?.focus();
-            }}
+            openChanges={openChanges}
+            takeBack={answer.takeBack}
+            decision={
+              <Decision
+                key={`${task.since} ${task.decision?.id}`}
+                task={task}
+                answer={answer}
+                changes={changes.data ?? []}
+                openChanges={openChanges}
+              />
+            }
           />
         )}
         {tab === 'changes' && (
@@ -132,7 +150,20 @@ export function TaskView({ task }: { task: Task }) {
         )}
         {tab === 'files' && <Files task={task} changes={changes.data ?? []} />}
       </div>
-      <Dock task={task} />
+      {isAway && (
+        <button
+          type="button"
+          className={styles.back}
+          onClick={() => {
+            show('conversation');
+            document.getElementById('task-conversation')?.focus();
+          }}
+        >
+          <i className="piece" aria-hidden />
+          {isBlocked(task) ? t`An answer waits for you` : t`It finished. Say if it is good`}
+        </button>
+      )}
+      <Dock task={task} answer={answer} />
     </main>
   );
 }

@@ -1,0 +1,18 @@
+.header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 57px;
+  padding: 8px 12px 8px 20px;
+  border-bottom: 1px solid var(--border);
+}
+.header h1 {
+  font-size: var(--text-xl);
+  font-weight: 600;
+  line-height: 22px;
+}
+.header p {
+  font-size: var(--text-s);
+  line-height: 18px;
+}

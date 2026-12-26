@@ -1,0 +1,53 @@
+@layer ui {
+  .panel {
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    width: 324px;
+    border-left: 1px solid var(--border);
+    background: var(--sheet);
+    overflow-y: auto;
+  }
+  .panel:focus {
+    outline: 0;
+  }
+  .panel > header {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+    padding: 6px 8px 6px 18px;
+    background: var(--sheet);
+  }
+  .panel > header h2 {
+    font-size: var(--text-l);
+    font-weight: 600;
+  }
+  .inside {
+    padding: 6px 18px 24px;
+  }
+  /* The sheet tells its own width, whatever the sidebar takes. */
+  @container sheet (max-width: 1020px) {
+    .panel {
+      position: absolute;
+      inset: 0 0 0 auto;
+      z-index: 3;
+      width: min(324px, 100%);
+      box-shadow: var(--shadow-l);
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .panel {
+      animation: slide var(--slow) var(--ease);
+    }
+  }
+  @keyframes slide {
+    from {
+      opacity: 0;
+      transform: translateX(12px);
+    }
+  }
+}

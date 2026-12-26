@@ -26,9 +26,8 @@ async function create(text, ai, from = 'New chat') {
   const [project] = (await app.ask('load_state')).projects;
   await app.press(from);
   if (ai) {
-    await app.press('Model: ');
+    await app.press('Who does it: ');
     await app.press(ai);
-    await app.press('Model: ');
   }
   await app.press('Where: ');
   await app.press(`${project.name} ${project.path}`);
@@ -46,7 +45,10 @@ const ran = (task) => {
   return existsSync(file) ? readFileSync(file, 'utf8') : null;
 };
 
-// Narrow, a click on a task opens it whole; wide, it shows on one side
+// What it says when it has ended, and waits for the yes of the person
+const ENDED = 'It finished. Do you take it as good?';
+
+// Narrow, the sidebar is only its icons, and a panel goes over the page
 describe.for([
   ['wide', { width: 1360, height: 860 }],
   ['narrow', { width: 900, height: 640 }],
@@ -82,7 +84,7 @@ describe.for([
       await create('permission npm test');
       await app.see('wants to run a command');
       await app.decide('Allow');
-      await app.see('Finished and waits for your review');
+      await app.see(ENDED);
       expect(ran(await app.task('permission npm test', 'review'))).toBe('npm test');
       expect(place.picture()).toEqual(before);
       await app.decide('Mark as done');
@@ -93,25 +95,29 @@ describe.for([
   walk('denying runs nothing, and the conversation tells it', async () => {
     await create('permission rm all');
     await app.see('wants to run a command');
-    await app.write('Or tell it what to do instead', 'leave it as it is');
+    await app.write('Your message', 'leave it as it is');
+    await app.see('On sending it you deny this permission');
     await app.decide('Deny and send');
-    await app.see('Finished and waits for your review');
+    await app.see(ENDED);
     expect(ran(await app.task('permission rm all', 'review'))).toBeNull();
-    await app.see('Denied');
+    await app.see('You denied');
     await app.see('leave it as it is');
     await app.decide('Mark as done');
   });
 
-  walk('after a decision the next one opens, and a double click does not answer it', async () => {
+  walk('after a decision nobody is taken away, and the next one is one press away', async () => {
     await create('permission one');
     await app.task('permission one', 'permission');
     await create('permission two');
     await app.task('permission two', 'permission');
     await goTo('permission one');
     await app.decide('Allow', 2);
-    await app.opened('permission two');
     await app.task('permission one', 'review');
+    await app.opened('permission one');
+    // The second click of a hurry answered nothing
     expect(ran(await app.task('permission two', 'permission'))).toBeNull();
+    await app.press('Also waiting for you: permission two');
+    await app.opened('permission two');
     await app.decide('Allow');
     expect(ran(await app.task('permission two', 'review'))).toBe('two');
     for (const title of ['permission one', 'permission two']) {
@@ -125,7 +131,7 @@ describe.for([
     await create(long);
     await app.see('wants to run a command');
     await app.decide('Allow');
-    await app.see('Finished and waits for your review');
+    await app.see(ENDED);
     const { tasks } = await app.ask('load_state');
     const { folder } = tasks.find((x) => x.title.startsWith('permission echo'));
     expect(ran({ folder })).toBe(long.replace('permission ', ''));
@@ -134,8 +140,7 @@ describe.for([
 
   walk('a long answer scrolls inside, with its end and its buttons in sight', async () => {
     await create(`tell ${'one more line, '.repeat(40)}\n${'- and another\n'.repeat(60)}`);
-    await app.see('Finished and waits for your review');
-    await app.press('Conversation');
+    await app.see(ENDED);
     await expect.poll(app.fits, { timeout: 5000 }).toBe(true);
     await app.decide('Mark as done');
   });
@@ -145,13 +150,28 @@ describe.for([
     await app.see('Blue or green?');
     await app.decide('Green');
     await app.see('Got: Green');
-    await app.see('Finished and waits for your review');
+    await app.see(ENDED);
     await app.decide('Mark as done');
+  });
+
+  walk('an agent is written to while it works, and reads it between two steps', async () => {
+    await create('steps');
+    const { folder } = await app.task('steps', 'running');
+    await app.see('README.md');
+    await app.write('Your message', 'In blue');
+    await app.press('Send');
+    await app.see('It reads it when this step ends');
+    writeFileSync(join(folder, 'go'), '');
+    await app.see('It read your message');
+    await app.see('Heard: In blue');
+    await app.see(ENDED);
+    await app.decide('Mark as done');
+    await app.see('You marked it as done');
   });
 
   walk('the review shows what changed, line by line', async () => {
     await create('change the title');
-    await app.see('Finished and waits for your review');
+    await app.see(ENDED);
     await app.press('Changes');
     await app.see('# Shop');
     await app.see('# Changed');
@@ -161,6 +181,8 @@ describe.for([
     await app.press('README.md');
     await app.see('# Changed');
     expect(place.picture()).toEqual(before);
+    // What is decided is in the chat, and from the code it is one press away
+    await app.press('It finished. Say if it is good');
     await app.decide('Mark as done');
   });
 
@@ -174,10 +196,11 @@ describe.for([
       await goTo('change the title');
       await app.press('Changes');
       await app.see('# Changed');
-      await app.write('Instruction for the agent', 'permission npm run again');
+      await app.write('Your message', 'permission npm run again');
       await app.decide('Send');
       await app.task('change the title', 'permission');
       expect(existsSync(join(folder, 'new.txt'))).toBe(true);
+      await app.press('An answer waits for you');
       await app.see('wants to run a command');
       await app.decide('Allow');
       expect(ran(await app.task('change the title', 'review'))).toBe('npm run again');
@@ -188,7 +211,7 @@ describe.for([
   walk('merging leaves the changes in the folder, and the commit to the person', async () => {
     const [, , branch] = before;
     await create('change the greeting');
-    await app.see('Finished and waits for your review');
+    await app.see(ENDED);
     await app.decide('Mark as done');
     // Something of theirs in the middle: it is not mixed, and it says why
     writeFileSync(join(place.repo, 'README.md'), 'half written');
@@ -212,7 +235,7 @@ describe.for([
   walk('a PR takes the branch to GitHub, once it is connected from here', async () => {
     const github = onGithub(place);
     await create('change the menu');
-    await app.see('Finished and waits for your review');
+    await app.see(ENDED);
     await app.decide('Mark as done');
     const { branch } = await app.task('change the menu', 'done');
     await app.press('Connect GitHub');
@@ -237,7 +260,7 @@ describe.for([
 
   walk('discarding takes the copy and the branch away, and nothing of the person', async () => {
     await create('change the footer');
-    await app.see('Finished and waits for your review');
+    await app.see(ENDED);
     const { folder, branch } = await app.task('change the footer', 'review');
     await app.press('More about this task');
     await app.press('Discard the work…');
@@ -308,12 +331,12 @@ describe.for([
     const after = (await app.task('permission npm run lint', 'permission')).decision;
     expect(after.id).toBe(decision.id);
     expect(ran({ folder })).toBeNull();
-    await app.write('Or tell it what to do instead', 'only this folder');
+    await app.write('Your message', 'only this folder');
     await app.decide('Deny and send');
     await app.see('I did not allow that action. Do this instead: only this folder');
     expect(ran({ folder })).toBeNull();
-    await app.write('Instruction for the agent', 'edit notes.txt');
-    await app.decide('Ask for the adjustment');
+    await app.write('Your message', 'edit notes.txt');
+    await app.decide('Send');
     await app.see('wants to write a file');
     await app.see('+ two');
     await app.decide('Allow');
@@ -338,10 +361,14 @@ describe.for([
     await app.see('npx cspell .');
     expect(existsSync(join(place.home, 'agents'))).toBe(false);
     await app.decide('Create it');
-    await app.see('Follows the guide');
+    // Created, it is there to ask it for something. How it is, is one step away
+    await app.see('What do you ask of Mara?');
     expect(readdirSync(join(place.home, 'agents'))).toHaveLength(1);
+    await app.press('Configure');
+    await app.see('Follows the guide');
+    await app.press('Back to the chat');
     // From its page, it is already the one who does it
-    await create('permission npm run post', '', 'New task');
+    await create('permission npm run post', '', 'Mara');
     await app.see('Mara wants to run a command');
     await app.decide('Allow');
     const { agent } = await app.task('permission npm run post', 'review');
@@ -351,6 +378,7 @@ describe.for([
 
   walk('its name and its face are changed from its page', async () => {
     await app.press('Mara');
+    await app.press('Configure');
     await app.press('Personalize');
     await app.press('Face 4');
     await app.press('Beard: the next one');
@@ -395,7 +423,7 @@ describe.for([
     await app.decide('Cancel task');
     // The other one goes on as if nothing had happened
     await create('something for Claude', 'Claude');
-    await app.see('Finished and waits for your review');
+    await app.see(ENDED);
     await app.decide('Mark as done');
   });
 
@@ -419,7 +447,7 @@ describe.for([
     await app.press('permission npm run deploy');
     await app.opened('permission npm run deploy');
     await app.see('You stopped it.');
-    await app.write('Instruction for the agent', 'permission npm run again');
+    await app.write('Your message', 'permission npm run again');
     await app.decide('Resume');
     await app.see('wants to run a command');
     await app.decide('Allow');
@@ -449,7 +477,7 @@ describe.for([
     await app.see('Invalid API key');
     await app.decide('Cancel task');
     await app.press('shop');
-    await app.see('Closed');
+    await app.see('Cancelled in shop');
   });
 
   walk('what was closed is in its project, also after opening it again', async () => {
@@ -460,7 +488,7 @@ describe.for([
     await app.press('Search tasks or actions');
     await app.write('Search tasks or actions', 'npm test');
     await app.key('Enter');
-    await app.see('Ran');
+    await app.see('You allowed');
   });
 
   walk('it changes to Spanish without closing', async () => {
@@ -469,7 +497,7 @@ describe.for([
     await app.see('Configuración');
     await app.press('Cerrar configuración');
     await app.press('shop');
-    await app.see('Cerradas');
+    await app.see('¿Qué hacemos en shop?');
   });
 
   walk('no page complained on its own', () => {

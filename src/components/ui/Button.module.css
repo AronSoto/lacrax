@@ -29,6 +29,15 @@
   .button[data-variant='primary']:hover {
     background: var(--button-hover);
   }
+  /* Dark on it in both themes: white on orange cannot be read. */
+  .button[data-variant='decide'] {
+    background: var(--brand);
+    box-shadow: none;
+    color: var(--on-brand);
+  }
+  .button[data-variant='decide']:hover {
+    background: color-mix(in srgb, var(--brand) 88%, white);
+  }
   .button[data-variant='quiet'] {
     background: transparent;
     box-shadow: none;

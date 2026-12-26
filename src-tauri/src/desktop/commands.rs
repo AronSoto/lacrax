@@ -13,7 +13,7 @@ use crate::{
     db::{ModelRecord, Project, Settings, Task},
     engine::{
         self, AgentPage, AppState, Engine, Looked, Loss, ProjectPage, ProjectRepo, Prompt,
-        PullCheck, PullOffer,
+        PullCheck, PullOffer, Said,
     },
     git,
     github::{Github, PullState, PullTarget},
@@ -212,11 +212,22 @@ pub fn delete_task(engine: Backend, task: String) -> Res<()> {
 }
 
 #[tauri::command(async)]
-pub fn send_message(engine: Backend, task: String, prompt: Prompt) -> Res<()> {
-    engine.send(&task, prompt)?;
+pub fn send_message(engine: Backend, task: String, prompt: Prompt, at_work: bool) -> Res<()> {
+    if at_work { engine.send_at_work(&task, prompt) } else { engine.send(&task, prompt) }?;
     // A greeting said nothing to name it by.
     name(&engine, &task);
     Ok(())
+}
+
+/// What its agent has not read yet, for the person to write it again.
+#[tauri::command(async)]
+pub fn take_back(engine: Backend, task: String, said: String) -> Res<Option<Said>> {
+    engine.take_back(&task, &said)
+}
+
+#[tauri::command(async)]
+pub fn see_task(engine: Backend, task: String) -> Res<()> {
+    engine.see(&task)
 }
 
 #[tauri::command(async)]
@@ -363,6 +374,13 @@ pub fn open_folder(app: AppHandle, engine: Backend, task: String) -> Res<()> {
 pub fn open_project(engine: Backend, project: String) -> Res<()> {
     let folder = engine.db().project(&project)?.path;
     open_in_editor(&engine, &folder)
+}
+
+/// The same, where the system shows it.
+#[tauri::command(async)]
+pub fn open_project_folder(app: AppHandle, engine: Backend, project: String) -> Res<()> {
+    let folder = engine.db().project(&project)?.path;
+    app.opener().open_path(folder, None::<&str>).map_err(|e| Reason::LinkFailed.with(e))
 }
 
 /// One file of an agent, for the person to change it by hand.

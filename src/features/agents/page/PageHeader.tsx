@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import styles from './PageHeader.module.css';
 
-// Whose page it is, what it is and what can be done from it: the same for an agent and a project.
+// Whose page it is, what it is and what can be done from it.
 export function PageHeader({
   picture,
   name,

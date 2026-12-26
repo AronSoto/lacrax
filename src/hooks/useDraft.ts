@@ -6,9 +6,16 @@ const kept = new Map<string, unknown>();
 export const addToDraft = <T>(key: string, value: T, join: (before: T, after: T) => T) =>
   void kept.set(key, kept.has(key) ? join(kept.get(key) as T, value) : value);
 
-// What was written and not sent outlives a change of task: the queue moves on by itself.
-export function useDraft<T>(key: string, empty: T) {
-  const [value, setValue] = useState<T>(() => (kept.has(key) ? (kept.get(key) as T) : empty));
+// What was written and not sent is there again on coming back.
+export function useDraft<T>(
+  key: string,
+  empty: T,
+  isWorthKeeping: (kept: T) => boolean = () => true,
+) {
+  const [value, setValue] = useState<T>(() => {
+    const before = kept.has(key) ? (kept.get(key) as T) : undefined;
+    return before !== undefined && isWorthKeeping(before) ? before : empty;
+  });
   const write = (next: T) => {
     kept.set(key, next);
     setValue(next);

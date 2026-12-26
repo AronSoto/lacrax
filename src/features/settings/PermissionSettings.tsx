@@ -17,7 +17,7 @@ export function PermissionSettings() {
       <SettingRow name={t`New tasks`} note={t`It can be changed in each task`}>
         <Select
           aria-label={t`Permissions of new tasks`}
-          options={permissionModes(t)}
+          options={permissionModes(t).map(([id, name]) => [id, name] as const)}
           value={app.settings.permissions}
           onChange={(e) => app.updateSettings({ permissions: e.target.value })}
         />

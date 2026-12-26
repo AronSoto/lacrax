@@ -2,7 +2,7 @@ import { createContext, useContext } from 'react';
 import type { Agent, AppState, Github, Project, Settings, Task } from '@lacrax/lib/api';
 import type { AiInfo } from '@lacrax/utils/ais';
 import type { Problem } from '@lacrax/utils/problems';
-import type { Group, ViewName } from '@lacrax/utils/queue';
+import type { ViewName } from '@lacrax/utils/lists';
 
 export type TabName = 'conversation' | 'changes' | 'files';
 // The parts of the sidebar that fold on their own, and each project in it.
@@ -27,22 +27,18 @@ export interface AppValue extends AppState {
   view: ViewName;
   // Whose page it is, when it is the one of an agent or of a project.
   place: string;
-  // The list on the left, and the one of its tasks that is open.
-  groups: Group[];
+  // The task, or the chat, that is open.
   selected: Task | undefined;
   tab: TabName;
   showView: (view: ViewName) => void;
   // Where a chat or a task begins, with its box ready to write.
   goHome: () => void;
+  // The box to ask something there. Again, it is ready to write.
   openPlace: (view: 'agent' | 'project', id: string) => void;
   // From anywhere: the task, or the chat, with the whole sheet.
   openTask: (id: string) => void;
-  // In the page that is open, next to its list. With a tab, that part of it.
-  showTask: (id: string, tab?: TabName) => void;
-  // This one is settled: opens the next one that waits, unless the person already left it.
-  goOn: (from: string) => void;
-  // The task that has just been done, whose work can go to the folder of the person. Empty: none.
-  offerMerge: (task: string) => void;
+  // Another part of the one that is open.
+  showTab: (tab: TabName) => void;
   // The version of Lacrax that is here, ready to go in. Empty: none.
   newVersion: string;
   offerVersion: (version: string) => void;

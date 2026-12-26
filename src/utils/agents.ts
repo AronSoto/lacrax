@@ -1,6 +1,6 @@
-import type { Agent, Ai, AppState, Piece, PieceKind, Prompt, Task } from '@lacrax/lib/api';
+import type { Agent, Ai, AppState, Piece, PieceKind, Project, Prompt, Task } from '@lacrax/lib/api';
 import type { T } from '@lacrax/lib/i18n';
-import { type AiInfo, aiNames, canWork, firstChoice } from './ais';
+import { type AiInfo, aiNames, canWork, effortOf, firstChoice, modelsOf } from './ais';
 
 // How the settings call what was explained once, and the invitation that was put away.
 export const EXPLAINED = 'agents';
@@ -33,6 +33,24 @@ export const askedOf = <D extends { prompt: Prompt }>(
   const choice = firstChoice(t, ais, agent);
   return { ...draft, prompt: { ...draft.prompt, ...choice, agent: id, permissions } };
 };
+
+// "Opus 5.6 Medium": the model and how hard it tries, by the names of its account.
+export function worksWith(t: T, ais: AiInfo[], by: Pick<Prompt, 'ai' | 'model' | 'effort'>) {
+  const ai = ais.find((x) => x.id === by.ai);
+  if (!ai) return aiNames[by.ai];
+  const model = modelsOf(t, ai).find((m) => m.id === by.model)?.name ?? by.model;
+  const effort = effortOf(t, ai, by.model, by.effort)?.name;
+  return [model || aiNames[by.ai], effort].filter(Boolean).join(' ');
+}
+
+// Where its last task was, if that project is still here: the next one is often there too.
+export function lastPlaceOf(tasks: Task[], projects: Project[]) {
+  const last = tasks.reduce<Task | undefined>(
+    (last, x) => (!last || x.created_at > last.created_at ? x : last),
+    undefined,
+  );
+  return projects.some((p) => p.id === last?.project) ? last!.project : '';
+}
 
 // They are plugins of Claude Code: another AI does not run everything that is in them.
 const LEFT_OUT: Record<Ai, PieceKind[]> = { claude: [], codex: ['hook', 'helper'] };

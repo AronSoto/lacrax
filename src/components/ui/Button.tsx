@@ -2,14 +2,14 @@ import type { ComponentProps } from 'react';
 import { classes } from '@lacrax/utils/classes';
 import styles from './Button.module.css';
 
-// Neutral on purpose, also the primary one: orange is only for what waits for the person.
+// Neutral on purpose, also the primary one. Orange is what settles the turn of the person.
 export function Button({
   variant,
   tip,
   className,
   ...rest
 }: Omit<ComponentProps<'button'>, 'title'> & {
-  variant?: 'primary' | 'quiet' | 'faint' | 'danger';
+  variant?: 'primary' | 'decide' | 'quiet' | 'faint' | 'danger';
   // What it does, when its text is not enough.
   tip?: string;
 }) {

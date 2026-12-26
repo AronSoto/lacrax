@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { Verb } from '@lacrax/lib/api';
+import type { T } from '@lacrax/lib/i18n';
 import { classes } from '@lacrax/utils/classes';
 import { fileName } from '@lacrax/utils/format';
 import { OF_A_FILE, verbFor } from '@lacrax/utils/tasks';
@@ -34,6 +35,14 @@ const ICONS: Record<Verb, typeof Eye> = {
   use: Blocks,
   propose: ListTodo,
 };
+
+// What the person decided is told as theirs, once it is over: it is where they look for it later.
+const saidOf = (t: T, step: Step) =>
+  step.denied === 'person'
+    ? t`You denied`
+    : step.allowed && !step.live && !step.unfinished
+      ? t`You allowed`
+      : verbFor(t, step);
 
 // What the agent did, on what and how it ended. It opens to tell the whole of it.
 export function ConversationAction({
@@ -62,7 +71,7 @@ export function ConversationAction({
   const inside = (
     <>
       <Icon size={15} aria-hidden />
-      <span className={styles.verb}>{asks ? t`Asks` : verbFor(t, step)}</span>
+      <span className={styles.verb}>{asks ? t`Asks` : saidOf(t, step)}</span>
       <span className="code truncate" data-tip={text}>
         {folder && <span className="muted">{folder}</span>}
         {name}
@@ -75,7 +84,7 @@ export function ConversationAction({
         ) : unfinished ? (
           t`It did not finish`
         ) : denied ? (
-          t`Denied`
+          denied === 'time' && t`Denied`
         ) : error ? (
           <b className="red">{t`Failed`}</b>
         ) : (

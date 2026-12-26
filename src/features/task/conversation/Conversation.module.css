@@ -53,3 +53,31 @@
 .end:hover {
   background: var(--panel-hover);
 }
+/* Under what was said, lined up with it and not with its picture. */
+.decision {
+  margin: 18px 0 6px 36px;
+  font-size: var(--text-m);
+  line-height: 1.5;
+}
+.decision:empty {
+  display: none;
+}
+/* With something to decide down there, it says so, and it is in the middle of the way. */
+.asks {
+  right: auto;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: auto;
+  padding: 0 14px;
+  border-radius: 16px;
+  font-weight: 500;
+  translate: -50% 0;
+}
+.asks::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  background: var(--brand);
+}
