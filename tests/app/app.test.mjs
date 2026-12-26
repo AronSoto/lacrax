@@ -40,6 +40,12 @@ async function goTo(title) {
   await app.press(title);
   await app.opened(title);
 }
+// How an agent is. Where it would cover the conversation, it waits to be asked for
+async function openSheet() {
+  await app.see('You are changing how');
+  if (!(await app.shows('What it does its tasks with'))) await app.press('How it is');
+  await app.see('What it does its tasks with');
+}
 const ran = (task) => {
   const file = join(task.folder, 'executed.txt');
   return existsSync(file) ? readFileSync(file, 'utf8') : null;
@@ -349,22 +355,22 @@ describe.for([
     await app.press('Search tasks or actions');
     await app.write('Search tasks or actions', 'Create an agent');
     await app.key('Enter');
-    // The first time it is explained, and what is asked for comes after
+    // The first time it is explained, over the box where it is asked for
     await app.see('An agent is your AI, working your way');
-    await app.press('Next');
-    await app.see('You build it by talking');
-    await app.press('Skip');
+    await app.press('Close the explanation');
     await app.write('What you want it for', 'Writes for the shop');
     await app.press('Build the agent');
-    await app.see('Claude put this agent together. Is it right?');
+    await app.see('Do we create Mara?');
     // What would run on its own is there to read, and nothing is on disk until it is approved
     await app.see('npx cspell .');
     expect(existsSync(join(place.home, 'agents'))).toBe(false);
-    await app.decide('Create it');
+    await app.decide('Create Mara');
     // Created, it is there to ask it for something. How it is, is one step away
     await app.see('What do you ask of Mara?');
     expect(readdirSync(join(place.home, 'agents'))).toHaveLength(1);
     await app.press('Configure');
+    await openSheet();
+    await app.press('See its files');
     await app.see('Follows the guide');
     await app.press('Back to the chat');
     // From its page, it is already the one who does it
@@ -379,14 +385,19 @@ describe.for([
   walk('its name and its face are changed from its page', async () => {
     await app.press('Mara');
     await app.press('Configure');
-    await app.press('Personalize');
+    await openSheet();
+    await app.press('Change its face');
     await app.press('Face 4');
     await app.press('Beard: the next one');
     await app.see('1 of 2');
-    await app.press('Name', 3);
-    await app.write('Name', 'Vera');
     await app.press('Save');
     await app.see('Saved.');
+    await app.press('Name', 3);
+    await app.write('Name', 'Vera');
+    await app.key('Enter');
+    await expect
+      .poll(async () => (await app.ask('load_state')).agents[0].name, { timeout: 20000 })
+      .toMatch(/Vera/);
     const [agent] = (await app.ask('load_state')).agents;
     expect(agent.name).toMatch(/Vera/);
     expect(agent.face).toMatch(/^\S+-3 hair=\d+ glasses=\d beard=1$/);

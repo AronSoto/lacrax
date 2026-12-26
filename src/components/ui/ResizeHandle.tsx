@@ -8,6 +8,7 @@ const FOLDS_AT = 60;
 // Edge that resizes a panel, by dragging or with the arrow keys.
 export function ResizeHandle({
   name,
+  edge = 'right',
   value,
   min,
   max,
@@ -15,6 +16,8 @@ export function ResizeHandle({
   onFold,
 }: {
   name: string;
+  // The side of the panel where it is: that is where it grows to.
+  edge?: 'left' | 'right';
   value: number;
   min: number;
   max: number;
@@ -22,6 +25,7 @@ export function ResizeHandle({
   onFold?: () => void;
 }) {
   const [dragging, setDragging] = useState(false);
+  const grows = edge === 'left' ? -1 : 1;
   const clamp = (n: number) => Math.round(Math.min(max, Math.max(min, n)));
   return (
     <div
@@ -38,19 +42,21 @@ export function ResizeHandle({
         const d = { ArrowLeft: -16, ArrowRight: 16 }[e.key];
         if (d) {
           e.preventDefault();
-          onChange(clamp(value + d));
+          const next = clamp(value + d * grows);
+          if (next !== value) onChange(next);
         }
       }}
       onPointerDown={(e) => {
         const el = e.currentTarget;
-        const panel = el.previousElementSibling as HTMLElement;
+        const beside = edge === 'left' ? el.nextElementSibling : el.previousElementSibling;
+        const panel = beside as HTMLElement;
         const x = e.clientX;
         let wanted = value;
         el.setPointerCapture(e.pointerId);
         setDragging(true);
         // Dragging only moves the panel; the width is saved on release.
         const onMove = (m: PointerEvent) => {
-          wanted = value + m.clientX - x;
+          wanted = value + (m.clientX - x) * grows;
           panel.style.width = `${clamp(wanted)}px`;
         };
         el.addEventListener('pointermove', onMove);

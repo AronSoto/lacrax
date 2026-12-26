@@ -14,6 +14,8 @@ pub(super) struct Readers {
     /// The task on the window. The others are forgotten when they end.
     pub(super) shown: String,
     pub(super) tasks: HashMap<String, HashMap<String, EventReader>>,
+    /// Those that are building an agent, by turn.
+    pub(super) builders: HashMap<String, super::agents::Builder>,
 }
 
 impl Engine {

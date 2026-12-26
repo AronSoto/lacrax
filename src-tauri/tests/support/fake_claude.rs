@@ -117,11 +117,12 @@ fn main() {
         }
         return println!("Successfully updated");
     }
-    if args.iter().any(|a| a == "--input-format") {
-        return tell_the_account();
-    }
     let after_flag =
         |f: &str| args.iter().position(|a| a == f).and_then(|i| args.get(i + 1)).cloned();
+    let builds = after_flag("--append-system-prompt-file").is_some();
+    if !builds && args.iter().any(|a| a == "--input-format") {
+        return tell_the_account();
+    }
     let mut prompt = String::new();
     std::io::stdin().read_to_string(&mut prompt).unwrap();
     if after_flag("--tools").is_some_and(|tools| tools.is_empty()) {
@@ -131,7 +132,17 @@ fn main() {
         assert!(args.iter().any(|a| a == "--strict-mcp-config"));
         let rules = fs::read_to_string(after_flag("--append-system-prompt-file").unwrap()).unwrap();
         assert!(rules.contains("You build an agent"));
-        return finish(&fake_builder::answer(&prompt), false);
+        // With images, it is all inside of one message.
+        let message: Value = serde_json::from_str(&prompt).unwrap_or_default();
+        let content = message["message"]["content"].as_array().cloned().unwrap_or_default();
+        let images = content.iter().filter(|c| c["source"]["media_type"] == "image/png").count();
+        let text = content.first().and_then(|c| c["text"].as_str()).unwrap_or(&prompt);
+        let live = |t: &str| {
+            say(
+                json!({"type": "stream_event", "event": {"delta": {"type": "text_delta", "text": t}}}),
+            );
+        };
+        return finish(&fake_builder::answer(text, images, live), false);
     }
     if prompt.starts_with("silent") {
         eprintln!("Invalid API key");

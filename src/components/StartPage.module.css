@@ -1,0 +1,27 @@
+.start {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  padding: 24px;
+  overflow-y: auto;
+}
+/* In the middle, and from the top when it does not fit. */
+.middle {
+  width: 100%;
+  max-width: 720px;
+  margin: auto;
+}
+.title {
+  margin-bottom: 18px;
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  text-align: center;
+  text-wrap: balance;
+}
+.about {
+  max-width: 54ch;
+  margin: -10px auto 18px;
+  text-align: center;
+}

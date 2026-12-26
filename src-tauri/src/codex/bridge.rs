@@ -8,7 +8,7 @@ use super::{
 };
 use crate::{
     ai::{
-        Launch,
+        Launch, images_of,
         permissions::{Answer, ask, denial, write_whole},
         said,
     },
@@ -212,14 +212,8 @@ fn open_thread(server: &mut Server, job: &Job, servers: &Map<String, Value>) -> 
 }
 
 fn input(run: &Path, text: &str) -> Vec<Value> {
-    let mut images: Vec<_> = fs::read_dir(run.join("attachments"))
-        .into_iter()
-        .flat_map(|all| all.flatten().map(|e| e.path()))
-        .collect();
-    // 1.png, 2.png and 10.png, as the person put them.
-    images.sort_by_key(|p| p.file_stem().and_then(|n| n.to_str()?.parse::<u32>().ok()));
     let text = json!({"type": "text", "text": text, "text_elements": []});
-    let images = images.into_iter().map(|path| json!({"type": "localImage", "path": path}));
+    let images = images_of(run).into_iter().map(|path| json!({"type": "localImage", "path": path}));
     std::iter::once(text).chain(images).collect()
 }
 

@@ -33,7 +33,7 @@ export function AgentMenu({ agent }: { agent: Agent }) {
             }}
           >
             <Trash2 size={16} aria-hidden />
-            {t`Delete the agent…`}
+            {agent.is_draft ? t`Discard the agent…` : t`Delete the agent…`}
           </Option>
         )}
       </Popover>

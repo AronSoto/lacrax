@@ -1,31 +1,34 @@
 import { useT } from '@verbaly/react';
 import { RefreshCw } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { useApp } from '@lacrax/app/context';
 import { Face } from '@lacrax/components/Face';
 import { Button } from '@lacrax/components/ui/Button';
 import { Dialog } from '@lacrax/components/ui/Dialog';
-import { FormField } from '@lacrax/components/ui/FormField';
-import { Input } from '@lacrax/components/ui/Input';
 import { Stepper } from '@lacrax/components/ui/Stepper';
-import { type Agent, api } from '@lacrax/lib/api';
+import type { Ai } from '@lacrax/lib/api';
 import { partsOf } from '@lacrax/lib/faces';
 import { offeredFaces, type Part, PARTS, readFace, writeFace } from '@lacrax/utils/looks';
-import styles from './LookDialog.module.css';
+import styles from './FaceDialog.module.css';
 
-const LONGEST = 40;
-
-// What it is called, what it is for and its face. The rest of it is asked for by talking.
-export function LookDialog({ agent, onClose }: { agent: Agent; onClose: () => void }) {
-  const app = useApp();
+// Another face for it: one of those that are offered, or made piece by piece.
+export function FaceDialog({
+  id,
+  ai,
+  face: before,
+  onSave,
+  onClose,
+}: {
+  // What the faces that are offered come from.
+  id: string;
+  ai: Ai;
+  face: string;
+  onSave: (face: string) => void;
+  onClose: () => void;
+}) {
   const t = useT();
-  // Only what the person writes: its AI may propose the rest with this open.
-  const [written, write] = useState<{ name?: string; job?: string }>({});
-  const { name = agent.name, job = agent.job } = written;
-  const [face, setFace] = useState(agent.face);
+  const [face, setFace] = useState(before);
   const [page, setPage] = useState(0);
   const [known, setKnown] = useState<Awaited<ReturnType<typeof partsOf>>>();
-  const [busy, setBusy] = useState(false);
   useEffect(() => {
     let isHere = true;
     void partsOf(face).then((parts) => isHere && setKnown(parts));
@@ -42,17 +45,9 @@ export function LookDialog({ agent, onClose }: { agent: Agent; onClose: () => vo
     const next = first + ((known.parts[part] - first + by + many) % many);
     setFace(writeFace(readFace(face).seed, { ...known.parts, [part]: next }));
   };
-  const save = async () => {
-    setBusy(true);
-    const isDone = await app.run(() => api.setAgentLook(agent.id, name, job, face), t`Saved.`);
-    if (isDone) onClose();
-    else setBusy(false);
-  };
-  const { name: before } = agent;
-  const title = before ? t`Personalize ${before}` : t`Personalize the agent`;
   return (
     <Dialog
-      name={title}
+      name={t`Change its face`}
       width={580}
       close={t`Close`}
       className={styles.look}
@@ -61,8 +56,10 @@ export function LookDialog({ agent, onClose }: { agent: Agent; onClose: () => vo
         <>
           <Button
             variant="primary"
-            disabled={busy || (!!agent.name && !name.trim())}
-            onClick={() => void save()}
+            onClick={() => {
+              if (face !== before) onSave(face);
+              onClose();
+            }}
           >
             {t`Save`}
           </Button>
@@ -74,25 +71,8 @@ export function LookDialog({ agent, onClose }: { agent: Agent; onClose: () => vo
     >
       <div className={styles.who}>
         <span key={face} className={styles.now}>
-          <Face ai={agent.ai} seed={face} size={92} />
+          <Face ai={ai} seed={face} size={92} />
         </span>
-        <div className={styles.fields}>
-          <FormField label={t`Name`}>
-            <Input
-              maxLength={LONGEST}
-              value={name}
-              placeholder={t`Its AI proposes one`}
-              onChange={(e) => write({ ...written, name: e.target.value })}
-            />
-          </FormField>
-          <FormField label={t`What it does`}>
-            <Input
-              maxLength={LONGEST}
-              value={job}
-              onChange={(e) => write({ ...written, job: e.target.value })}
-            />
-          </FormField>
-        </div>
       </div>
       <div className={styles.title}>
         <h3 className="grow">{t`Face`}</h3>
@@ -102,7 +82,7 @@ export function LookDialog({ agent, onClose }: { agent: Agent; onClose: () => vo
         </Button>
       </div>
       <div key={page} className={styles.faces} role="group" aria-label={t`Faces`}>
-        {offeredFaces(agent.id, agent.face, page).map((one, i) => {
+        {offeredFaces(id, before, page).map((one, i) => {
           const n = i + 1;
           return (
             <button
@@ -113,7 +93,7 @@ export function LookDialog({ agent, onClose }: { agent: Agent; onClose: () => vo
               aria-pressed={one === face}
               onClick={() => setFace(one)}
             >
-              <Face ai={agent.ai} seed={one} size={52} />
+              <Face ai={ai} seed={one} size={52} />
             </button>
           );
         })}

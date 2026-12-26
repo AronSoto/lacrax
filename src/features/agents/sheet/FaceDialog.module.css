@@ -4,14 +4,8 @@
   color: var(--muted);
 }
 .who {
-  display: flex;
-  align-items: center;
-  gap: 18px;
-}
-.fields {
-  flex: 1;
   display: grid;
-  gap: 10px;
+  place-items: center;
 }
 .title {
   display: flex;

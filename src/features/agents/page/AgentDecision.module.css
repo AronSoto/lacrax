@@ -1,19 +1,6 @@
-.dock {
-  flex: none;
-  max-height: 70%;
-  padding: 10px 24px 20px;
-  border-top: 1px solid var(--border);
-  overflow-y: auto;
-}
 .problem {
   color: var(--red);
   overflow-wrap: anywhere;
-}
-.now {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--muted);
 }
 .edits {
   display: grid;

@@ -55,7 +55,7 @@ export interface AppValue extends AppState {
 }
 
 // "connections" is the settings, open in that section, and "leaving", what quitting asks.
-export type DialogName = '' | 'new-agent' | 'settings' | 'connections' | 'palette' | 'leaving';
+export type DialogName = '' | 'settings' | 'connections' | 'palette' | 'leaving';
 
 export const AppContext = createContext<AppValue | null>(null);
 

@@ -25,7 +25,7 @@ export function ModelMenu({
   inChat?: boolean;
   // How the agent works from now on, and not one of its tasks: any AI can do them.
   forAgent?: boolean;
-  side?: 'above' | 'below';
+  side?: 'above' | 'below' | 'end';
   onChange: (prompt: Prompt) => void;
 }) {
   const app = useApp();
@@ -55,6 +55,7 @@ export function ModelMenu({
           tip={about}
           {...opens}
         >
+          {forAgent && <AiOrb ai={own.id} />}
           <span className="truncate">{name}</span>
           {level && <span className={styles.second}>{level}</span>}
           <ChevronDown size={14} aria-hidden />

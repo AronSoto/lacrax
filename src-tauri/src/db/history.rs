@@ -57,6 +57,10 @@ const MIGRATIONS: &[&str] = &[
     // What was finished before stays waiting, as it was: nobody knows whether it was looked at.
     "alter table tasks add column is_seen integer not null default 1;
      update tasks set is_seen = 0 where status = 'review';",
+    "alter table agent_turns add column asked_at integer not null default 0;
+     alter table agent_turns add column images integer not null default 0;
+     alter table agent_turns add column attached text not null default '[]';
+     alter table agent_turns add column made text not null default '[]';",
 ];
 
 fn cannot_open(path: &Path, x: rusqlite::Error) -> Problem {
@@ -295,6 +299,28 @@ mod tests {
             let db = Db::open(&h.path()).unwrap();
             assert_eq!(db.task("t1").unwrap().is_seen, is_seen, "{status}");
         }
+    }
+
+    #[test]
+    fn what_was_asked_to_build_an_agent_before_is_still_there() {
+        let h = History::version_1(1);
+        drop(h.open(&MIGRATIONS[..10]).unwrap());
+        let c = Connection::open(h.path()).unwrap();
+        c.execute_batch(
+            "insert into agents (id, name, job, about, face, ai, model, effort, permissions, created_at)
+               values ('a1', 'Mara', '', '', 'a1', 'claude', '', '', 'default', 1);
+             insert into agent_turns (id, agent, ai, instruction, pid, started_at, closed, answer)
+               values ('r1', 'a1', 'claude', 'Writes for the shop', 1, 1, 1, 'Here she is.');",
+        )
+        .unwrap();
+        drop(c);
+        let turns = Db::open(&h.path()).unwrap().agent_turns("a1").unwrap();
+        let [turn] = &turns[..] else { panic!("{turns:?}") };
+        assert_eq!(
+            (turn.instruction.as_str(), turn.answer.as_str()),
+            ("Writes for the shop", "Here she is.")
+        );
+        assert_eq!((turn.asked_at, turn.images, turn.attached.len()), (0, 0, 0));
     }
 
     #[test]

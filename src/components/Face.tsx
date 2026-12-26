@@ -11,6 +11,7 @@ export function Face({
   seed,
   size = 32,
   works,
+  thinks,
   waits,
 }: {
   ai: Ai;
@@ -18,15 +19,21 @@ export function Face({
   seed?: string;
   size?: number;
   works?: boolean;
+  // It is at it right now, where the person is waiting for it.
+  thinks?: boolean;
   // With a piece, it waits for the person.
   waits?: boolean;
 }) {
   return (
-    <span className={styles.face} style={{ width: size, height: size }} aria-hidden>
+    <span
+      className={classes(styles.face, thinks && seed && styles.thinks)}
+      style={{ width: size, height: size }}
+      aria-hidden
+    >
       {seed ? (
         <Portrait key={seed} seed={seed} />
       ) : (
-        <AiOrb ai={ai} state={works ? 'working' : 'rest'} size={size} />
+        <AiOrb ai={ai} state={works || thinks ? 'working' : 'rest'} size={size} />
       )}
       {waits && <i className={classes('piece', styles.corner)} />}
     </span>

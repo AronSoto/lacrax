@@ -9,8 +9,8 @@ use lacrax_lib::{
     ai::Ai,
     claude::PieceKind,
     common::Reason,
-    db::{Agent, Status, Task},
-    engine::{AgentPage, Prompt},
+    db::{Agent, Settings, Status, Task},
+    engine::{AgentPage, Event, ImageAttachment, NewAgent, Prompt, Stage, look_at},
 };
 use serde_json::Value;
 use std::{
@@ -22,6 +22,12 @@ use std::{
 
 fn prompt(ai: Ai, text: &str) -> Prompt {
     Prompt { ai, text: text.into(), ..Default::default() }
+}
+
+/// It will work with whoever builds it.
+fn build(m: &Bench, ai: Ai, text: &str) -> String {
+    let own = NewAgent { ai, ..Default::default() };
+    m.engine.build_agent(prompt(ai, text), own).unwrap()
 }
 
 fn agent(m: &Bench, id: &str) -> Agent {
@@ -47,7 +53,7 @@ fn say_yes(m: &Bench, id: &str) {
 
 /// An agent of the person, already created.
 fn mara(m: &Bench) -> String {
-    let id = m.engine.build_agent(prompt(Ai::Claude, "Writes for the shop")).unwrap();
+    let id = build(m, Ai::Claude, "Writes for the shop");
     built(m, &id);
     say_yes(m, &id);
     id
@@ -77,7 +83,7 @@ fn who(m: &Bench, t: &Task) -> Value {
 fn an_agent_is_built_by_talking_and_exists_when_the_person_says_yes() {
     let m = bench();
     for ai in Ai::ALL {
-        let id = m.engine.build_agent(prompt(ai, "Writes for the shop")).unwrap();
+        let id = build(&m, ai, "Writes for the shop");
         let page = built(&m, &id);
         assert_eq!(page.problem, None, "{ai:?}");
         // Until then there is nothing of it on disk, and it takes no tasks.
@@ -156,7 +162,7 @@ fn what_cannot_be_read_or_would_act_alone_changes_nothing() {
 #[test]
 fn the_name_that_the_person_gives_is_not_changed_by_any_ai() {
     let m = bench();
-    let id = m.engine.build_agent(prompt(Ai::Claude, "Writes for the shop")).unwrap();
+    let id = build(&m, Ai::Claude, "Writes for the shop");
     built(&m, &id);
     let look = |a: Agent| (a.name, a.job, a.face);
     let own = |s: &str| s.to_owned();
@@ -186,7 +192,7 @@ fn the_name_that_the_person_gives_is_not_changed_by_any_ai() {
 #[test]
 fn what_the_person_leaves_blank_is_still_up_to_its_ai() {
     let m = bench();
-    let id = m.engine.build_agent(prompt(Ai::Claude, "Writes for the shop")).unwrap();
+    let id = build(&m, Ai::Claude, "Writes for the shop");
     // Said while it is being built, when there is no name yet.
     m.engine.set_agent_look(&id, "", "Shop", "").unwrap();
     assert!(built(&m, &id).problem.is_none());
@@ -200,7 +206,7 @@ fn what_the_person_leaves_blank_is_still_up_to_its_ai() {
 fn an_agent_is_told_its_skills_as_claude_code_calls_them() {
     let m = bench();
     // Those that start like this are not taken: it is saved with another name.
-    let id = m.engine.build_agent(prompt(Ai::Claude, "named Claudette")).unwrap();
+    let id = build(&m, Ai::Claude, "named Claudette");
     built(&m, &id);
     say_yes(&m, &id);
     let told = who(&m, &ask(&m, &id, "who are you"));
@@ -283,9 +289,186 @@ fn what_acts_alone_is_approved_again_when_somebody_changes_it() {
 }
 
 #[test]
+fn what_its_ai_writes_is_seen_while_it_writes_it() {
+    for ai in Ai::ALL {
+        let m = bench();
+        let id = build(&m, ai, "slowly");
+        let since = Instant::now();
+        let half = loop {
+            m.events.lock().unwrap().clear();
+            m.engine.tick();
+            let page = m.engine.agent_page(&id).unwrap();
+            if page.talk[0].stage == Some(Stage::Writing(PieceKind::Skill)) {
+                break page;
+            }
+            assert!(since.elapsed() < Duration::from_secs(20), "{ai:?} never wrote");
+            sleep(Duration::from_millis(20));
+        };
+        // Whole pieces, and never the one that is half written.
+        assert_eq!((half.name.as_str(), half.job.as_str()), ("Mara", "Texts"));
+        let kinds: Vec<_> = half.pieces.iter().map(|p| p.kind).collect();
+        assert_eq!(kinds, [PieceKind::Instructions]);
+        let written =
+            |page: &AgentPage| page.talk[0].made.iter().map(|x| x.kind).collect::<Vec<_>>();
+        assert_eq!(written(&half), [None, Some(PieceKind::Instructions)]);
+        assert!(half.suggestion.is_none(), "nothing can be approved yet");
+        assert!(half.talk[0].asked_at > 0);
+        // The window is told once of each thing, and not each time somebody looks.
+        m.engine.tick();
+        m.events.lock().unwrap().clear();
+        m.engine.tick();
+        assert!(!m.events.lock().unwrap().contains(&Event::Conversation(id.clone())));
+        fs::write(m.dir.join("home/go"), "").unwrap();
+        let page = built(&m, &id);
+        let whole = [None, Some(PieceKind::Instructions), Some(PieceKind::Skill)];
+        assert_eq!((written(&page), page.talk[0].stage), (whole.to_vec(), None));
+        assert!(page.suggestion.is_some());
+    }
+}
+
+#[test]
+fn what_the_person_gives_reaches_whoever_builds_it_and_stays_for_the_next_time() {
+    for ai in Ai::ALL {
+        let m = bench();
+        let guide = m.dir.join("guide.md");
+        fs::write(&guide, "Never an exclamation mark").unwrap();
+        let image = ImageAttachment { mime: "image/png".into(), data: "aGk=".into() };
+        let given = look_at(std::slice::from_ref(&guide)).unwrap().attached;
+        let p = Prompt { attached: given, images: vec![image], ..prompt(ai, "look") };
+        let id = m.engine.build_agent(p, NewAgent { ai, ..Default::default() }).unwrap();
+        fs::remove_file(&guide).unwrap();
+        let page = built(&m, &id);
+        let told = &page.talk[0];
+        assert!(told.answer.starts_with("1 images"), "{ai:?}: {}", told.answer);
+        assert!(told.answer.contains("Never an exclamation mark"), "{ai:?}: {}", told.answer);
+        assert_eq!((told.images, told.attached[0].name.as_str()), (1, "guide.md"));
+        m.engine.tell_agent(&id, prompt(ai, "look")).unwrap();
+        let answer = built(&m, &id).talk.pop().unwrap().answer;
+        assert!(answer.starts_with("0 images") && answer.contains("Never an"), "{answer}");
+        // What cannot be read is said before asking for anything.
+        let photo = m.dir.join("scan.pdf");
+        fs::write(&photo, b"%PDF\0\xff").unwrap();
+        let p = Prompt { attached: look_at(&[photo]).unwrap().attached, ..prompt(ai, "look") };
+        assert_eq!(m.engine.tell_agent(&id, p).unwrap_err().reason, Reason::AttachedNotText);
+        assert_eq!(m.engine.agent_page(&id).unwrap().talk.len(), 2);
+        // Discarded, nothing of what was given is left.
+        assert_eq!(runs(&m), 2);
+        m.engine.discard_proposal(&id).unwrap();
+        assert_eq!(runs(&m), 0);
+    }
+}
+
+fn runs(m: &Bench) -> usize {
+    fs::read_dir(m.dir.join("home/runs")).map_or(0, |all| all.count())
+}
+
+#[test]
+fn what_got_no_answer_is_asked_for_again_with_all_that_went_with_it() {
+    for ai in Ai::ALL {
+        let m = bench();
+        let guide = m.dir.join("guide.md");
+        fs::write(&guide, "Short").unwrap();
+        let image = ImageAttachment { mime: "image/png".into(), data: "aGk=".into() };
+        let attached = look_at(std::slice::from_ref(&guide)).unwrap().attached;
+        let p = Prompt { attached, images: vec![image], ..prompt(ai, "falls") };
+        let id = m.engine.build_agent(p, NewAgent { ai, ..Default::default() }).unwrap();
+        assert!(built(&m, &id).problem.is_some());
+        fs::write(m.dir.join("home/go"), "").unwrap();
+        m.engine.ask_agent_again(&id, prompt(ai, "")).unwrap();
+        // It takes the place of the one before: the person said it once.
+        let page = built(&m, &id);
+        let [told] = &page.talk[..] else { panic!("{ai:?}: {}", page.talk.len()) };
+        assert_eq!((told.asked.as_str(), told.answer.as_str()), ("falls", "1 images"), "{ai:?}");
+        assert_eq!((told.images, told.attached.len(), runs(&m)), (1, 1, 1));
+        // What was answered is not asked for again.
+        let again = m.engine.ask_agent_again(&id, prompt(ai, "")).unwrap_err();
+        assert_eq!(again.reason, Reason::RequestGone);
+    }
+}
+
+#[test]
+fn what_cannot_be_read_any_more_does_not_take_the_rest_with_it() {
+    let m = bench();
+    let [guide, brand] = [m.dir.join("guide.md"), m.dir.join("brand")];
+    fs::write(&guide, "Never an exclamation mark").unwrap();
+    fs::create_dir(&brand).unwrap();
+    let attached = look_at(&[brand.clone(), guide]).unwrap().attached;
+    let p = Prompt { attached, ..prompt(Ai::Claude, "look") };
+    let id = m.engine.build_agent(p, NewAgent::default()).unwrap();
+    built(&m, &id);
+    fs::rename(&brand, m.dir.join("elsewhere")).unwrap();
+    m.engine.tell_agent(&id, prompt(Ai::Claude, "look")).unwrap();
+    let answer = built(&m, &id).talk.pop().unwrap().answer;
+    assert!(answer.contains("Never an exclamation mark"), "{answer}");
+}
+
+#[test]
+fn an_agent_that_goes_away_leaves_nothing_of_what_was_given_for_it() {
+    let m = bench();
+    let id = mara(&m);
+    assert_eq!(runs(&m), 1);
+    m.engine.delete_agent(&id).unwrap();
+    assert_eq!(runs(&m), 0);
+    // Neither does one that goes away while somebody is writing it.
+    for _ in 0..4 {
+        let id = build(&m, Ai::Claude, "wait");
+        m.engine.delete_agent(&id).unwrap();
+        assert_eq!(runs(&m), 0);
+    }
+    // Nor one that could not even be asked for.
+    let notes = m.dir.join("notes.txt");
+    fs::write(&notes, "not a program").unwrap();
+    let claude = notes.to_string_lossy().into_owned();
+    m.engine.db().set_data("settings", &Settings { claude, ..Default::default() }).unwrap();
+    let p = Prompt { attached: look_at(&[notes]).unwrap().attached, ..prompt(Ai::Claude, "x") };
+    m.engine.build_agent(p, NewAgent::default()).unwrap_err();
+    assert_eq!(runs(&m), 0);
+}
+
+#[test]
+fn choosing_a_face_does_not_choose_its_name() {
+    let m = bench();
+    let id = build(&m, Ai::Claude, "Writes for the shop");
+    m.engine.set_agent_look(&id, "", "", "another").unwrap();
+    built(&m, &id);
+    m.engine.tell_agent(&id, prompt(Ai::Claude, "named Vera")).unwrap();
+    assert_eq!(built(&m, &id).name, "Vera");
+    assert_eq!(agent(&m, &id).face, "another");
+}
+
+#[test]
+fn how_the_person_wants_it_is_there_from_the_start() {
+    let m = bench();
+    let own = NewAgent {
+        name: "Vera".into(),
+        face: "vera hair=2".into(),
+        ai: Ai::Codex,
+        model: "gpt".into(),
+        effort: "high".into(),
+        permissions: "acceptEdits".into(),
+        ..Default::default()
+    };
+    let id = m.engine.build_agent(prompt(Ai::Claude, "Writes for the shop"), own).unwrap();
+    built(&m, &id);
+    say_yes(&m, &id);
+    let a = agent(&m, &id);
+    // Its name is of the person, and what they left blank is of its AI.
+    assert_eq!(
+        (a.name.as_str(), a.job.as_str(), a.face.as_str()),
+        ("Vera", "Texts", "vera hair=2")
+    );
+    let works = (a.ai, a.model.as_str(), a.effort.as_str(), a.permissions.as_str());
+    assert_eq!(works, (Ai::Codex, "gpt", "high", "acceptEdits"));
+    let wrong = NewAgent { permissions: "bypassPermissions".into(), ..Default::default() };
+    let failed = m.engine.build_agent(prompt(Ai::Claude, "x"), wrong).unwrap_err();
+    assert_eq!(failed.reason, Reason::PermissionMode);
+    assert_eq!(m.engine.db().agents().unwrap().len(), 1);
+}
+
+#[test]
 fn building_outlives_the_window_and_stops_when_asked() {
     let m = bench();
-    let id = m.engine.build_agent(prompt(Ai::Claude, "Writes for the shop")).unwrap();
+    let id = build(&m, Ai::Claude, "Writes for the shop");
     // Lacrax closes and opens again: what it proposed meanwhile is there.
     let second = open_engine(&m.dir, &m.events);
     let since = Instant::now();

@@ -9,7 +9,14 @@ import { moveFocus } from '@lacrax/utils/focus';
 import styles from './AttachMenu.module.css';
 
 // What can go with a message. Windows asks which one, and here only its path arrives.
-export function AttachMenu({ onChoose }: { onChoose: (paths: string[]) => void }) {
+export function AttachMenu({
+  folder,
+  onChoose,
+}: {
+  // What is read of it, if it is not all.
+  folder?: string;
+  onChoose: (paths: string[]) => void;
+}) {
   const t = useT();
   const name = t`Attach`;
   const line = (icon: ReactNode, text: string, note: string, choose: () => void) => (
@@ -51,7 +58,7 @@ export function AttachMenu({ onChoose }: { onChoose: (paths: string[]) => void }
             {line(
               <Folder size={16} aria-hidden />,
               t`A folder`,
-              t`It can read it. To change something in it, it asks you`,
+              folder ?? t`It can read it. To change something in it, it asks you`,
               () => void ask(true, t`Choose the folder to attach`),
             )}
           </>

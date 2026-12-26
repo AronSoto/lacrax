@@ -1,0 +1,7 @@
+.by {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  padding-left: 6px;
+}

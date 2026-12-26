@@ -8,7 +8,7 @@ import { ResizeHandle } from '@lacrax/components/ui/ResizeHandle';
 import { Tips } from '@lacrax/components/ui/Tips';
 import { Toast } from '@lacrax/components/ui/Toast';
 import { AgentView } from '@lacrax/features/agents/page/AgentView';
-import { NewAgentDialog } from '@lacrax/features/agents/create/NewAgentDialog';
+import { NewAgent } from '@lacrax/features/agents/create/NewAgent';
 import { AiView } from '@lacrax/features/ais/AiView';
 import { Chats } from '@lacrax/features/chats/Chats';
 import { Home } from '@lacrax/features/home/Home';
@@ -98,6 +98,8 @@ export function App() {
               <AiView />
             ) : value.view === 'task' && selected ? (
               <TaskView key={selected.id} task={selected} />
+            ) : value.view === 'new-agent' ? (
+              <NewAgent key={pageKey} />
             ) : agent ? (
               <AgentView key={pageKey} agent={agent} />
             ) : project ? (
@@ -110,7 +112,6 @@ export function App() {
         <Toast className={styles.toast}>{notice}</Toast>
       </div>
       <Tips />
-      {dialog === 'new-agent' && <NewAgentDialog onClose={() => setDialog('')} />}
       {(dialog === 'settings' || dialog === 'connections') && (
         <SettingsDialog
           first={dialog === 'settings' ? 'general' : 'connections'}

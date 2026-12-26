@@ -1,8 +1,0 @@
-.text {
-  min-height: 92px;
-}
-.examples {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}

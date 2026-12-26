@@ -37,6 +37,7 @@ export function Composer({
   placeholder,
   tail,
   only,
+  folder,
   tall,
   crew,
   inChat,
@@ -54,6 +55,8 @@ export function Composer({
   tail?: string;
   // What it takes, if not everything: text, or also what is attached but with no options.
   only?: 'text' | 'files';
+  // What is read of a folder, where it is not all of it.
+  folder?: string;
   tall?: boolean;
   // Something new: who does it is chosen too, and where it works.
   crew?: boolean;
@@ -151,7 +154,7 @@ export function Composer({
       <div className={styles.toolbar}>
         {before}
         {before && <span className="grow" />}
-        {only !== 'text' && <AttachMenu onChoose={attach} />}
+        {only !== 'text' && <AttachMenu folder={folder} onChoose={attach} />}
         {place}
         {crew && <WhoMenu prompt={prompt} onChange={onChange} />}
         {!only && (

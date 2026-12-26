@@ -31,6 +31,8 @@ const texts = (t: T, detail: string): Record<Reason, string> => ({
   image_damaged: t`One of the images is damaged.`,
   image_too_big: t`Each image can weigh up to 10 MB.`,
   attached_too_big: t`${detail} is too big: each file can weigh up to 100 MB.`,
+  attached_not_text: t`${detail} is not text. To build an agent, attach text or images, or paste here what matters of it.`,
+  attached_too_long: t`${detail}: it is too much to build an agent with. Up to 200 KB of text in all.`,
   permission_mode: t`That permission mode is not available in Lacrax.`,
   request_gone: t`That request is no longer waiting.`,
   file_not_saved: t`A file could not be saved: ${detail}`,

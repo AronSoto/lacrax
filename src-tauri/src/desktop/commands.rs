@@ -12,8 +12,8 @@ use crate::{
     common::{Problem, Reason, Res, no_window},
     db::{ModelRecord, Project, Settings, Task},
     engine::{
-        self, AgentPage, AppState, Engine, Looked, Loss, ProjectPage, ProjectRepo, Prompt,
-        PullCheck, PullOffer, Said,
+        self, AgentPage, AppState, Engine, Looked, Loss, NewAgent, ProjectPage, ProjectRepo,
+        Prompt, PullCheck, PullOffer, Said,
     },
     git,
     github::{Github, PullState, PullTarget},
@@ -102,8 +102,8 @@ pub fn project_page(engine: Backend, project: String) -> Res<ProjectPage> {
 }
 
 #[tauri::command(async)]
-pub fn build_agent(engine: Backend, prompt: Prompt) -> Res<String> {
-    engine.build_agent(prompt)
+pub fn build_agent(engine: Backend, prompt: Prompt, own: NewAgent) -> Res<String> {
+    engine.build_agent(prompt, own)
 }
 
 #[tauri::command(async)]
@@ -119,6 +119,11 @@ pub fn agent_page(engine: Backend, agent: String) -> Res<AgentPage> {
 #[tauri::command(async)]
 pub fn tell_agent(engine: Backend, agent: String, prompt: Prompt) -> Res<()> {
     engine.tell_agent(&agent, prompt)
+}
+
+#[tauri::command(async)]
+pub fn ask_agent_again(engine: Backend, agent: String, prompt: Prompt) -> Res<()> {
+    engine.ask_agent_again(&agent, prompt)
 }
 
 #[tauri::command(async)]

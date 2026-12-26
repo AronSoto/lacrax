@@ -22,7 +22,7 @@ export function PermissionMenu({
   inChat?: boolean;
   // For all the tasks of the agent from now on.
   forAgent?: boolean;
-  side?: 'above' | 'below';
+  side?: 'above' | 'below' | 'end';
   onChange: (prompt: Prompt) => void;
 }) {
   const app = useApp();

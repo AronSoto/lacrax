@@ -1,6 +1,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import type {
   AgentPage,
+  NewAgent,
   Ai,
   AllowedCommand,
   AppState,
@@ -41,10 +42,13 @@ export const api = {
   projectPage: (project: string) => invoke<ProjectPage>('project_page', { project }),
   openProjectFile: (project: string, file: string) =>
     invoke<void>('open_project_file', { project, file }),
-  buildAgent: (prompt: Prompt) => invoke<string>('build_agent', { prompt }),
+  buildAgent: (prompt: Prompt, own: NewAgent) => invoke<string>('build_agent', { prompt, own }),
   bringAgent: (path: string) => invoke<string>('bring_agent', { path }),
   agentPage: (agent: string) => invoke<AgentPage>('agent_page', { agent }),
   tellAgent: (agent: string, prompt: Prompt) => invoke<void>('tell_agent', { agent, prompt }),
+  // What got no answer, with all that went with it.
+  askAgentAgain: (agent: string, prompt: Prompt) =>
+    invoke<void>('ask_agent_again', { agent, prompt }),
   stopAgent: (agent: string) => invoke<void>('stop_agent', { agent }),
   approveAgent: (agent: string, proposal: string, seen: string) =>
     invoke<void>('approve_agent', { agent, proposal, seen }),

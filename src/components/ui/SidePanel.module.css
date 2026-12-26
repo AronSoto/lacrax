@@ -1,9 +1,15 @@
 @layer ui {
+  .frame {
+    flex: none;
+    display: flex;
+    min-height: 0;
+  }
   .panel {
     flex: none;
     display: flex;
     flex-direction: column;
-    width: 324px;
+    /* However wide it was left, the page next to it keeps room to write in. */
+    max-width: max(324px, 100cqw - 440px);
     border-left: 1px solid var(--border);
     background: var(--sheet);
     overflow-y: auto;
@@ -31,16 +37,18 @@
   }
   /* The sheet tells its own width, whatever the sidebar takes. */
   @container sheet (max-width: 1020px) {
-    .panel {
+    .frame {
       position: absolute;
       inset: 0 0 0 auto;
       z-index: 3;
-      width: min(324px, 100%);
       box-shadow: var(--shadow-l);
+    }
+    .panel {
+      max-width: 100cqw;
     }
   }
   @media (prefers-reduced-motion: no-preference) {
-    .panel {
+    .frame {
       animation: slide var(--slow) var(--ease);
     }
   }

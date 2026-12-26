@@ -13,8 +13,8 @@ use std::{
 pub type Files = BTreeMap<String, String>;
 
 pub const INSTRUCTIONS: &str = "instructions.md";
-const HOOKS: &str = "hooks/hooks.json";
-const SERVERS: &str = ".mcp.json";
+pub const HOOKS: &str = "hooks/hooks.json";
+pub const SERVERS: &str = ".mcp.json";
 const MANIFEST: &str = ".claude-plugin/plugin.json";
 
 /// What a header can say. Others would give it tools without asking, or run something.

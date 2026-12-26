@@ -109,6 +109,14 @@ impl EventReader {
         failed && !self.answered
     }
 
+    /// All its words, also those of a message that is half written.
+    pub fn said(&self) -> String {
+        let said = self.messages.iter().filter(|m| m.kind == MessageKind::Text);
+        let mut all: Vec<_> = said.map(|m| m.text.as_str()).collect();
+        all.push(&self.partial);
+        all.join("\n")
+    }
+
     /// The last action: between two of them it is still the best answer.
     pub fn doing(&self) -> Option<Doing> {
         let m = self.messages.iter().rfind(|m| m.kind == MessageKind::Action)?;

@@ -1,10 +1,24 @@
-import type { Agent, Ai, AppState, Piece, PieceKind, Project, Prompt, Task } from '@lacrax/lib/api';
+import type {
+  Agent,
+  Ai,
+  AppState,
+  Made,
+  Piece,
+  PieceKind,
+  Project,
+  Prompt,
+  Stage,
+  Task,
+} from '@lacrax/lib/api';
 import type { T } from '@lacrax/lib/i18n';
 import { type AiInfo, aiNames, canWork, effortOf, firstChoice, modelsOf } from './ais';
 
 // How the settings call what was explained once, and the invitation that was put away.
 export const EXPLAINED = 'agents';
 export const INVITATION = 'agents-invitation';
+
+// A window with room for how an agent is next to its conversation.
+export const ROOMY = '(min-width: 1280px)';
 
 // Until the AI that builds it gives it one.
 export const agentName = (t: T, agent?: Agent) => agent?.name || t`New agent`;
@@ -99,6 +113,49 @@ const moments = (t: T): Record<string, string> => ({
 export function whenRuns(t: T, { when, tools }: Pick<Piece, 'when' | 'tools'>) {
   const moment = moments(t)[when] ?? when;
   return tools ? `${moment} (${tools.replaceAll('|', ', ')})` : moment;
+}
+
+// What whoever builds it is with. Of what is new, it is told what it will be for.
+export function stageWords(t: T, stage: Stage, isDraft: boolean) {
+  if (stage === 'thinking')
+    return isDraft ? t`Thinking how it should work` : t`Thinking of the change`;
+  if (stage === 'checking') return t`Checking that nothing acts without asking you`;
+  const words: Record<PieceKind, string> = {
+    instructions: t`Writing how it works`,
+    rule: t`Writing how it works`,
+    skill: t`Preparing what it knows how to do`,
+    helper: t`Preparing its helpers`,
+    hook: t`Preparing what runs on its own`,
+    server: t`Preparing its connections`,
+  };
+  return words[stage.writing];
+}
+
+// One thing it did: the verb, and what.
+export function madeWords(t: T, { kind, name, is_gone }: Made): [string, string] {
+  const what = name || t`how it works`;
+  if (is_gone) return [t`Took away`, what];
+  if (!kind) return [t`Named it`, what];
+  return [kind === 'instructions' ? t`Wrote` : t`Prepared`, what];
+}
+
+// How it works, line by line, in its order. A title says nothing, and an example is only named.
+export function sentencesOf(text: string) {
+  const lines: string[] = [];
+  let [isOpen, inCode, hasMore] = [false, false, false];
+  for (const line of text.split('\n')) {
+    const isFence = line.trim().startsWith('```');
+    if (isFence) inCode = !inCode;
+    hasMore ||= inCode;
+    const listed = /^\s*(?:[-*+]|\d+[.)])\s+(.+)/.exec(line)?.[1];
+    if (inCode || isFence || !line.trim() || /^\s*#/.test(line)) isOpen = false;
+    else if (!listed && isOpen) lines.push(`${lines.pop()} ${line.trim()}`);
+    else {
+      lines.push(listed ?? line.trim());
+      isOpen = true;
+    }
+  }
+  return { lines, hasMore };
 }
 
 // What a proposal changes, with a line around it to know where. The rest is only named.

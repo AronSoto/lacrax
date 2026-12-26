@@ -1,7 +1,16 @@
 import { verbaly } from 'verbaly/app';
 import { expect, test } from 'vitest';
 import { agent, emptyPrompt, piece } from '@lacrax/test/backend';
-import { agentName, askedOf, guideOf, leftOut, nearChanges, whenRuns, whoDoes } from './agents';
+import {
+  agentName,
+  askedOf,
+  guideOf,
+  leftOut,
+  nearChanges,
+  sentencesOf,
+  whenRuns,
+  whoDoes,
+} from './agents';
 
 const { t } = verbaly;
 
@@ -56,4 +65,20 @@ test('the guide says what is too long', () => {
   expect(good(piece(), skill)).toEqual([true, true, true]);
   expect(good(piece({ text: 'x\n'.repeat(300) }), skill)).toEqual([false, true, true]);
   expect(good(piece(), { ...skill, text: 'x\n'.repeat(600) })).toEqual([true, false, true]);
+});
+
+test('how it works is told line by line, and nothing is left out in silence', () => {
+  const list =
+    '# Clara\n\nAnswers customers.\n\n- Short\n  answers.\n* Never **guess**.\n\n1. Ask first.';
+  expect(sentencesOf(list)).toEqual({
+    lines: ['Answers customers.', 'Short answers.', 'Never **guess**.', 'Ask first.'],
+    hasMore: false,
+  });
+  // An example is not a line of it, but it is there
+  const words = '## How\nOne idea\nper text.\n\n```\n- not this\n```\nAnd it signs.';
+  expect(sentencesOf(words)).toEqual({
+    lines: ['One idea per text.', 'And it signs.'],
+    hasMore: true,
+  });
+  expect(sentencesOf('')).toEqual({ lines: [], hasMore: false });
 });

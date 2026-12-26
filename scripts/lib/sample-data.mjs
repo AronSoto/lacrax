@@ -183,6 +183,7 @@ export const sampleAnswers = {
       check_updates: true,
       stay_open: true,
       sidebar_width: 236,
+      panel_width: 324,
       folded: [],
       seen: [],
     },
@@ -243,6 +244,9 @@ export const sampleAnswers = {
     skips_hook: false,
   },
   agent_page: {
+    name: 'Bruno',
+    job: 'Database',
+    about: '',
     pieces: [
       {
         kind: 'instructions',

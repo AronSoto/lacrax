@@ -11,6 +11,7 @@ import { Composer } from './Composer';
 import { ConnectAi } from './ConnectAi';
 import { PlaceMenu } from './PlaceMenu';
 import { SendButton } from './SendButton';
+import { StartPage } from './StartPage';
 import styles from './StartBox.module.css';
 
 const isWritten = ({ prompt }: NewTask) =>
@@ -67,50 +68,49 @@ export function StartBox({
       setCreating(false);
     }
   };
-  const Title = isPage ? 'h1' : 'h2';
   return (
-    <div className={styles.start}>
-      <div className={classes(styles.middle, 'arrives')}>
-        {picture && <div className={styles.picture}>{picture}</div>}
-        <Title className={styles.title}>{title}</Title>
-        {about && <p className={classes(styles.about, 'muted')}>{about}</p>}
-        <ConnectAi />
-        <div ref={box} className="panel">
-          <Composer
-            tall
-            crew
-            inChat={!project}
-            prompt={prompt}
-            onChange={(next) => write({ prompt: next, project })}
-            send={() => void send()}
-            label={t`Your message`}
-            placeholder={placeholder}
-            place={
-              <PlaceMenu project={project} onChange={(next) => write({ prompt, project: next })} />
-            }
-            after={
-              <SendButton
-                name={place ? t`Create task` : t`Send`}
-                disabled={!canSend}
-                onClick={() => void send()}
-              />
-            }
-          />
-        </div>
-        {error && (
-          <p className={classes(styles.note, 'red selectable')} role="alert">
-            {explain(t, error)}
-          </p>
-        )}
-        <p className={classes(styles.note, 'muted')}>
-          {place
-            ? t`It works on a separate copy of ${place}: your last commit and your .env files. It will not see what you have not committed.`
-            : agent
-              ? t`With no project, ${agent} sees no folder of yours.`
-              : t`A conversation. It opens no folder of yours and reads no rules of a project.`}
-        </p>
-        {children}
+    <StartPage
+      isPage={isPage}
+      picture={picture && <div className={styles.picture}>{picture}</div>}
+      title={title}
+      about={about}
+    >
+      <ConnectAi />
+      <div ref={box} className="panel">
+        <Composer
+          tall
+          crew
+          inChat={!project}
+          prompt={prompt}
+          onChange={(next) => write({ prompt: next, project })}
+          send={() => void send()}
+          label={t`Your message`}
+          placeholder={placeholder}
+          place={
+            <PlaceMenu project={project} onChange={(next) => write({ prompt, project: next })} />
+          }
+          after={
+            <SendButton
+              name={place ? t`Create task` : t`Send`}
+              disabled={!canSend}
+              onClick={() => void send()}
+            />
+          }
+        />
       </div>
-    </div>
+      {error && (
+        <p className={classes(styles.note, 'red selectable')} role="alert">
+          {explain(t, error)}
+        </p>
+      )}
+      <p className={classes(styles.note, 'muted')}>
+        {place
+          ? t`It works on a separate copy of ${place}: your last commit and your .env files. It will not see what you have not committed.`
+          : agent
+            ? t`With no project, ${agent} sees no folder of yours.`
+            : t`A conversation. It opens no folder of yours and reads no rules of a project.`}
+      </p>
+      {children}
+    </StartPage>
   );
 }

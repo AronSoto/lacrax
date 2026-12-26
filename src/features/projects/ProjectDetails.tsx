@@ -2,9 +2,9 @@ import { useT } from '@verbaly/react';
 import { CodeXml, FolderOpen } from 'lucide-react';
 import { useState } from 'react';
 import { useApp } from '@lacrax/app/context';
+import { Aside } from '@lacrax/components/Aside';
 import { PieceList, PieceText } from '@lacrax/components/Pieces';
 import { Button } from '@lacrax/components/ui/Button';
-import { SidePanel } from '@lacrax/components/ui/SidePanel';
 import { Lines, Skeleton } from '@lacrax/components/ui/Skeleton';
 import type { useLoad } from '@lacrax/hooks/useLoad';
 import { api, type Project, type ProjectPage } from '@lacrax/lib/api';
@@ -34,15 +34,9 @@ export function ProjectDetails({
   const pieces = data?.pieces ?? [];
   const piece = at === undefined ? undefined : pieces[at];
   const general = t`What every session should know`;
-  const names = { close: t`Close`, onClose };
   if (piece)
     return (
-      <SidePanel
-        title={piece.name || general}
-        back={t`Back`}
-        onBack={() => choose(undefined)}
-        {...names}
-      >
+      <Aside title={piece.name || general} onBack={() => choose(undefined)} onClose={onClose}>
         <PieceText
           piece={piece}
           general={general}
@@ -50,10 +44,10 @@ export function ProjectDetails({
           note={t`It lives in your repository, so it changes with a task and goes through your review.`}
           onEdit={(file) => void app.run(() => api.openProjectFile(id, file))}
         />
-      </SidePanel>
+      </Aside>
     );
   return (
-    <SidePanel title={t`Details`} {...names}>
+    <Aside title={t`Details`} onClose={onClose}>
       <div className={styles.details}>
         <section>
           <h3>{t`On your PC`}</h3>
@@ -113,6 +107,6 @@ export function ProjectDetails({
           )}
         </section>
       </div>
-    </SidePanel>
+    </Aside>
   );
 }

@@ -1,11 +1,12 @@
 import { useT } from '@verbaly/react';
-import { ChevronRight, Copy, FileDiff, LoaderCircle, MessageCircle } from 'lucide-react';
+import { ChevronRight, Copy, FileDiff, MessageCircle } from 'lucide-react';
 import { useState } from 'react';
 import { useApp } from '@lacrax/app/context';
 import { AgentText } from '@lacrax/components/AgentText';
 import { Asked } from '@lacrax/components/Asked';
 import { TaskFace } from '@lacrax/components/TaskFace';
 import { Button } from '@lacrax/components/ui/Button';
+import { Working } from '@lacrax/components/Working';
 import type { FileChange, Status, Task } from '@lacrax/lib/api';
 import { whoDoes } from '@lacrax/utils/agents';
 import { classes } from '@lacrax/utils/classes';
@@ -28,13 +29,13 @@ export function ConversationTurn({ turn, task, ...around }: { turn: Turn; task: 
   // What it read of the person halfway is one more step of its work.
   const hasActions = work.some((step) => step.kind !== 'text');
   const isAgent = !!app.agent(task.agent);
-  const isThinking = isLast && around.status === 'running' && !work.at(-1)?.live;
+  const isWorking = isLast && around.status === 'running';
   return (
     <>
       {asked && <Asked {...asked} />}
-      {(work.length > 0 || answer || isThinking) && (
+      {(work.length > 0 || answer || isWorking) && (
         <div className={styles.agent}>
-          <TaskFace task={task} size={24} />
+          <TaskFace task={task} size={24} thinks={isWorking} />
           <div>
             <h2 className={styles.author}>
               {whoDoes(app, task)}
@@ -45,11 +46,8 @@ export function ConversationTurn({ turn, task, ...around }: { turn: Turn; task: 
             ) : (
               work.map((step) => <AgentText key={step.at}>{step.text}</AgentText>)
             )}
-            {isThinking && (
-              <p className={classes(styles.thinking, 'row muted appears')} role="status">
-                <LoaderCircle size={15} className="spin" aria-hidden />
-                {t`Thinking…`}
-              </p>
+            {isWorking && (
+              <Working since={task.since}>{work.at(-1)?.live ? t`Working…` : t`Thinking…`}</Working>
             )}
             {answer && (
               <>

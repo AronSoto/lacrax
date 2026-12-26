@@ -6,7 +6,7 @@ use crate::{
     common::{Problem, Res},
 };
 use rusqlite::{OptionalExtension, Params, Row, params};
-use serde_json::json;
+use serde_json::{Value, json};
 
 const AGENT_COLUMNS: &str = "id, name, job, about, face, model, effort, permissions, is_draft, is_gone, approved, hooks_off, proposal, problem, ai, is_named, \
 (select ai from agent_turns where agent = agents.id and closed = 0 limit 1)";
@@ -55,6 +55,10 @@ fn read_agent_turn(r: &Row) -> rusqlite::Result<AgentTurn> {
         pid: r.get(5)?,
         started_at: r.get::<_, i64>(6)? as u64,
         closed: r.get(7)?,
+        asked_at: r.get(8)?,
+        images: r.get(9)?,
+        attached: serde_json::from_str(&r.get::<_, String>(10)?).unwrap_or_default(),
+        made: serde_json::from_str(&r.get::<_, String>(11)?).unwrap_or_default(),
     })
 }
 
@@ -77,8 +81,8 @@ impl Db {
 
     pub fn create_agent(&self, a: &Agent, now: i64) -> Res<()> {
         self.change(
-            "insert into agents (id, name, job, about, face, ai, model, effort, permissions, created_at) values (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
-            params![a.id, a.name, a.job, a.about, a.face, a.ai.as_str(), a.model, a.effort, a.permissions, now],
+            "insert into agents (id, name, job, about, face, ai, model, effort, permissions, is_named, created_at) values (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
+            params![a.id, a.name, a.job, a.about, a.face, a.ai.as_str(), a.model, a.effort, a.permissions, a.is_named, now],
         )
     }
 
@@ -86,6 +90,11 @@ impl Db {
     pub fn forget_agent(&self, id: &str) -> Res<()> {
         self.change("delete from agent_turns where agent = ?1", [id])?;
         self.change("delete from agents where id = ?1 and is_draft = 1", [id])
+    }
+
+    /// One that got no answer, once it has been asked for again.
+    pub fn forget_agent_turn(&self, id: &str) -> Res<()> {
+        self.change("delete from agent_turns where id = ?1", [id])
     }
 
     pub fn set_agent_gone(&self, id: &str) -> Res<()> {
@@ -153,7 +162,7 @@ impl Db {
     }
 
     fn read_agent_turns(&self, which: &str, values: impl Params) -> Res<Vec<AgentTurn>> {
-        let columns = "id, agent, ai, instruction, answer, pid, started_at, closed";
+        let columns = "id, agent, ai, instruction, answer, pid, started_at, closed, asked_at, images, attached, made";
         let ask = format!("select {columns} from agent_turns where {which} order by n");
         let mut q = self.0.prepare_cached(&ask).map_err(db_error)?;
         q.query_map(values, read_agent_turn)
@@ -164,13 +173,16 @@ impl Db {
 
     pub fn create_agent_turn(&self, t: &AgentTurn) -> Res<()> {
         self.change(
-            "insert into agent_turns (id, agent, ai, instruction, pid, started_at) values (?1, ?2, ?3, ?4, ?5, ?6)",
-            params![t.id, t.agent, t.ai.as_str(), t.instruction, t.pid, t.started_at as i64],
+            "insert into agent_turns (id, agent, ai, instruction, pid, started_at, asked_at, images, attached) values (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+            params![t.id, t.agent, t.ai.as_str(), t.instruction, t.pid, t.started_at as i64, t.asked_at, t.images, json!(t.attached).to_string()],
         )
     }
 
-    pub fn close_agent_turn(&self, id: &str, answer: &str) -> Res<()> {
-        self.change("update agent_turns set closed = 1, answer = ?2 where id = ?1", [id, answer])
+    pub fn close_agent_turn(&self, id: &str, answer: &str, made: &Value) -> Res<()> {
+        self.change(
+            "update agent_turns set closed = 1, answer = ?2, made = ?3 where id = ?1",
+            [id, answer, &made.to_string()],
+        )
     }
 
     pub fn saved_tasks(&self) -> Res<Vec<SavedTask>> {

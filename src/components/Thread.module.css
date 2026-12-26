@@ -1,0 +1,70 @@
+.frame {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+}
+/* Room on both sides for its bar, so what is read lines up with the box where one writes. */
+.scroll {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  scrollbar-gutter: stable both-edges;
+}
+.scroll:focus-visible {
+  outline-offset: -2px;
+}
+.thread {
+  position: relative;
+  max-width: 752px;
+  margin: 0 auto;
+  padding: 20px 16px;
+  font-size: var(--text-l);
+  line-height: 1.6;
+}
+.end {
+  position: absolute;
+  /* Beside the column where there is room, and if not, over its margin and not its words. */
+  right: max(12px, calc(50% - 396px));
+  bottom: 8px;
+  display: grid;
+  place-items: center;
+  width: var(--control);
+  height: var(--control);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--panel);
+  box-shadow: var(--shadow-m);
+}
+.end:hover {
+  background: var(--panel-hover);
+}
+/* Under what was said, lined up with it and not with its picture. */
+.decision {
+  margin: 18px 0 6px 36px;
+  font-size: var(--text-m);
+  line-height: 1.5;
+}
+.decision:empty {
+  display: none;
+}
+/* With something to decide down there, it says so, and it is in the middle of the way. */
+.asks {
+  right: auto;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: auto;
+  padding: 0 14px;
+  border-radius: 16px;
+  font-weight: 500;
+  translate: -50% 0;
+}
+.asks::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  background: var(--brand);
+}

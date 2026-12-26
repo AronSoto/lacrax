@@ -84,7 +84,7 @@ export function WhoMenu({
                 role="menuitem"
                 onClick={() => {
                   close();
-                  app.openDialog('new-agent');
+                  app.showView('new-agent');
                 }}
               >
                 <Plus size={16} aria-hidden />

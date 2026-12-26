@@ -133,7 +133,11 @@ impl Codex {
             // It has its tools, but nobody would see what it asks: it is always no.
             assert!(!self.run("1", "Get-Content lacrax.db", json!({})));
             assert!(!self.edit("notes.txt"));
-            self.text(&super::fake_builder::answer(&prompt));
+            let is_image = |x: &&Value| x["type"] == "localImage";
+            let images = input.as_array().unwrap().iter().filter(is_image).count();
+            let live = |t: &str| self.say("item/agentMessage/delta", json!({"delta": t}));
+            let said = super::fake_builder::answer(&prompt, images, live);
+            self.text(&said);
             return self.end("completed", Value::Null);
         }
         let (word, rest) = prompt.split_once(' ').unwrap_or((&prompt, ""));

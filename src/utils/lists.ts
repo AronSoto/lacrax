@@ -2,7 +2,7 @@ import type { Task } from '@lacrax/lib/api';
 import { isActive, isBlocked, isChat, isClosed, needsYou } from './tasks';
 
 // "home" is where Lacrax begins, and "task", one of them, or a chat, with the whole sheet for it.
-export type ViewName = 'home' | 'task' | 'chats' | 'ais' | 'agent' | 'project';
+export type ViewName = 'home' | 'task' | 'chats' | 'ais' | 'agent' | 'new-agent' | 'project';
 
 const oldest = (a: Task, b: Task) => a.since - b.since;
 const newest = (a: Task, b: Task) => b.since - a.since;

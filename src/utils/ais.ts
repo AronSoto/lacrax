@@ -122,7 +122,7 @@ export function effortNameOf(t: T, ais: AiInfo[], by: Choice) {
 export const effortFor = (t: T, ai: AiInfo, model: string, effort: string) =>
   effortsOf(t, ai, model).some(({ id }) => id === effort) ? effort : '';
 
-interface Choice {
+export interface Choice {
   ai: Ai;
   model: string;
   effort: string;

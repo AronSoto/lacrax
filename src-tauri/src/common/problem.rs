@@ -29,6 +29,8 @@ pub enum Reason {
     ImageType,
     ImageDamaged,
     AttachedTooBig,
+    AttachedNotText,
+    AttachedTooLong,
     PermissionMode,
     RequestGone,
     FileNotSaved,

@@ -1,6 +1,6 @@
 //! What an AI answers when it builds an agent. The first word of what is asked says how.
 
-use std::{thread::sleep, time::Duration};
+use std::{path::Path, process::exit, thread::sleep, time::Duration};
 
 const SKILL: &str =
     "---\nname: post\ndescription: To write a post\n---\n# A post\n\nThree titles first.";
@@ -14,7 +14,8 @@ fn file(path: &str, text: &str) -> String {
     format!("<file path=\"{path}\">\n{text}\n</file>\n")
 }
 
-pub fn answer(prompt: &str) -> String {
+/// `live` says a part of the answer before it is whole.
+pub fn answer(prompt: &str, images: usize, live: impl Fn(&str)) -> String {
     let (before, asked) = prompt.split_once("What the person asks for now:\n").unwrap();
     let (word, rest) = asked.trim().split_once(' ').unwrap_or((asked.trim(), ""));
     match word {
@@ -27,6 +28,28 @@ pub fn answer(prompt: &str) -> String {
         "wait" => {
             sleep(Duration::from_secs(60));
             String::new()
+        }
+        "look" => {
+            let given = before.split_once("is an order for you:\n").map_or("nothing", |x| x.1);
+            format!("{images} images, and {}", given.trim())
+        }
+        // It goes away without a word, until the test says so.
+        "falls" => {
+            if !Path::new("go").exists() {
+                exit(1);
+            }
+            format!("{images} images")
+        }
+        // Half of it, and the rest when the test says so.
+        "slowly" => {
+            let how = file("instructions.md", "One idea per text.");
+            let whole = format!("Here she is.\n<proposal>\nname: Mara\njob: Texts\n{how}");
+            live(&whole);
+            live("<file path=\"skills/post/SKILL.md\">\n---\nname: po");
+            while !Path::new("go").exists() {
+                sleep(Duration::from_millis(20));
+            }
+            format!("{whole}{}</proposal>", file("skills/post/SKILL.md", SKILL))
         }
         // It has to know how it was, and what was said, to change it.
         "add" => {

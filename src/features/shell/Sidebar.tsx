@@ -58,7 +58,7 @@ export function Sidebar({ width }: { width: number }) {
         name={t`Agents`}
         waits={agents.some(agentWaits)}
         action={
-          <IconButton ref={add} name={newAgent} onClick={() => app.openDialog('new-agent')}>
+          <IconButton ref={add} name={newAgent} onClick={() => app.showView('new-agent')}>
             <Plus size={16} />
           </IconButton>
         }

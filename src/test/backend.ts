@@ -5,6 +5,7 @@ import type {
   Account,
   Agent,
   AgentPage,
+  Talk,
   AiAccount,
   AppState,
   Message,
@@ -37,6 +38,7 @@ export const settings: Settings = {
   check_updates: true,
   stay_open: true,
   sidebar_width: 236,
+  panel_width: 324,
   folded: [],
   seen: [],
 };
@@ -210,7 +212,22 @@ export const piece = (change: Partial<Piece> = {}): Piece => ({
   ...change,
 });
 
+export const talk = (change: Partial<Talk> = {}): Talk => ({
+  asked: 'No exclamation marks',
+  images: 0,
+  attached: [],
+  answer: 'Like this.',
+  by: 'claude',
+  made: [],
+  stage: null,
+  asked_at: 0,
+  ...change,
+});
+
 export const agentPage = (change: Partial<AgentPage> = {}): AgentPage => ({
+  name: 'Mara',
+  job: 'Texts',
+  about: 'Writes for the shop.',
   pieces: [piece()],
   suggestion: null,
   problem: null,

@@ -108,6 +108,7 @@ pub fn run() {
             commands::bring_agent,
             commands::agent_page,
             commands::tell_agent,
+            commands::ask_agent_again,
             commands::stop_agent,
             commands::approve_agent,
             commands::discard_proposal,

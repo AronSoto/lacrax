@@ -5,6 +5,7 @@ use crate::{
     common::Problem,
 };
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use std::collections::BTreeMap;
 
 #[derive(Serialize, Clone, Debug)]
@@ -176,6 +177,12 @@ pub struct AgentTurn {
     pub pid: u32,
     pub started_at: u64,
     pub closed: bool,
+    pub asked_at: i64,
+    pub images: u32,
+    /// As they were kept for its AI: a file, by its copy.
+    pub attached: Vec<Attached>,
+    /// What it wrote, as the window reads it.
+    pub made: Value,
 }
 
 /// An instruction that the person keeps to ask for it again.
@@ -237,6 +244,8 @@ pub struct Settings {
     /// Closing the window leaves Lacrax next to the clock.
     pub stay_open: bool,
     pub sidebar_width: u32,
+    /// What opens on the right of a page.
+    pub panel_width: u32,
     /// The parts of the window that are folded. Not an enum: a new one would reset every setting.
     pub folded: Vec<String>,
     /// What was explained already, or put away for good. Not an enum either.
@@ -264,6 +273,7 @@ impl Default for Settings {
             check_updates: true,
             stay_open: true,
             sidebar_width: 236,
+            panel_width: 324,
             folded: Vec::new(),
             seen: Vec::new(),
         }

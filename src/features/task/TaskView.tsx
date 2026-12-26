@@ -83,7 +83,7 @@ export function TaskView({ task }: { task: Task }) {
   return (
     <main className={classes(styles.task, 'arrives')}>
       <header className={styles.header}>
-        <TaskFace task={task} works={task.status === 'running'} />
+        <TaskFace task={task} />
         <div className="grow">
           <TaskTitle task={task} isOpen={isNaming} onOpen={setNaming} />
           <p className={styles.about}>

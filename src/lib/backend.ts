@@ -118,6 +118,8 @@ export type Settings = {
   // Closing the window leaves Lacrax next to the clock.
   stay_open: boolean;
   sidebar_width: number;
+  // What opens on the right of a page.
+  panel_width: number;
   // The parts of the window that are folded. Not an enum: a new one would reset every setting.
   folded: Array<string>;
   // What was explained already, or put away for good. Not an enum either.
@@ -385,6 +387,8 @@ export type Reason =
   | 'image_type'
   | 'image_damaged'
   | 'attached_too_big'
+  | 'attached_not_text'
+  | 'attached_too_long'
   | 'permission_mode'
   | 'request_gone'
   | 'file_not_saved'
@@ -498,9 +502,45 @@ export type FileEdit = {
 
 export type Suggestion = { id: string; edits: Array<FileEdit> };
 
-export type Talk = { asked: string; answer: string; by: Ai };
+export type Made = {
+  kind: PieceKind | null;
+  // Empty for the instructions, which need no name.
+  name: string;
+  is_gone: boolean;
+};
+
+export type NewAgent = {
+  name: string;
+  job: string;
+  face: string;
+  // The one that will do its tasks. Who builds it is chosen apart.
+  ai: Ai;
+  model: string;
+  effort: string;
+  permissions: string;
+};
+
+export type Stage = 'thinking' | { writing: PieceKind } | 'checking';
+
+export type Talk = {
+  asked: string;
+  // How many images went with it, and the files and folders.
+  images: number;
+  attached: Array<Attached>;
+  answer: string;
+  by: Ai;
+  // What it wrote for this, in its order.
+  made: Array<Made>;
+  // What it is with. Nothing: it is over.
+  stage: Stage | null;
+  asked_at: number;
+};
 
 export type AgentPage = {
+  // How it would be called, also while its AI is still writing the rest.
+  name: string;
+  job: string;
+  about: string;
   pieces: Array<Piece>;
   suggestion: Suggestion | null;
   problem: Problem | null;

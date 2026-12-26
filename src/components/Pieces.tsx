@@ -9,11 +9,10 @@ import {
   UserRound,
   Zap,
 } from 'lucide-react';
-import { type ReactNode, useState } from 'react';
+import type { ReactNode } from 'react';
 import { AgentText } from '@lacrax/components/AgentText';
 import { IconButton } from '@lacrax/components/ui/IconButton';
 import { Option } from '@lacrax/components/ui/Option';
-import { Lines, Skeleton } from '@lacrax/components/ui/Skeleton';
 import type { Piece, PieceKind } from '@lacrax/lib/api';
 import { kindNames, whenRuns } from '@lacrax/utils/agents';
 import { classes } from '@lacrax/utils/classes';
@@ -37,17 +36,14 @@ interface Idle {
   note: string;
 }
 
-// By what they are. Pressing one is to read it.
+// By what they are. The one that is pressed takes the place of the list, to be read.
 export function PieceList({
   pieces,
-  chosen,
   general,
   idle,
   onChoose,
 }: {
   pieces: Piece[];
-  // Nothing: the one that is pressed takes the place of the list.
-  chosen?: Piece;
   // What the instructions are called, since their file does not say it.
   general: string;
   idle?: Idle;
@@ -70,7 +66,6 @@ export function PieceList({
                   <Option
                     key={at}
                     tip={name}
-                    aria-current={chosen && p === chosen}
                     className={classes(styles.one, idle?.has(p) && 'muted')}
                     onClick={() => onChoose(at)}
                   >
@@ -78,7 +73,7 @@ export function PieceList({
                     <span className="grow truncate">{name}</span>
                     {!p.is_on && <small className="muted">{t`Off`}</small>}
                     {idle?.has(p) && <small className={styles.idle}>{idle.label}</small>}
-                    {!chosen && <ChevronRight size={14} className="muted" aria-hidden />}
+                    <ChevronRight size={14} className="muted" aria-hidden />
                   </Option>
                 );
               })}
@@ -180,37 +175,5 @@ export function PieceText({
       )}
       {note && <p className={styles.note}>{note}</p>}
     </article>
-  );
-}
-
-// What an agent is made of: on one side its pieces, and on the other what each says.
-export function Pieces({
-  pieces,
-  general,
-  idle,
-  ...rest
-}: Omit<Parameters<typeof PieceText>[0], 'piece'> & { pieces: Piece[] }) {
-  const [at, choose] = useState(0);
-  const piece = pieces[Math.min(at, pieces.length - 1)];
-  if (!piece) return null;
-  const own = { general, idle };
-  return (
-    <div className={styles.pieces}>
-      <PieceList pieces={pieces} chosen={piece} {...own} onChoose={choose} />
-      <div className={styles.page} tabIndex={0} role="group" aria-label={piece.name || general}>
-        <PieceText piece={piece} {...own} {...rest} />
-      </div>
-    </div>
-  );
-}
-
-// The same shape while they are read: until then nobody knows if there are any.
-export function PiecesComing() {
-  const t = useT();
-  return (
-    <Skeleton name={t`Loading…`} className={classes(styles.pieces, styles.coming)}>
-      <Lines of={3} />
-      <Lines of={6} />
-    </Skeleton>
   );
 }

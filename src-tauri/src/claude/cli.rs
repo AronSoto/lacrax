@@ -4,9 +4,11 @@ use crate::{
     ai::{self, Launch, RULES},
     common::{self, Reason, Res, no_window, open_console},
 };
+use base64::{Engine as _, prelude::BASE64_STANDARD};
 use serde_json::json;
 use std::{
-    fs,
+    fs::{self, File},
+    io,
     path::{Path, PathBuf},
     process::{Command, Stdio},
 };
@@ -57,6 +59,28 @@ fn rules(tool: &str, folders: &[PathBuf]) -> Vec<String> {
     let mut all: Vec<_> = folders.iter().flat_map(both).flatten().collect();
     all.dedup();
     all
+}
+
+/// With no tools it cannot open them: they go inside of the message.
+fn with_images(run: &Path) -> io::Result<Option<File>> {
+    let images = ai::images_of(run);
+    if images.is_empty() {
+        return Ok(None);
+    }
+    let text = fs::read_to_string(run.join("instruction.txt"))?;
+    let mut content = vec![json!({"type": "text", "text": text})];
+    for path in images {
+        let is_jpg = path.extension().is_some_and(|ext| ext == "jpg");
+        let ext = path.extension().unwrap_or_default().to_string_lossy();
+        let mime = format!("image/{}", if is_jpg { "jpeg" } else { &ext });
+        let data = BASE64_STANDARD.encode(fs::read(&path)?);
+        let source = json!({"type": "base64", "media_type": mime, "data": data});
+        content.push(json!({"type": "image", "source": source}));
+    }
+    let message = json!({"type": "user", "message": {"role": "user", "content": content}});
+    let file = run.join("message.json");
+    fs::write(&file, format!("{message}\n"))?;
+    File::open(file).map(Some)
 }
 
 pub fn launch(claude: &Path, program: &Path, l: &Launch) -> Res<(u32, u64)> {
@@ -115,6 +139,11 @@ pub fn launch(claude: &Path, program: &Path, l: &Launch) -> Res<(u32, u64)> {
         c.args(["--effort", l.effort]);
     }
     ai::write_to_files(c.current_dir(l.folder), l.run).map_err(failed)?;
+    if l.only_answers
+        && let Some(message) = with_images(l.run).map_err(failed)?
+    {
+        c.args(["--input-format", "stream-json"]).stdin(message);
+    }
     ai::open(&mut c).map_err(|e| Reason::ClaudeNotOpened.with(e))
 }
 

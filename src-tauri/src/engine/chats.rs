@@ -106,7 +106,7 @@ impl Engine {
 }
 
 /// Out of its place at once, whatever it takes to delete it.
-fn throw(folder: &Path, gone: &Path) -> std::io::Result<()> {
+pub(super) fn throw(folder: &Path, gone: &Path) -> std::io::Result<()> {
     if !folder.exists() {
         return Ok(());
     }

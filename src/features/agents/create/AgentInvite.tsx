@@ -34,7 +34,7 @@ export function AgentInvite({ onClose }: { onClose: () => void }) {
       </div>
       <b>{t`Create your first agent`}</b>
       <p className="muted">{t`Your AI, working your way.`}</p>
-      <Button onClick={() => app.openDialog('new-agent')}>{t`See how`}</Button>
+      <Button onClick={() => app.showView('new-agent')}>{t`See how`}</Button>
     </div>
   );
 }

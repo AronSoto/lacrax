@@ -22,7 +22,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
     () => [
       { name: t`New chat`, kind: 'Ctrl N', f: app.goHome },
       { name: t`Settings`, kind: 'Ctrl ,', f: () => app.openDialog('settings') },
-      { name: t`Create an agent`, kind: t`Action`, f: () => app.openDialog('new-agent') },
+      { name: t`Create an agent`, kind: t`Action`, f: () => app.showView('new-agent') },
       { name: t`Add project`, kind: t`Action`, f: () => void app.addProject() },
       {
         name: app.folded ? t`Show the sidebar` : t`Fold the sidebar`,

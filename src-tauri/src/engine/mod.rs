@@ -21,6 +21,7 @@ use uuid::Uuid;
 
 mod agents;
 mod attached;
+mod building;
 mod chats;
 mod conversation;
 mod copies;
@@ -32,6 +33,7 @@ mod watch;
 
 pub use agents::{AgentPage, FileEdit, ProjectPage, Suggestion, Talk};
 pub use attached::{Looked, look_at};
+pub use building::{Made, NewAgent, Stage};
 use conversation::Readers;
 pub use copies::Loss;
 pub use pulls::{ProjectRepo, PullCheck, PullOffer};

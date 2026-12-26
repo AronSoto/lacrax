@@ -7,14 +7,17 @@ export function TaskFace({
   task,
   size,
   works,
+  thinks,
   waits,
 }: {
   task: Pick<Task, 'ai' | 'agent'>;
   size?: number;
   works?: boolean;
+  thinks?: boolean;
   waits?: boolean;
 }) {
   const app = useApp();
   const seed = app.agent(task.agent)?.face;
-  return <Face ai={task.ai} seed={seed} size={size} works={works} waits={waits} />;
+  const how = { size, works, thinks, waits };
+  return <Face ai={task.ai} seed={seed} {...how} />;
 }
