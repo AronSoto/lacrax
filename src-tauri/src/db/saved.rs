@@ -1,24 +1,21 @@
 //! The tasks that the person keeps to ask for them again.
 
-use super::{Db, SavedTask, db_error};
-use crate::{ai::Ai, common::Res};
-use rusqlite::Row;
+use super::{Db, SavedTask, ai};
+use crate::common::Res;
 
 impl Db {
     pub fn saved_tasks(&self) -> Res<Vec<SavedTask>> {
         let ask = "select id, name, instruction, project, ai, agent from saved order by rowid";
-        let mut q = self.0.prepare(ask).map_err(db_error)?;
-        let read = |r: &Row| {
+        self.all(ask, [], |r| {
             Ok(SavedTask {
-                id: r.get(0)?,
-                name: r.get(1)?,
-                instruction: r.get(2)?,
-                project: r.get(3)?,
-                ai: Ai::from_text(&r.get::<_, String>(4)?).unwrap_or_default(),
-                agent: r.get(5)?,
+                id: r.get("id")?,
+                name: r.get("name")?,
+                instruction: r.get("instruction")?,
+                project: r.get("project")?,
+                ai: ai(r)?,
+                agent: r.get("agent")?,
             })
-        };
-        q.query_map([], read).map_err(db_error)?.collect::<Result<_, _>>().map_err(db_error)
+        })
     }
 
     pub fn save_task(&self, s: &SavedTask) -> Res<()> {

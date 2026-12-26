@@ -42,7 +42,7 @@ impl Engine {
         {
             let db = self.db();
             db.project(id)?;
-            if db.unfinished(id)? > 0 {
+            if db.has_unfinished(id)? {
                 return Err(Reason::ProjectInUse.into());
             }
             db.remove_project(id)?;

@@ -1,6 +1,6 @@
 //! What the history keeps by its name, besides its tables.
 
-use super::{Db, Settings, db_error};
+use super::{Db, Settings};
 use crate::{
     ai::Ai,
     common::{Reason, Res},
@@ -48,19 +48,14 @@ impl Key {
 
 impl Db {
     pub fn data<T: DeserializeOwned>(&self, key: Key) -> Option<T> {
-        let t: String = self
-            .0
-            .query_row("select value from data where name = ?1", [key.name()], |r| r.get(0))
-            .ok()?;
-        serde_json::from_str(&t).ok()
+        let ask = "select value from data where name = ?1";
+        let value: String = self.one(ask, [key.name()], |r| r.get("value")).ok()??;
+        serde_json::from_str(&value).ok()
     }
 
     pub fn set_data(&self, key: Key, value: &impl Serialize) -> Res<()> {
         let t = serde_json::to_string(value).map_err(|x| Reason::HistoryError.with(x))?;
-        self.0
-            .execute("insert or replace into data values (?1, ?2)", [key.name(), &t])
-            .map_err(db_error)
-            .map(drop)
+        self.change("insert or replace into data values (?1, ?2)", [key.name(), &t])
     }
 
     pub fn settings(&self) -> Settings {

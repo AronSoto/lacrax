@@ -28,10 +28,11 @@ pub enum Pinnable {
     Task,
 }
 
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "lowercase")]
 pub enum Status {
+    #[default]
     Queued,
     Running,
     Permission,
@@ -58,7 +59,7 @@ impl Status {
     }
 }
 
-#[derive(Serialize, Clone, Debug)]
+#[derive(Serialize, Clone, Debug, Default)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Task {
     pub id: String,
@@ -222,7 +223,7 @@ pub struct Attached {
     pub is_folder: bool,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Default)]
 pub struct Turn {
     pub id: String,
     pub instruction: String,

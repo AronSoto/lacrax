@@ -52,7 +52,7 @@ impl Engine {
         if moved_on {
             (self.notify)(Event::Tasks);
         }
-        if initialized && self.db().mark_session_started(&t.id, &model, &session)? {
+        if initialized && self.db().mark_session_started(t, &model, &session)? {
             (self.notify)(Event::Tasks);
         }
         // Not only when fresh: the window could have read them first, and each one comes once.

@@ -322,7 +322,7 @@ impl Engine {
     }
 
     fn last_turn(&self, task: &str) -> Res<Turn> {
-        self.db().turns(task)?.pop().ok_or(Reason::TaskEmpty.into())
+        self.db().last_turn(task)?.ok_or(Reason::TaskEmpty.into())
     }
 
     /// Nobody waits for the answer of what runs here: a failure is written down and shown.
