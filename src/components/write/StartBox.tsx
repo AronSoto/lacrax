@@ -9,10 +9,14 @@ import { classes } from '@lacrax/utils/classes';
 import { explain, type Problem, toProblem } from '@lacrax/utils/problems';
 import { Composer } from './Composer';
 import { ConnectAi } from '@lacrax/components/page/ConnectAi';
+import { HowMenus } from './HowMenus';
 import { PlaceMenu } from './PlaceMenu';
 import { SendButton } from './SendButton';
 import { StartPage } from '@lacrax/components/page/StartPage';
+import { WhoMenu } from './WhoMenu';
 import styles from './StartBox.module.css';
+
+type Start = ReturnType<typeof useStart>;
 
 const isWritten = ({ prompt }: NewTask) =>
   !!prompt.text.trim() || prompt.images.length + prompt.attached.length > 0;
@@ -24,39 +28,12 @@ export function useStart(place: string, empty: NewTask, keepsChoice = false) {
   return { draft: usePossible()(kept), write, clear };
 }
 
-// The first thing of a page: whom to ask, and under the box what is said of it and what it did.
-export function StartBox({
-  start: { draft, write, clear },
-  isPage,
-  picture,
-  title,
-  about,
-  placeholder,
-  children,
-}: {
-  start: ReturnType<typeof useStart>;
-  // It is all there is in the page, and its title is the one of the page.
-  isPage?: boolean;
-  picture?: ReactNode;
-  title: string;
-  about?: string;
-  placeholder: string;
-  children?: ReactNode;
-}) {
+// Creates what was written, and goes to it. If it cannot be, it stays written.
+function useCreate({ draft: { prompt, project }, clear }: Start) {
   const app = useApp();
-  const t = useT();
-  const box = useRef<HTMLDivElement>(null);
-  const { prompt, project } = draft;
-  const place = app.project(project)?.name;
-  const agent = app.agent(prompt.agent)?.name;
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<Problem | null>(null);
   const canSend = !creating && app.ais.some(canWork) && !!prompt.text.trim();
-  // Whoever comes here comes to write in it, unless it is to change a name in its header.
-  const arrive = useEffectEvent(() => {
-    if (!app.naming) box.current?.querySelector('textarea')?.focus();
-  });
-  useEffect(() => arrive(), []);
   const send = async () => {
     if (!canSend) return;
     setCreating(true);
@@ -71,6 +48,42 @@ export function StartBox({
       setCreating(false);
     }
   };
+  return { canSend, send: () => void send(), error };
+}
+
+// The first thing of a page: whom to ask, and under the box what is said of it and what it did.
+export function StartBox({
+  start,
+  isPage,
+  picture,
+  title,
+  about,
+  placeholder,
+  children,
+}: {
+  start: Start;
+  // It is all there is in the page, and its title is the one of the page.
+  isPage?: boolean;
+  picture?: ReactNode;
+  title: string;
+  about?: string;
+  placeholder: string;
+  children?: ReactNode;
+}) {
+  const app = useApp();
+  const t = useT();
+  const box = useRef<HTMLDivElement>(null);
+  const { prompt, project } = start.draft;
+  const { canSend, send, error } = useCreate(start);
+  const place = app.project(project)?.name;
+  const agent = app.agent(prompt.agent)?.name;
+  // Whoever comes here comes to write in it, unless it is to change a name in its header.
+  const arrive = useEffectEvent(() => {
+    if (!app.naming) box.current?.querySelector('textarea')?.focus();
+  });
+  useEffect(() => arrive(), []);
+  const change = (next: Partial<NewTask>) => start.write({ prompt, project, ...next });
+  const chosen = { prompt, onChange: (next: NewTask['prompt']) => change({ prompt: next }) };
   return (
     <StartPage
       isPage={isPage}
@@ -81,22 +94,23 @@ export function StartBox({
       <ConnectAi />
       <div ref={box} className="panel">
         <Composer
+          {...chosen}
           tall
-          crew
-          inChat={!project}
-          prompt={prompt}
-          onChange={(next) => write({ prompt: next, project })}
-          send={() => void send()}
+          send={send}
           label={t`Your message`}
           placeholder={placeholder}
-          place={
-            <PlaceMenu project={project} onChange={(next) => write({ prompt, project: next })} />
+          tools={
+            <>
+              <PlaceMenu project={project} onChange={(next) => change({ project: next })} />
+              <WhoMenu {...chosen} />
+              <HowMenus {...chosen} inChat={!project} />
+            </>
           }
           after={
             <SendButton
               name={place ? t`Create task` : t`Send`}
               disabled={!canSend}
-              onClick={() => void send()}
+              onClick={send}
             />
           }
         />

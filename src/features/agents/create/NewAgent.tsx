@@ -17,8 +17,9 @@ import { useDraft } from '@lacrax/hooks/useDraft';
 import { useMedia } from '@lacrax/hooks/useMedia';
 import { api, type NewAgent as Own, type Prompt } from '@lacrax/lib/api';
 import { EXPLAINED, ROOMY } from '@lacrax/utils/agents';
-import { canWork, firstChoice } from '@lacrax/utils/ais';
+import { canWork } from '@lacrax/utils/ais';
 import { classes } from '@lacrax/utils/classes';
+import { firstChoice } from '@lacrax/utils/models';
 import { explain, type Problem, toProblem } from '@lacrax/utils/problems';
 import { HowItWorks } from './HowItWorks';
 import styles from './NewAgent.module.css';
@@ -118,14 +119,13 @@ export function NewAgent() {
           <div ref={box} className="panel">
             <Composer
               tall
-              only="files"
               folder={t`Only its README, its instructions and the names of its files`}
               prompt={prompt}
               onChange={(next) => write({ ...draft, prompt: next })}
               send={build}
               label={t`What you want it for`}
               placeholder={t`To answer the questions of customers with what our documentation says`}
-              place={<BuiltBy prompt={prompt} choose={builder.choose} />}
+              tools={<BuiltBy prompt={prompt} choose={builder.choose} />}
               after={
                 <Button variant="primary" disabled={!canBuild} onClick={build}>
                   {t`Build the agent`}

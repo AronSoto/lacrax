@@ -7,12 +7,13 @@ import { Bone } from '@lacrax/components/ui/Skeleton';
 import { ChangeCount } from '@lacrax/features/task/code/ChangeCount';
 import { useNow } from '@lacrax/hooks/useNow';
 import { api, type FileChange, type Task } from '@lacrax/lib/api';
-import { aiNames, limitTitle } from '@lacrax/utils/ais';
 import { whoDoes } from '@lacrax/utils/agents';
+import { aiNames } from '@lacrax/utils/ais';
 import { classes } from '@lacrax/utils/classes';
 import { formatMoment } from '@lacrax/utils/format';
 import { explain, toProblem } from '@lacrax/utils/problems';
 import { isChat, isEdit, isSignedOut, requestTitle, waitsForLimit } from '@lacrax/utils/tasks';
+import { limitTitle } from '@lacrax/utils/usage';
 import type { Answer } from './useAnswer';
 import styles from './Decision.module.css';
 

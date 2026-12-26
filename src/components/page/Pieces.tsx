@@ -9,14 +9,14 @@ import {
   UserRound,
   Zap,
 } from 'lucide-react';
-import type { ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { AgentText } from '@lacrax/components/talk/AgentText';
 import { IconButton } from '@lacrax/components/ui/IconButton';
 import { Option } from '@lacrax/components/ui/Option';
 import type { Piece, PieceKind } from '@lacrax/lib/api';
-import { kindNames, whenRuns } from '@lacrax/utils/agents';
 import { classes } from '@lacrax/utils/classes';
 import { fileName } from '@lacrax/utils/format';
+import { kindNames, whenRuns } from '@lacrax/utils/pieces';
 import styles from './Pieces.module.css';
 
 const ICONS: Record<PieceKind, typeof Zap> = {
@@ -85,6 +85,9 @@ export function PieceList({
   );
 }
 
+// What acts: it says what it runs, and there is no text of it to read.
+const acts = ({ kind }: Piece) => kind === 'hook' || kind === 'server';
+
 // All that one of them says, and what can be done with it.
 export function PieceText({
   piece,
@@ -108,7 +111,6 @@ export function PieceText({
 }) {
   const t = useT();
   const name = piece.name || general;
-  const acts = piece.kind === 'hook' || piece.kind === 'server';
   const edit = t`Edit it by hand`;
   const file = <p className="code muted selectable">{piece.file}</p>;
   return (
@@ -122,51 +124,9 @@ export function PieceText({
         )}
       </header>
       {isTitled && file}
-      <dl className={styles.facts}>
-        {piece.when && (
-          <>
-            <dt>{piece.kind === 'rule' ? t`Only in` : t`When`}</dt>
-            <dd>{piece.kind === 'hook' ? whenRuns(t, piece) : piece.when}</dd>
-          </>
-        )}
-        {acts && (
-          <>
-            <dt>{t`What it runs`}</dt>
-            <dd className="code selectable">{piece.text}</dd>
-          </>
-        )}
-        {piece.kind === 'hook' && onTurn && (
-          <>
-            <dt>{t`State`}</dt>
-            <dd>
-              <label className="row">
-                <input
-                  type="checkbox"
-                  role="switch"
-                  checked={piece.is_on}
-                  onChange={(e) => onTurn(piece.hook, e.target.checked)}
-                />
-                {piece.is_on ? t`On` : t`Off`}
-              </label>
-            </dd>
-          </>
-        )}
-      </dl>
-      {!acts && <AgentText className={styles.text}>{piece.text}</AgentText>}
-      {piece.docs.length > 0 && (
-        <>
-          <h3>{acts ? t`What it opens` : t`Documents it looks at`}</h3>
-          {piece.docs.map((doc) => (
-            <details key={doc.path} className={styles.doc}>
-              <summary>
-                <FileText size={14} aria-hidden />
-                {fileName(doc.path)}
-              </summary>
-              <pre className="code selectable">{doc.text}</pre>
-            </details>
-          ))}
-        </>
-      )}
+      <Facts piece={piece} onTurn={onTurn} />
+      {!acts(piece) && <AgentText className={styles.text}>{piece.text}</AgentText>}
+      <Docs piece={piece} />
       {idle?.has(piece) && <p className={styles.note}>{idle.note}</p>}
       {piece.kind === 'hook' && (
         <p className={styles.note}>
@@ -175,5 +135,62 @@ export function PieceText({
       )}
       {note && <p className={styles.note}>{note}</p>}
     </article>
+  );
+}
+
+// When it counts, what it runs, and whether it is on.
+function Facts({ piece, onTurn }: Pick<ComponentProps<typeof PieceText>, 'piece' | 'onTurn'>) {
+  const t = useT();
+  return (
+    <dl className={styles.facts}>
+      {piece.when && (
+        <>
+          <dt>{piece.kind === 'rule' ? t`Only in` : t`When`}</dt>
+          <dd>{piece.kind === 'hook' ? whenRuns(t, piece) : piece.when}</dd>
+        </>
+      )}
+      {acts(piece) && (
+        <>
+          <dt>{t`What it runs`}</dt>
+          <dd className="code selectable">{piece.text}</dd>
+        </>
+      )}
+      {piece.kind === 'hook' && onTurn && (
+        <>
+          <dt>{t`State`}</dt>
+          <dd>
+            <label className="row">
+              <input
+                type="checkbox"
+                role="switch"
+                checked={piece.is_on}
+                onChange={(e) => onTurn(piece.hook, e.target.checked)}
+              />
+              {piece.is_on ? t`On` : t`Off`}
+            </label>
+          </dd>
+        </>
+      )}
+    </dl>
+  );
+}
+
+// The files that go with it, each folded until somebody wants to read it.
+function Docs({ piece }: { piece: Piece }) {
+  const t = useT();
+  if (!piece.docs.length) return null;
+  return (
+    <>
+      <h3>{acts(piece) ? t`What it opens` : t`Documents it looks at`}</h3>
+      {piece.docs.map((doc) => (
+        <details key={doc.path} className={styles.doc}>
+          <summary>
+            <FileText size={14} aria-hidden />
+            {fileName(doc.path)}
+          </summary>
+          <pre className="code selectable">{doc.text}</pre>
+        </details>
+      ))}
+    </>
   );
 }

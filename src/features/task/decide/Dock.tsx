@@ -3,6 +3,7 @@ import { ChevronRight } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { useApp } from '@lacrax/state/context';
 import { Composer } from '@lacrax/components/write/Composer';
+import { HowMenus } from '@lacrax/components/write/HowMenus';
 import { SendButton } from '@lacrax/components/write/SendButton';
 import { Button } from '@lacrax/components/ui/Button';
 import { MergeOffer } from '@lacrax/features/task/finish/MergeOffer';
@@ -63,9 +64,12 @@ export function Dock({ task, answer }: { task: Task; answer: Answer }) {
               ? t`On sending it you deny this permission, and it goes on with what you tell it.`
               : undefined
           }
-          inChat={isChat(task)}
-          // At work it does not change: what is chosen is for the message after this one.
-          only={isAsking ? 'text' : isWorking ? 'files' : undefined}
+          onlyText={isAsking}
+          tools={
+            // At work it does not change: what is chosen is for the message after this one.
+            !isAsking &&
+            !isWorking && <HowMenus prompt={prompt} inChat={isChat(task)} onChange={write} />
+          }
           after={
             <>
               {isActive(task) && (

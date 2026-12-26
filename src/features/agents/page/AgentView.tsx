@@ -10,8 +10,9 @@ import { StartBox, useStart } from '@lacrax/components/write/StartBox';
 import { TaskList } from '@lacrax/components/page/TaskList';
 import { Button } from '@lacrax/components/ui/Button';
 import type { Agent } from '@lacrax/lib/api';
-import { agentName, lastPlaceOf, worksWith } from '@lacrax/utils/agents';
+import { agentName, lastPlaceOf } from '@lacrax/utils/agents';
 import { listOf } from '@lacrax/utils/lists';
+import { worksWith } from '@lacrax/utils/models';
 import { AgentSetup } from './AgentSetup';
 import styles from './AgentView.module.css';
 

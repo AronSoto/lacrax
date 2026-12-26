@@ -48,6 +48,9 @@
   margin-left: auto;
   font-weight: 400;
 }
+.none {
+  padding: 0 10px;
+}
 .section::before {
   content: '';
   position: absolute;

@@ -7,6 +7,7 @@ import type { Prompt } from '@lacrax/lib/api';
 import { aiInfo, backend, emptyPrompt } from '@lacrax/test/backend';
 import { toProblem } from '@lacrax/utils/problems';
 import { Composer } from './Composer';
+import { HowMenus } from './HowMenus';
 
 const looked = {
   images: [{ mime: 'image/png', data: 'AAAA' }],
@@ -16,7 +17,7 @@ const looked = {
   ],
 };
 
-function open(only?: 'text' | 'files') {
+function open(only?: 'text') {
   const rust = backend({ look_at: looked });
   const send = vi.fn();
   const problems: string[] = [];
@@ -42,7 +43,8 @@ function open(only?: 'text' | 'files') {
           send={only ? undefined : send}
           label="Write"
           placeholder="Write"
-          only={only}
+          onlyText={!!only}
+          tools={!only && <HowMenus prompt={prompt} onChange={setPrompt} />}
         />
       </AppContext>
     );

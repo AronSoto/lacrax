@@ -1,6 +1,6 @@
 import type { Decision, Notice } from '@lacrax/lib/api';
 import type { T } from '@lacrax/lib/i18n';
-import { limitTitle } from './ais';
+import { limitTitle } from './usage';
 import { fileName, shorten } from './format';
 import { explain, toProblem } from './problems';
 

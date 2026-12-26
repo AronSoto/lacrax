@@ -43,7 +43,7 @@ export interface AppValue extends AppState {
   toggleSidebar: () => void;
   toggleSection: (section: SectionName) => void;
   view: ViewName;
-  // Whose page it is, when it is the one of an agent or of a project.
+  // Whose page it is, when it is the one of an agent, a project or a task.
   place: string;
   // The task, or the chat, that is open.
   selected: Task | undefined;

@@ -36,7 +36,6 @@ export function AgentBox({
     <div className={styles.dock}>
       <DecisionCard waits={false} label={t`Say how it should be`} busy={false} settled={false}>
         <Composer
-          only="files"
           folder={t`Only its README, its instructions and the names of its files`}
           prompt={prompt}
           onChange={write}
@@ -51,7 +50,7 @@ export function AgentBox({
                   ? t`Say what you want it for`
                   : t`Tell ${name} how it should be`
           }
-          place={<BuiltBy prompt={prompt} choose={choose} />}
+          tools={<BuiltBy prompt={prompt} choose={choose} />}
           after={
             // Side by side: a click for one never lands on the other.
             <>

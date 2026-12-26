@@ -7,7 +7,7 @@ import { Button } from '@lacrax/components/ui/Button';
 import { Input } from '@lacrax/components/ui/Input';
 import { Lines } from '@lacrax/components/ui/Skeleton';
 import type { Ai, Piece, PieceKind } from '@lacrax/lib/api';
-import { sentencesOf, whenRuns } from '@lacrax/utils/agents';
+import { sentencesOf, whenRuns } from '@lacrax/utils/pieces';
 import { FaceDialog } from './FaceDialog';
 import styles from './AgentSheet.module.css';
 

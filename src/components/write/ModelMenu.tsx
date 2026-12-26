@@ -4,11 +4,13 @@ import { useApp } from '@lacrax/state/context';
 import { Button } from '@lacrax/components/ui/Button';
 import { Choice } from '@lacrax/components/ui/Choice';
 import { Popover } from '@lacrax/components/ui/Popover';
-import { useLeftOut } from '@lacrax/hooks/useLeftOut';
 import type { Prompt } from '@lacrax/lib/api';
-import { aiNames, canWork, choiceFor, effortFor, effortOf, modelsOf } from '@lacrax/utils/ais';
+import { agentOf } from '@lacrax/utils/agents';
+import { aiOf } from '@lacrax/utils/ais';
 import { moveFocus } from '@lacrax/utils/focus';
+import { effortFor, effortOf, modelNameOf, modelsOf } from '@lacrax/utils/models';
 import { AiOrb } from '@lacrax/components/who/AiOrb';
+import { AiChoice } from './AiChoice';
 import { EffortChoice } from './EffortChoice';
 import { OnlyHere, Usual } from './Usual';
 import styles from './ModelMenu.module.css';
@@ -29,17 +31,12 @@ export function ModelMenu({
   onChange: (prompt: Prompt) => void;
 }) {
   const app = useApp();
-  const { ais, settings } = app;
   const t = useT();
-  const own = ais.find((ai) => ai.id === prompt.ai) ?? ais[0]!;
-  const offered = forAgent ? ais.filter((ai) => ai === own || canWork(ai)) : [];
-  const leavesOut = useLeftOut(forAgent ? prompt.agent : '');
-  const models = modelsOf(t, own);
-  const name = models.find((m) => m.id === prompt.model)?.name ?? (prompt.model || aiNames[own.id]);
+  const own = aiOf(app.ais, prompt.ai);
+  const name = modelNameOf(t, own, prompt.model);
   const effort = effortOf(t, own, prompt.model, prompt.effort);
   const level = effort?.name;
-  const found = forAgent ? undefined : app.agent(prompt.agent);
-  const agent = found?.is_gone ? undefined : found;
+  const agent = forAgent ? undefined : agentOf(app, prompt);
   // With the other AI, none of these is the one it works with.
   const usual = agent?.ai === own.id ? agent : undefined;
   const about = t`Model and effort`;
@@ -63,31 +60,13 @@ export function ModelMenu({
       )}
     >
       {agent && <OnlyHere agent={agent} inChat={inChat} />}
-      {offered.length > 1 && (
-        <div className={styles.ais} role="group" aria-label={t`Which AI`}>
-          {offered.map((ai) => (
-            <button
-              key={ai.id}
-              aria-pressed={ai === own}
-              onClick={() => ai !== own && onChange({ ...prompt, ...choiceFor(t, ai, settings) })}
-            >
-              <AiOrb ai={ai.id} size={14} />
-              {aiNames[ai.id]}
-            </button>
-          ))}
-        </div>
-      )}
-      {offered.map((ai) => {
-        const [name, without] = [aiNames[ai.id], leavesOut(ai.id)?.short];
-        // Of all of them, to know it before choosing.
-        return without && <p key={ai.id} className={styles.note}>{`${name}: ${without}`}</p>;
-      })}
+      {forAgent && <AiChoice prompt={prompt} onChange={onChange} />}
       <div
         role="menu"
         aria-label={t`Model`}
         onKeyDown={(e) => moveFocus(e, '[role=menuitemradio]')}
       >
-        {models.map((m) => {
+        {modelsOf(t, own).map((m) => {
           const isChosen = m.id === prompt.model;
           const isUsual = m.id === usual?.model;
           return (

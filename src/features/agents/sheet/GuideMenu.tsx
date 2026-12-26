@@ -3,7 +3,7 @@ import { Check, ShieldCheck, TriangleAlert } from 'lucide-react';
 import { Button } from '@lacrax/components/ui/Button';
 import { Popover } from '@lacrax/components/ui/Popover';
 import type { Piece } from '@lacrax/lib/api';
-import { guideOf } from '@lacrax/utils/agents';
+import { guideOf } from '@lacrax/utils/pieces';
 import styles from './GuideMenu.module.css';
 
 // Whether it is how Anthropic says that a plugin should be, and in what.

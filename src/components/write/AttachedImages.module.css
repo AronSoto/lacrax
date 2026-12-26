@@ -1,0 +1,29 @@
+.images {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.images div {
+  position: relative;
+}
+.images img {
+  display: block;
+  width: 64px;
+  height: 64px;
+  object-fit: cover;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.images button {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--panel);
+}
+.images button:hover {
+  background: var(--panel-hover);
+}

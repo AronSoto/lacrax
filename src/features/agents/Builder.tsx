@@ -3,7 +3,8 @@ import { useState } from 'react';
 import { useApp } from '@lacrax/state/context';
 import { ModelMenu } from '@lacrax/components/write/ModelMenu';
 import type { Ai, Prompt } from '@lacrax/lib/api';
-import { canWork, type Choice, choiceFor, firstChoice } from '@lacrax/utils/ais';
+import { canWork } from '@lacrax/utils/ais';
+import { type Choice, choiceFor, firstChoice } from '@lacrax/utils/models';
 import { emptyPrompt } from '@lacrax/utils/tasks';
 import styles from './Builder.module.css';
 

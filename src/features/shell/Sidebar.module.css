@@ -26,33 +26,11 @@
 .new[aria-current] {
   background: var(--panel-hover);
 }
-.all {
-  font-size: var(--text-s);
-  color: var(--muted);
-}
 .aisTitle {
   padding: 0 10px 4px;
   font-size: var(--text-s);
   font-weight: 500;
   color: var(--muted);
-}
-.working {
-  flex: none;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--muted);
-}
-/* An answer that nobody has read. It is not orange: nobody is held up by it. */
-.unread {
-  flex: none;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--text);
-}
-.none {
-  padding: 0 10px;
 }
 /* Folded, each icon stays where it was: only what it says goes away. */
 .sidebar[data-folded] {

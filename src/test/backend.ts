@@ -158,6 +158,12 @@ export const codex = (change: Partial<Account> = {}, limits: AiAccount['limits']
   limits,
 });
 
+// What is used of a plan: of the window that ends first, more than of the week
+export const limits = [
+  { kind: 'session', scope: '', used: 62, resets_at: Date.now() + 3600000, days: 0 },
+  { kind: 'weekly_all', scope: '', used: 20, resets_at: Date.now() + 90000000, days: 0 },
+];
+
 // The programs of this PC. Without Codex, unless the test says so: the most common.
 type Program = { path: string; version: string; days: number | null; error: unknown };
 export const program = (version: string): Program => ({

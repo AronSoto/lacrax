@@ -1,78 +1,33 @@
 import { useT } from '@verbaly/react';
-import { useMemo, useState } from 'react';
-import { useApp } from '@lacrax/state/context';
-import { useNewTask, useSaved } from '@lacrax/state/useNewTask';
+import { type KeyboardEvent, useState } from 'react';
 import { Dialog } from '@lacrax/components/ui/Dialog';
-import { agentName } from '@lacrax/utils/agents';
 import { classes } from '@lacrax/utils/classes';
-import { statusLabels, titleOf } from '@lacrax/utils/tasks';
+import { searchIn } from '@lacrax/utils/search';
+import { type Entry, useEntries } from './useEntries';
 import styles from './CommandPalette.module.css';
-
-const fold = (s: string) => s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
 
 // Ctrl+K: finds tasks and projects, or runs an action.
 export function CommandPalette({ onClose }: { onClose: () => void }) {
-  const app = useApp();
   const t = useT();
-  const startTask = useNewTask();
-  const again = useSaved();
   const [query, setQuery] = useState('');
   const [index, setIndex] = useState(0);
-  const entries = useMemo(
-    () => [
-      { name: t`New chat`, kind: 'Ctrl N', f: app.goHome },
-      { name: t`Settings`, kind: 'Ctrl ,', f: () => app.openDialog('settings') },
-      { name: t`Create an agent`, kind: t`Action`, f: () => app.showView('new-agent') },
-      { name: t`Add project`, kind: t`Action`, f: () => void app.addProject() },
-      {
-        name: app.folded ? t`Show the sidebar` : t`Fold the sidebar`,
-        kind: 'Ctrl B',
-        f: app.toggleSidebar,
-      },
-      {
-        name: app.theme === 'light' ? t`Switch to the dark theme` : t`Switch to the light theme`,
-        kind: t`Action`,
-        f: () => app.updateSettings({ theme: app.theme === 'light' ? 'dark' : 'light' }),
-      },
-      { name: t`Go to your chats`, kind: t`View`, f: () => app.showView('chats') },
-      { name: t`Go to your AIs`, kind: t`View`, f: () => app.showView('ais') },
-      ...app.projects.map((p) => ({
-        name: p.name,
-        kind: t`Project`,
-        f: () => app.openPlace('project', p.id),
-      })),
-      ...app.agents
-        .filter((agent) => !agent.is_gone)
-        .map((agent) => ({
-          name: agentName(t, agent),
-          kind: agent.job || t`Agent`,
-          f: () => app.openPlace('agent', agent.id),
-        })),
-      ...app.saved.map((s) => ({
-        name: s.name,
-        kind: t`Saved task`,
-        f: () => startTask((draft) => again(draft, s)),
-      })),
-      ...app.tasks.map((x) => ({
-        name: titleOf(t, x),
-        kind: statusLabels(t)[x.status],
-        f: () => app.openTask(x.id),
-      })),
-    ],
-    [app, t, startTask, again],
-  );
-  const words = fold(query).split(/\s+/).filter(Boolean);
-  const results = entries
-    .filter((x) => {
-      const n = fold(`${x.name} ${x.kind}`);
-      return words.every((p) => n.includes(p));
-    })
-    .slice(0, 40);
+  const results = searchIn(useEntries(), query);
   const n = Math.min(index, results.length - 1);
-  const runEntry = (x?: (typeof entries)[number]) => {
-    if (x) {
-      onClose();
-      x.f();
+  const runEntry = (entry?: Entry) => {
+    if (!entry) return;
+    onClose();
+    entry.run();
+  };
+  const onKeyDown = (e: KeyboardEvent) => {
+    const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+    if (step && results.length) {
+      e.preventDefault();
+      const next = (n + step + results.length) % results.length;
+      setIndex(next);
+      document.getElementById(`palette-${next}`)?.scrollIntoView({ block: 'nearest' });
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      runEntry(results[n]);
     }
   };
   return (
@@ -90,18 +45,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
           setQuery(e.target.value);
           setIndex(0);
         }}
-        onKeyDown={(e) => {
-          const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
-          if (step && results.length) {
-            e.preventDefault();
-            const next = (n + step + results.length) % results.length;
-            setIndex(next);
-            document.getElementById(`palette-${next}`)?.scrollIntoView({ block: 'nearest' });
-          } else if (e.key === 'Enter') {
-            e.preventDefault();
-            runEntry(results[n]);
-          }
-        }}
+        onKeyDown={onKeyDown}
       />
       <ul id="palette" className={styles.results} role="listbox" aria-label={t`Results`}>
         {results.map((x, k) => (

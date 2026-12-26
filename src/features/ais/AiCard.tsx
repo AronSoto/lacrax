@@ -8,9 +8,10 @@ import { IconButton } from '@lacrax/components/ui/IconButton';
 import { Bone, Skeleton } from '@lacrax/components/ui/Skeleton';
 import { useNow } from '@lacrax/hooks/useNow';
 import { api } from '@lacrax/lib/api';
-import { type AiInfo, aiNames, aiState, planName, programNames } from '@lacrax/utils/ais';
+import { type AiInfo, aiNames, programNames } from '@lacrax/utils/ais';
 import { INSTALL_AI } from '@lacrax/utils/links';
 import { explain } from '@lacrax/utils/problems';
+import { aiState, planName } from '@lacrax/utils/usage';
 import { LimitMeter } from './LimitMeter';
 import styles from './AiCard.module.css';
 

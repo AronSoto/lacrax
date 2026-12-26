@@ -1,6 +1,6 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, expect, test, vi } from 'vitest';
+import { expect, test } from 'vitest';
 import type { Task } from '@lacrax/lib/api';
 import {
   backend,
@@ -15,13 +15,10 @@ import {
   state,
   task,
 } from '@lacrax/test/backend';
+import { moveClock } from '@lacrax/test/clock';
 import { App } from './App';
 
-// Clicks wait 700 ms after a decision: this clock moves on its own, and never back between tests
-let now = Date.now();
-beforeEach(() => {
-  vi.spyOn(Date, 'now').mockImplementation(() => (now += 1000));
-});
+moveClock();
 
 const inAnHour = () => Date.now() + 3600000;
 const month = (used: number) => [

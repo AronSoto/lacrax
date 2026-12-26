@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import type { Ai } from '@lacrax/lib/api';
 import { showOrb } from '@lacrax/lib/orbs';
-import type { AiState } from '@lacrax/utils/ais';
+import type { AiState } from '@lacrax/utils/usage';
 
 // Which AI it is, by its colors. Its light turns only where it says how the AI is doing.
 export function AiOrb({

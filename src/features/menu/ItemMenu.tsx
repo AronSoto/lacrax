@@ -1,5 +1,5 @@
 import { useT } from '@verbaly/react';
-import { type KeyboardEvent, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { type OpenMenu, useApp } from '@lacrax/state/context';
 import { ContextMenu } from '@lacrax/components/ui/ContextMenu';
 import { DeleteAgentDialog } from '@lacrax/features/agents/page/DeleteAgentDialog';
@@ -8,8 +8,9 @@ import { DiscardDialog } from '@lacrax/features/task/finish/DiscardDialog';
 import { TaskFacts } from '@lacrax/features/task/TaskFacts';
 import { agentName } from '@lacrax/utils/agents';
 import { moveFocus } from '@lacrax/utils/focus';
-import { titleOf } from '@lacrax/utils/tasks';
+import { isChat, titleOf } from '@lacrax/utils/tasks';
 import { AgentLines } from './AgentLines';
+import { ChatLines } from './ChatLines';
 import { ProjectLines } from './ProjectLines';
 import { RemoveProjectDialog } from './RemoveProjectDialog';
 import { TaskLines } from './TaskLines';
@@ -65,6 +66,15 @@ function Menu({ menu, ask }: { menu: OpenMenu; ask: (question: Question) => void
   const label = t`More about ${name}`;
   // In its page, first what it is: there is room, and it is not anywhere else.
   const facts = spot === 'page' && task;
+  const linesOf = (close: () => void) => {
+    const own = { menu, close };
+    const asks = (about: Question['about']) => () => ask({ about, id });
+    if (agent) return <AgentLines {...own} agent={agent} onDelete={asks('agent')} />;
+    if (project) return <ProjectLines {...own} project={project} onRemove={asks('project')} />;
+    if (!task) return null;
+    if (isChat(task)) return <ChatLines {...own} chat={task} onDelete={asks('delete')} />;
+    return <TaskLines {...own} task={task} onDelete={asks('delete')} onDiscard={asks('discard')} />;
+  };
   return (
     <ContextMenu
       at={at}
@@ -74,48 +84,22 @@ function Menu({ menu, ask }: { menu: OpenMenu; ask: (question: Question) => void
       className={facts ? styles.wide : styles.menu}
       onClose={() => app.closeMenu(menu)}
     >
-      {(close) => {
-        const lines = agent ? (
-          <AgentLines
-            agent={agent}
-            menu={menu}
-            close={close}
-            onDelete={() => ask({ about: 'agent', id })}
-          />
-        ) : project ? (
-          <ProjectLines
-            project={project}
-            menu={menu}
-            close={close}
-            onRemove={() => ask({ about: 'project', id })}
-          />
-        ) : (
-          <TaskLines
-            task={task!}
-            menu={menu}
-            close={close}
-            onDelete={() => ask({ about: 'delete', id })}
-            onDiscard={() => ask({ about: 'discard', id })}
-          />
-        );
-        const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => moveFocus(e, '[role=menuitem]');
-        return (
-          <>
-            {facts && (
-              <div className={styles.facts}>
-                <TaskFacts task={facts} />
-              </div>
-            )}
-            <div
-              role={facts ? 'menu' : 'none'}
-              aria-label={facts ? label : undefined}
-              onKeyDown={onKeyDown}
-            >
-              {lines}
+      {(close) => (
+        <>
+          {facts && (
+            <div className={styles.facts}>
+              <TaskFacts task={facts} />
             </div>
-          </>
-        );
-      }}
+          )}
+          <div
+            role={facts ? 'menu' : 'none'}
+            aria-label={facts ? label : undefined}
+            onKeyDown={(e) => moveFocus(e, '[role=menuitem]')}
+          >
+            {linesOf(close)}
+          </div>
+        </>
+      )}
     </ContextMenu>
   );
 }

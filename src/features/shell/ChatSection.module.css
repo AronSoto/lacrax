@@ -1,0 +1,12 @@
+.all {
+  font-size: var(--text-s);
+  color: var(--muted);
+}
+/* An answer that nobody has read. It is not orange: nobody is held up by it. */
+.unread {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--text);
+}

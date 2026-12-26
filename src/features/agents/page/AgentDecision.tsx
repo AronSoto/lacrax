@@ -5,7 +5,8 @@ import { Face } from '@lacrax/components/who/Face';
 import { Button } from '@lacrax/components/ui/Button';
 import { useSettled } from '@lacrax/hooks/useSettled';
 import { type Agent, type AgentPage, api, type Piece } from '@lacrax/lib/api';
-import { agentName, nearChanges, whenRuns } from '@lacrax/utils/agents';
+import { agentName } from '@lacrax/utils/agents';
+import { nearChanges, whenRuns } from '@lacrax/utils/pieces';
 import { explain, type Problem } from '@lacrax/utils/problems';
 import styles from './AgentDecision.module.css';
 
