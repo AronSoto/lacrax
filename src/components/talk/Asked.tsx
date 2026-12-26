@@ -5,7 +5,7 @@ import { Button } from '@lacrax/components/ui/Button';
 import type { Attached } from '@lacrax/lib/api';
 import { classes } from '@lacrax/utils/classes';
 import { hasColumns } from '@lacrax/utils/turns';
-import { AttachedList } from './AttachedList';
+import { AttachedList } from '@lacrax/components/write/AttachedList';
 import styles from './Asked.module.css';
 
 const LINES = 10;

@@ -1,6 +1,6 @@
 import { useT } from '@verbaly/react';
 import { ChevronDown } from 'lucide-react';
-import { useApp } from '@lacrax/app/context';
+import { useApp } from '@lacrax/state/context';
 import { Button } from '@lacrax/components/ui/Button';
 import { Choice } from '@lacrax/components/ui/Choice';
 import { Popover } from '@lacrax/components/ui/Popover';
@@ -8,7 +8,7 @@ import { useLeftOut } from '@lacrax/hooks/useLeftOut';
 import type { Prompt } from '@lacrax/lib/api';
 import { aiNames, canWork, choiceFor, effortFor, effortOf, modelsOf } from '@lacrax/utils/ais';
 import { moveFocus } from '@lacrax/utils/focus';
-import { AiOrb } from './AiOrb';
+import { AiOrb } from '@lacrax/components/who/AiOrb';
 import { EffortChoice } from './EffortChoice';
 import { OnlyHere, Usual } from './Usual';
 import styles from './ModelMenu.module.css';

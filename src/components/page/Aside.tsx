@@ -1,7 +1,7 @@
 import { useT } from '@verbaly/react';
 import type { ReactNode } from 'react';
-import { useApp } from '@lacrax/app/context';
-import { SidePanel } from './ui/SidePanel';
+import { useApp } from '@lacrax/state/context';
+import { SidePanel } from '@lacrax/components/ui/SidePanel';
 
 // The panel on the right of a page. As wide as the person left it, whatever page it is.
 export function Aside(props: {

@@ -1,22 +1,16 @@
 //! What the person writes while a turn works: it waits on disk until its agent reads it.
 
+use super::Run;
 use crate::common::now;
 use serde_json::Value;
-use std::{
-    fs,
-    path::{Path, PathBuf},
-};
+use std::{fs, path::PathBuf};
 use uuid::Uuid;
 
 /// Claude Code takes 10,000 characters at a time, and cuts the rest.
 const MOST: usize = 9000;
 
-pub fn folder(run: &Path) -> PathBuf {
-    run.join("said")
-}
-
-fn names(run: &Path) -> Vec<String> {
-    let all = fs::read_dir(folder(run)).into_iter().flatten().flatten();
+fn names(run: &Run) -> Vec<String> {
+    let all = fs::read_dir(run.said()).into_iter().flatten().flatten();
     let mut names: Vec<_> = all.filter_map(|e| e.file_name().into_string().ok()).collect();
     // Each one starts with its moment.
     names.sort();
@@ -24,33 +18,33 @@ fn names(run: &Path) -> Vec<String> {
 }
 
 /// A name that goes after all the others, also with several in the same moment.
-pub fn next_id(run: &Path) -> String {
+pub fn next_id(run: &Run) -> String {
     let moment = |name: &String| name.get(..13)?.parse::<i64>().ok();
     let last = names(run).iter().filter_map(moment).max().unwrap_or_default();
     format!("{:013}-{}", now().max(last + 1), Uuid::new_v4())
 }
 
 /// Those that nobody has read, in the order they were written.
-pub fn waiting(run: &Path) -> Vec<(String, Value)> {
+pub fn waiting(run: &Run) -> Vec<(String, Value)> {
     let read = |name: String| {
-        let said = fs::read(folder(run).join(&name)).ok()?;
+        let said = fs::read(run.said().join(&name)).ok()?;
         Some((name.strip_suffix(".json")?.to_owned(), serde_json::from_slice(&said).ok()?))
     };
     names(run).into_iter().filter(|n| n.ends_with(".json")).filter_map(read).collect()
 }
 
 /// Those that its agent read, each with how much the turn had said by then.
-pub fn heard(run: &Path) -> Vec<(u64, String)> {
+pub fn heard(run: &Run) -> Vec<(u64, String)> {
     let read = |name: String| {
         let (_, position) = name.strip_suffix(".read")?.rsplit_once('.')?;
-        let said: Value = serde_json::from_slice(&fs::read(folder(run).join(&name)).ok()?).ok()?;
+        let said: Value = serde_json::from_slice(&fs::read(run.said().join(&name)).ok()?).ok()?;
         Some((position.parse().ok()?, said["text"].as_str()?.to_owned()))
     };
     names(run).into_iter().filter_map(read).collect()
 }
 
 /// What its agent can be told right now. It is theirs: the person can no longer take it back.
-pub fn take(run: &Path) -> Vec<(String, String)> {
+pub fn take(run: &Run) -> Vec<(String, String)> {
     let (mut told, mut room) = (Vec::new(), MOST);
     for (id, said) in waiting(run) {
         let has_files = said["attached"].as_array().is_some_and(|all| !all.is_empty());
@@ -60,9 +54,9 @@ pub fn take(run: &Path) -> Vec<(String, String)> {
         if said["images"].as_u64() > Some(0) || has_files || length > room {
             break;
         }
-        let position = fs::metadata(run.join("events.jsonl")).map_or(0, |m| m.len());
+        let position = fs::metadata(run.events()).map_or(0, |m| m.len());
         // By its name only one wins: whoever reads it, or the person who takes it back.
-        if fs::rename(path(run, &id), folder(run).join(format!("{id}.{position}.read"))).is_ok() {
+        if fs::rename(path(run, &id), run.said().join(format!("{id}.{position}.read"))).is_ok() {
             room -= length;
             told.push((id, text));
         }
@@ -71,20 +65,20 @@ pub fn take(run: &Path) -> Vec<(String, String)> {
 }
 
 /// It did not get to its agent after all.
-pub fn give_back(run: &Path, id: &str) {
+pub fn give_back(run: &Run, id: &str) {
     let mark = format!("{id}.");
     for name in names(run).iter().filter(|n| n.starts_with(&mark) && n.ends_with(".read")) {
-        let _ = fs::rename(folder(run).join(name), path(run, id));
+        let _ = fs::rename(run.said().join(name), path(run, id));
     }
 }
 
 /// False when its agent was faster.
-pub fn remove(run: &Path, id: &str) -> bool {
+pub fn remove(run: &Run, id: &str) -> bool {
     waiting(run).iter().any(|(known, _)| known == id) && fs::remove_file(path(run, id)).is_ok()
 }
 
-pub fn path(run: &Path, id: &str) -> PathBuf {
-    folder(run).join(format!("{id}.json"))
+pub fn path(run: &Run, id: &str) -> PathBuf {
+    run.said().join(format!("{id}.json"))
 }
 
 #[cfg(test)]
@@ -93,19 +87,20 @@ mod tests {
     use crate::common::TestFolder;
     use serde_json::json;
 
-    fn say(run: &Path, id: &str, said: Value) {
-        fs::create_dir_all(folder(run)).unwrap();
+    fn say(run: &Run, id: &str, said: Value) {
+        fs::create_dir_all(run.said()).unwrap();
         fs::write(path(run, id), said.to_string()).unwrap();
     }
 
-    fn ids(run: &Path) -> Vec<String> {
+    fn ids(run: &Run) -> Vec<String> {
         waiting(run).into_iter().map(|(id, _)| id).collect()
     }
 
     #[test]
     fn each_message_is_read_or_taken_back_and_never_both() {
-        let run = TestFolder::new();
-        fs::write(run.join("events.jsonl"), "12345").unwrap();
+        let folder = TestFolder::new();
+        let run = Run::new(&*folder);
+        fs::write(run.events(), "12345").unwrap();
         for (id, text) in [("1-a", "one"), ("2-b", "two"), ("3-c", "three")] {
             say(&run, id, json!({"text": text}));
         }
@@ -121,7 +116,8 @@ mod tests {
 
     #[test]
     fn what_cannot_go_now_waits_with_all_that_came_after() {
-        let run = TestFolder::new();
+        let folder = TestFolder::new();
+        let run = Run::new(&*folder);
         say(&run, "1", json!({"text": "short"}));
         say(&run, "2", json!({"text": "x".repeat(MOST)}));
         say(&run, "3", json!({"text": "after"}));

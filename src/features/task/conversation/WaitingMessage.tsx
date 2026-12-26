@@ -1,5 +1,5 @@
 import { useT } from '@verbaly/react';
-import { Asked } from '@lacrax/components/Asked';
+import { Asked } from '@lacrax/components/talk/Asked';
 import { Button } from '@lacrax/components/ui/Button';
 import type { Message, Status } from '@lacrax/lib/api';
 import styles from './WaitingMessage.module.css';

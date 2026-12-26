@@ -1,6 +1,6 @@
 //! Reads what the agent of a turn writes, in parts: only what is new since last time.
 
-use super::{Ai, Doing, Limit, Message, MessageKind, permissions, truncate_text};
+use super::{Ai, Doing, Limit, Message, MessageKind, Run, permissions, truncate_text};
 use crate::common::Reason;
 use serde_json::Value;
 use std::{
@@ -82,7 +82,7 @@ impl EventReader {
     }
 
     /// Marks what the person let through. Of a turn that is over, it is read from disk only once.
-    pub fn mark_allowed(&mut self, run: &Path, is_over: bool) {
+    pub fn mark_allowed(&mut self, run: &Run, is_over: bool) {
         if !self.is_marked {
             self.mark(&permissions::allowed(run));
             self.is_marked = is_over;

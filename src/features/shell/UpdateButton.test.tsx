@@ -1,7 +1,7 @@
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, test, vi } from 'vitest';
-import { AppContext, type AppValue } from '@lacrax/app/context';
+import { AppContext, type AppValue } from '@lacrax/state/context';
 import { backend, failure, settings, task } from '@lacrax/test/backend';
 import { UpdateButton } from './UpdateButton';
 

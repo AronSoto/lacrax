@@ -1,8 +1,8 @@
 import { useT } from '@verbaly/react';
-import { useApp } from '@lacrax/app/context';
-import { Composer } from '@lacrax/components/Composer';
-import { DecisionCard } from '@lacrax/components/DecisionCard';
-import { SendButton } from '@lacrax/components/SendButton';
+import { useApp } from '@lacrax/state/context';
+import { Composer } from '@lacrax/components/write/Composer';
+import { DecisionCard } from '@lacrax/components/talk/DecisionCard';
+import { SendButton } from '@lacrax/components/write/SendButton';
 import { Button } from '@lacrax/components/ui/Button';
 import { useDraft } from '@lacrax/hooks/useDraft';
 import { type Agent, api, type Prompt } from '@lacrax/lib/api';

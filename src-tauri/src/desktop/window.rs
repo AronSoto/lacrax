@@ -1,7 +1,7 @@
 //! The window: born with the color of its theme, and where the person left it.
 
 use super::tray;
-use crate::engine::Engine;
+use crate::{db::Key, engine::Engine};
 use serde::{Deserialize, Serialize};
 use std::{sync::Arc, thread};
 use tauri::{
@@ -15,7 +15,7 @@ const LIGHT: Color = Color(0xf1, 0xf1, 0xef, 0xff);
 
 /// In pixels of the screen. Maximized, it keeps the size it goes back to.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq)]
-pub struct Place {
+pub(crate) struct Place {
     x: i32,
     y: i32,
     width: u32,
@@ -24,7 +24,7 @@ pub struct Place {
 }
 
 /// What is left of a screen without its taskbar.
-pub type Screen = PhysicalRect<i32, u32>;
+pub(crate) type Screen = PhysicalRect<i32, u32>;
 
 impl Place {
     /// Where it goes back to. Nothing if nobody could take it from there: its screen may be gone.
@@ -61,7 +61,7 @@ fn main_window(app: &AppHandle) -> Option<WebviewWindow> {
     app.get_webview_window("main")
 }
 
-pub fn bring_to_front(app: &AppHandle) {
+pub(crate) fn bring_to_front(app: &AppHandle) {
     if let Some(v) = main_window(app) {
         let _ = v.unminimize();
         let _ = v.as_ref().show();
@@ -70,13 +70,13 @@ pub fn bring_to_front(app: &AppHandle) {
     }
 }
 
-pub fn show_if_hidden(app: &AppHandle) {
+pub(crate) fn show_if_hidden(app: &AppHandle) {
     if main_window(app).is_some_and(|v| !v.is_visible().unwrap_or(false)) {
         bring_to_front(app);
     }
 }
 
-pub fn hide(app: &AppHandle) {
+pub(crate) fn hide(app: &AppHandle) {
     if let Some(v) = main_window(app) {
         let _ = v.hide();
         rest(&v);
@@ -84,12 +84,12 @@ pub fn hide(app: &AppHandle) {
 }
 
 /// Only the web view tells the page that nobody looks: hiding its window leaves it drawing.
-pub fn rest(v: &WebviewWindow) {
+pub(crate) fn rest(v: &WebviewWindow) {
     let _ = v.as_ref().hide();
 }
 
 /// Before it closes, and before an update closes it.
-pub fn remember_place(app: &AppHandle) {
+pub(crate) fn remember_place(app: &AppHandle) {
     let (Some(engine), Some(v)) = (app.try_state::<Arc<Engine>>(), main_window(app)) else {
         return;
     };
@@ -102,11 +102,11 @@ pub fn remember_place(app: &AppHandle) {
         return;
     };
     let db = engine.db();
-    let place = match db.data::<Place>("window") {
+    let place = match db.data::<Place>(Key::Window) {
         Some(before) if maximized => Place { maximized, ..before },
         _ => Place { x: at.x, y: at.y, width: size.width, height: size.height, maximized },
     };
-    let _ = db.set_data("window", &place);
+    let _ = db.set_data(Key::Window, &place);
 }
 
 fn put_back(v: &WebviewWindow, place: Place) -> tauri::Result<()> {
@@ -119,7 +119,7 @@ fn put_back(v: &WebviewWindow, place: Place) -> tauri::Result<()> {
 }
 
 /// Hidden until it has the color of its theme: "dark", "light" or "system".
-pub fn open(
+pub(crate) fn open(
     app: &tauri::App,
     theme: &str,
     place: Option<Place>,

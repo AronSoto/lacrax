@@ -15,7 +15,7 @@ fn file(path: &str, text: &str) -> String {
 }
 
 /// `live` says a part of the answer before it is whole.
-pub fn answer(prompt: &str, images: usize, live: impl Fn(&str)) -> String {
+pub(crate) fn answer(prompt: &str, images: usize, live: impl Fn(&str)) -> String {
     let (before, asked) = prompt.split_once("What the person asks for now:\n").unwrap();
     let (word, rest) = asked.trim().split_once(' ').unwrap_or((asked.trim(), ""));
     match word {

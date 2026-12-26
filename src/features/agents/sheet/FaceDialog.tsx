@@ -1,7 +1,7 @@
 import { useT } from '@verbaly/react';
 import { RefreshCw } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { Face } from '@lacrax/components/Face';
+import { Face } from '@lacrax/components/who/Face';
 import { Button } from '@lacrax/components/ui/Button';
 import { Dialog } from '@lacrax/components/ui/Dialog';
 import { Stepper } from '@lacrax/components/ui/Stepper';

@@ -1,5 +1,6 @@
 //! The process of a turn, which outlives Lacrax: how it opens, is known again and stops.
 
+use super::Run;
 #[cfg(windows)]
 use crate::common::no_window;
 #[cfg(unix)]
@@ -32,7 +33,7 @@ when they start a new chat, where it is done on a copy. If you write a file, say
 unless it matters for the answer.";
 
 pub struct Launch<'a> {
-    pub run: &'a Path,
+    pub run: &'a Run,
     pub folder: &'a Path,
     pub session: &'a str,
     pub is_new: bool,
@@ -51,17 +52,17 @@ pub struct Launch<'a> {
 }
 
 /// The three files of a turn: what it reads, what it says and what fails.
-pub fn write_to_files(c: &mut Command, run: &Path) -> io::Result<()> {
-    let append_to = |n: &str| OpenOptions::new().create(true).append(true).open(run.join(n));
-    c.stdin(Stdio::from(File::open(run.join("instruction.txt"))?))
-        .stdout(Stdio::from(append_to("events.jsonl")?))
-        .stderr(Stdio::from(append_to("err.log")?));
+pub fn write_to_files(c: &mut Command, run: &Run) -> io::Result<()> {
+    let append_to = |path: PathBuf| OpenOptions::new().create(true).append(true).open(path);
+    c.stdin(Stdio::from(File::open(run.instruction())?))
+        .stdout(Stdio::from(append_to(run.events())?))
+        .stderr(Stdio::from(append_to(run.errors())?));
     Ok(())
 }
 
 /// The images of a turn: 1.png, 2.png and 10.png, as the person put them.
-pub fn images_of(run: &Path) -> Vec<PathBuf> {
-    let all = fs::read_dir(run.join("attachments")).into_iter().flatten().flatten();
+pub fn images_of(run: &Run) -> Vec<PathBuf> {
+    let all = fs::read_dir(run.attachments()).into_iter().flatten().flatten();
     let mut images: Vec<_> = all.map(|e| e.path()).collect();
     images.sort_by_key(|p| p.file_stem().and_then(|n| n.to_str()?.parse::<u32>().ok()));
     images
@@ -190,8 +191,9 @@ mod tests {
             text.lines().filter_map(|l| l.parse().ok()).collect()
         };
         until("its family", || pids().len() == 3);
-        // What closes the terminal of Lacrax does not reach it: it has a session of its own.
+        // SAFETY: it only asks which session a process is in.
         let session = |pid: u32| unsafe { libc::getsid(pid as i32) } as u32;
+        // What closes the terminal of Lacrax does not reach it: it has a session of its own.
         assert_eq!(session(pid), pid);
         until("the one that leaves", || session(pids()[2]) == pids()[2]);
         stop(pid, since);

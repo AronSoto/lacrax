@@ -1,6 +1,6 @@
 import { useT } from '@verbaly/react';
-import { useApp } from '@lacrax/app/context';
-import { TaskRow } from '@lacrax/components/TaskRow';
+import { useApp } from '@lacrax/state/context';
+import { TaskRow } from '@lacrax/components/page/TaskRow';
 import { Button } from '@lacrax/components/ui/Button';
 import { EmptyState } from '@lacrax/components/ui/EmptyState';
 import { chatsOf } from '@lacrax/utils/lists';

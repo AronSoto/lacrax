@@ -1,5 +1,6 @@
 //! What every part uses: how a failure is told, the log, the clock and opening programs.
 
+mod files;
 mod log;
 mod problem;
 #[cfg(test)]
@@ -10,6 +11,7 @@ mod testing;
 #[cfg(unix)]
 mod unix;
 
+pub(crate) use files::write_whole;
 pub(crate) use log::Log;
 pub use problem::{Problem, Reason};
 #[cfg(test)]

@@ -1,7 +1,7 @@
 import { useT } from '@verbaly/react';
 import type { ReactNode } from 'react';
-import { useApp } from '@lacrax/app/context';
-import { DecisionCard } from '@lacrax/components/DecisionCard';
+import { useApp } from '@lacrax/state/context';
+import { DecisionCard } from '@lacrax/components/talk/DecisionCard';
 import { Button } from '@lacrax/components/ui/Button';
 import { Bone } from '@lacrax/components/ui/Skeleton';
 import { ChangeCount } from '@lacrax/features/task/code/ChangeCount';

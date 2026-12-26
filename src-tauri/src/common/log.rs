@@ -15,18 +15,18 @@ const FULL: u64 = 1024 * 1024;
 /// The watcher looks several times a second: what goes on failing is said once in a while.
 const AGAIN: Duration = Duration::from_secs(300);
 
-pub struct Log {
+pub(crate) struct Log {
     file: PathBuf,
     said: Mutex<HashMap<String, Instant>>,
 }
 
 impl Log {
-    pub fn new(home: &Path) -> Self {
+    pub(crate) fn new(home: &Path) -> Self {
         Self { file: home.join("logs").join("lacrax.log"), said: Mutex::default() }
     }
 
     /// Returns false when it said the same thing a moment ago.
-    pub fn write(&self, what: &str) -> bool {
+    pub(crate) fn write(&self, what: &str) -> bool {
         {
             let mut said = lock(&self.said);
             said.retain(|_, at| at.elapsed() < AGAIN);
@@ -41,7 +41,7 @@ impl Log {
     }
 
     /// The last failures, as "2026-12-24 18:02 GitFailed". What does not read as one is left out.
-    pub fn last(&self, most: usize) -> Vec<String> {
+    pub(crate) fn last(&self, most: usize) -> Vec<String> {
         let text = fs::read_to_string(&self.file).unwrap_or_default();
         let all: Vec<_> = text.lines().filter_map(kind).collect();
         all[all.len().saturating_sub(most)..].to_vec()

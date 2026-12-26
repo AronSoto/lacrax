@@ -8,7 +8,7 @@ use bench::*;
 use lacrax_lib::{
     ai::{Ai, MessageKind, Verb, permissions::Denier},
     common::{Reason, Res},
-    db::{ModelRecord, Settings, Status, Task},
+    db::{Key, ModelRecord, Settings, Status, Task},
     engine::{Engine, Event, ImageAttachment, Prompt, look_at},
     git::{Fit, Work},
     github::{Connection, Github, PullState, PullTarget},
@@ -1207,7 +1207,7 @@ impl OnGithub {
         let g = Self(bench());
         let mut settings = g.0.engine.db().settings();
         settings.gh = settings.claude.clone();
-        g.0.engine.db().set_data("settings", &settings).unwrap();
+        g.0.engine.db().set_data(Key::Settings, &settings).unwrap();
         fs::create_dir(g.remote()).unwrap();
         git_in(&g.remote(), &["init", "-q", "--bare"]);
         let instead = format!("url.{}.pushInsteadOf", g.remote().display());
@@ -1472,6 +1472,6 @@ fn github_says_whose_session_it_has_or_what_is_missing() {
     g.change("offline", json!(true));
     assert_eq!(engine.github().unwrap_err().reason, Reason::GithubSilent);
     let gone = Settings { gh: "C:/nowhere/gh.exe".into(), ..engine.db().settings() };
-    engine.db().set_data("settings", &gone).unwrap();
+    engine.db().set_data(Key::Settings, &gone).unwrap();
     assert_eq!(engine.github().unwrap(), is(Connection::Missing, ""));
 }

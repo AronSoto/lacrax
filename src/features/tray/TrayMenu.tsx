@@ -1,9 +1,10 @@
 import { Inbox, Plus, Power, RefreshCw } from 'lucide-react';
 import { Fragment, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { AiOrb } from '@lacrax/components/AiOrb';
+import { AiOrb } from '@lacrax/components/who/AiOrb';
 import { Meter } from '@lacrax/components/ui/Meter';
 import { Option } from '@lacrax/components/ui/Option';
 import { useBackendEvent } from '@lacrax/hooks/useBackendEvent';
+import { useOnFocus } from '@lacrax/hooks/useOnFocus';
 import { api, type TrayLine, type TrayPlan, type TrayWords } from '@lacrax/lib/api';
 import { moveFocus } from '@lacrax/utils/focus';
 import styles from './TrayMenu.module.css';
@@ -33,11 +34,7 @@ export function TrayMenu() {
     void api.fitTrayMenu(menu.current!.offsetHeight);
   }, [words]);
   // Each time it opens, with no line chosen: the arrows start from there.
-  useEffect(() => {
-    const start = () => menu.current?.focus();
-    addEventListener('focus', start);
-    return () => removeEventListener('focus', start);
-  }, []);
+  useOnFocus(() => menu.current?.focus());
   if (!words) return null;
   const close = () => void api.closeTrayMenu();
   return (

@@ -1,9 +1,9 @@
 //! Creates tasks, watches their processes and decides their status. Knows nothing of the window.
 
 use crate::{
-    ai::{self, Account, Ai, Limit, permissions},
+    ai::{self, Account, Ai, Limit, Run, permissions},
     common::{Log, Problem, Reason, Res, lock},
-    db::{Agent, Attached, Db, Project, SavedTask, Settings, Status, Task, Turn},
+    db::{Agent, Attached, Db, Key, Project, SavedTask, Settings, Status, Task, Turn},
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -181,8 +181,8 @@ impl Engine {
         let program =
             helper::permission_helper(&home, &program, in_use.as_deref()).unwrap_or(program);
         // Only this once: the next time it opens on what waits for the person.
-        let reopen = db.data("reopen");
-        db.set_data("reopen", &())?;
+        let reopen = db.data(Key::Reopen);
+        db.set_data(Key::Reopen, &())?;
         Ok(Self {
             reopen,
             log: Log::new(&home),
@@ -203,8 +203,8 @@ impl Engine {
         lock(&self.db)
     }
 
-    fn run(&self, turn: &str) -> PathBuf {
-        self.home.join("runs").join(turn)
+    fn run(&self, turn: &str) -> Run {
+        Run::of(&self.home, turn)
     }
 
     pub fn program(&self, ai: Ai) -> Res<PathBuf> {
@@ -220,15 +220,15 @@ impl Engine {
         let (mut account, limits) = ai.account(&self.program(ai)?, &self.home)?;
         let is_back = {
             let db = self.db();
-            let session: Session = db.data(kept(ai, "session")).unwrap_or_default();
+            let session: Session = db.data(Key::Session(ai)).unwrap_or_default();
             // One that ended still says whose it is. What is used of its plan proves it is back.
             account.signed_in &= session != Session::Ended || !limits.is_empty();
             let is_back = session != Session::Open && account.signed_in;
             if is_back {
-                db.set_data(kept(ai, "session"), &Session::Open)?;
+                db.set_data(Key::Session(ai), &Session::Open)?;
             }
-            db.set_data(kept(ai, "account"), &account)?;
-            db.set_data(kept(ai, "limits"), &limits)?;
+            db.set_data(Key::Account(ai), &account)?;
+            db.set_data(Key::Limits(ai), &limits)?;
             is_back
         };
         (self.notify)(Event::Account);
@@ -246,8 +246,8 @@ impl Engine {
     pub fn sign_in(&self, ai: Ai) -> Res<()> {
         ai.sign_in(&self.program(ai)?)?;
         let db = self.db();
-        if db.data(kept(ai, "session")) == Some(Session::Ended) {
-            db.set_data(kept(ai, "session"), &Session::Opening)?;
+        if db.data(Key::Session(ai)) == Some(Session::Ended) {
+            db.set_data(Key::Session(ai), &Session::Opening)?;
         }
         Ok(())
     }
@@ -273,11 +273,11 @@ impl Engine {
             accounts: Ai::ALL
                 .map(|ai| AiAccount {
                     ai,
-                    account: db.data(kept(ai, "account")),
-                    limits: db.data(kept(ai, "limits")).unwrap_or_default(),
+                    account: db.data(Key::Account(ai)),
+                    limits: db.data(Key::Limits(ai)).unwrap_or_default(),
                 })
                 .into(),
-            news: db.data::<News>("news").and_then(|n| n.of(env!("CARGO_PKG_VERSION"))),
+            news: db.data::<News>(Key::News).and_then(|n| n.of(env!("CARGO_PKG_VERSION"))),
             reopen: self.reopen.clone(),
             version: env!("CARGO_PKG_VERSION"),
         })
@@ -403,16 +403,6 @@ enum Session {
     Opening,
 }
 
-/// Where the history keeps what an AI said. Claude, which was alone, has the plain names.
-fn kept(ai: Ai, what: &'static str) -> &'static str {
-    match (ai, what) {
-        (Ai::Codex, "account") => "codex_account",
-        (Ai::Codex, "session") => "codex_session",
-        (Ai::Codex, _) => "codex_limits",
-        (Ai::Claude, what) => what,
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -422,7 +412,7 @@ mod tests {
     fn after_an_update_the_open_task_comes_back_only_once() {
         let home = TestFolder::new();
         let open = || Engine::new(home.to_path_buf(), "no-program".into(), |_| {}).unwrap();
-        open().db().set_data("reopen", &"a-task").unwrap();
+        open().db().set_data(Key::Reopen, &"a-task").unwrap();
         let reopened = || open().load_state().unwrap().reopen;
         assert_eq!(reopened().as_deref(), Some("a-task"));
         assert_eq!(reopened(), None);

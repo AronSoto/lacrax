@@ -1,6 +1,6 @@
 import { useT } from '@verbaly/react';
-import { useApp } from '@lacrax/app/context';
-import { AgentText } from '@lacrax/components/AgentText';
+import { useApp } from '@lacrax/state/context';
+import { AgentText } from '@lacrax/components/talk/AgentText';
 import { Button } from '@lacrax/components/ui/Button';
 import { api } from '@lacrax/lib/api';
 import { classes } from '@lacrax/utils/classes';

@@ -6,8 +6,10 @@ use crate::{
 };
 mod agents;
 mod history;
+mod key;
 mod records;
 
+pub use key::Key;
 pub use records::*;
 use rusqlite::{Connection, OptionalExtension, Row, params};
 use serde::{Serialize, de::DeserializeOwned};
@@ -77,22 +79,24 @@ fn read_turn(r: &Row) -> rusqlite::Result<Turn> {
 }
 
 impl Db {
-    pub fn data<T: DeserializeOwned>(&self, key: &str) -> Option<T> {
-        let t: String =
-            self.0.query_row("select value from data where name = ?1", [key], |r| r.get(0)).ok()?;
+    pub fn data<T: DeserializeOwned>(&self, key: Key) -> Option<T> {
+        let t: String = self
+            .0
+            .query_row("select value from data where name = ?1", [key.name()], |r| r.get(0))
+            .ok()?;
         serde_json::from_str(&t).ok()
     }
 
-    pub fn set_data(&self, key: &str, value: &impl Serialize) -> Res<()> {
+    pub fn set_data(&self, key: Key, value: &impl Serialize) -> Res<()> {
         let t = serde_json::to_string(value).map_err(|x| Reason::HistoryError.with(x))?;
         self.0
-            .execute("insert or replace into data values (?1, ?2)", [key, &t])
+            .execute("insert or replace into data values (?1, ?2)", [key.name(), &t])
             .map_err(db_error)
             .map(drop)
     }
 
     pub fn settings(&self) -> Settings {
-        self.data("settings").unwrap_or_default()
+        self.data(Key::Settings).unwrap_or_default()
     }
 
     /// Those that the person has in Lacrax: neither one they took out, nor the one of the chats.

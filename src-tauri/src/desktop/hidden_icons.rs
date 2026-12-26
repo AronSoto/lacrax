@@ -18,7 +18,7 @@ use windows::{
 
 /// What the person does while a menu that has no focus is open.
 #[derive(Debug, PartialEq)]
-pub enum Move {
+pub(super) enum Move {
     Nothing,
     /// They pressed somewhere else, or Escape.
     Leaves,
@@ -34,6 +34,7 @@ const KEYS: [VIRTUAL_KEY; 3] = [VK_DOWN, VK_UP, VK_TAB];
 
 fn area(window: HWND) -> Option<RECT> {
     let mut area = RECT::default();
+    // SAFETY: it writes in `area`, which outlives the call. One that is gone is only an error.
     unsafe { GetWindowRect(window, &mut area) }.ok().map(|()| area)
 }
 
@@ -42,10 +43,12 @@ fn has(area: &RECT, (x, y): (i32, i32)) -> bool {
 }
 
 /// They are in sight, and this point is among them.
-pub fn hold(point: (i32, i32)) -> bool {
+pub(super) fn hold(point: (i32, i32)) -> bool {
     PLACES.into_iter().any(|class| {
+        // SAFETY: both names are constants, or nothing.
         let window = unsafe { FindWindowW(class, PCWSTR::null()) }.unwrap_or_default();
         !window.is_invalid()
+            // SAFETY: it only asks, and Windows takes one that has just closed.
             && unsafe { IsWindowVisible(window) }.as_bool()
             && area(window).is_some_and(|area| has(&area, point))
     })
@@ -53,30 +56,34 @@ pub fn hold(point: (i32, i32)) -> bool {
 
 /// Down now, or pressed since the last time it was asked.
 fn was_pressed(key: VIRTUAL_KEY) -> bool {
+    // SAFETY: it only asks for the state of a key.
     let state = unsafe { GetAsyncKeyState(i32::from(key.0)) };
     state != 0
 }
 
-pub struct Watch {
+pub(super) struct Watch {
     menu: HWND,
     /// What was in front when it opened.
     front: HWND,
 }
 
 impl Watch {
-    pub fn new(menu: isize) -> Self {
+    pub(super) fn new(menu: isize) -> Self {
         // What was pressed to open it is not an answer to it.
         for key in [VK_LBUTTON, VK_RBUTTON, VK_ESCAPE].into_iter().chain(KEYS) {
             was_pressed(key);
         }
+        // SAFETY: it only asks which one is in front.
         Self { menu: HWND(menu as _), front: unsafe { GetForegroundWindow() } }
     }
 
-    pub fn look(&self) -> Move {
+    pub(super) fn look(&self) -> Move {
         let clicked = [VK_LBUTTON, VK_RBUTTON].map(was_pressed).contains(&true);
         let mut at = POINT::default();
+        // SAFETY: it writes in `at`, which outlives the call.
         let is_out = unsafe { GetCursorPos(&mut at) }.is_ok()
             && area(self.menu).is_some_and(|area| !has(&area, (at.x, at.y)));
+        // SAFETY: it only asks which one is in front.
         let front = unsafe { GetForegroundWindow() };
         // For a moment, between two windows, there is none.
         let went = !front.is_invalid() && front != self.front && front != self.menu;

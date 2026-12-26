@@ -1,17 +1,17 @@
 import { useT } from '@verbaly/react';
 import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from 'react';
-import { useApp } from '@lacrax/app/context';
-import { type NewTask, usePossible } from '@lacrax/app/useNewTask';
+import { useApp } from '@lacrax/state/context';
+import { type NewTask, usePossible } from '@lacrax/state/useNewTask';
 import { useDraft } from '@lacrax/hooks/useDraft';
 import { api } from '@lacrax/lib/api';
 import { canWork } from '@lacrax/utils/ais';
 import { classes } from '@lacrax/utils/classes';
 import { explain, type Problem, toProblem } from '@lacrax/utils/problems';
 import { Composer } from './Composer';
-import { ConnectAi } from './ConnectAi';
+import { ConnectAi } from '@lacrax/components/page/ConnectAi';
 import { PlaceMenu } from './PlaceMenu';
 import { SendButton } from './SendButton';
-import { StartPage } from './StartPage';
+import { StartPage } from '@lacrax/components/page/StartPage';
 import styles from './StartBox.module.css';
 
 const isWritten = ({ prompt }: NewTask) =>

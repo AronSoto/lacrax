@@ -36,10 +36,11 @@ fn of_its_app() -> Option<PathBuf> {
     };
     let family = HSTRING::from("OpenAI.Codex_2p2nqsd0c76g0");
     let (mut count, mut length) = (0, 0);
-    // Asked twice, as every list of Windows: how long it is, and then what it says.
+    // SAFETY: asked twice, as every list of Windows. With no room given, this one only counts.
     let _ = unsafe { GetPackagesByPackageFamily(&family, &mut count, None, &mut length, None) };
     let (mut names, mut text) = (vec![PWSTR::null(); count as usize], vec![0u16; length as usize]);
     let (all, letters) = (Some(names.as_mut_ptr()), Some(PWSTR(text.as_mut_ptr())));
+    // SAFETY: both lists have the room that it asked for, and outlive the call.
     let found =
         unsafe { GetPackagesByPackageFamily(&family, &mut count, all, &mut length, letters) };
     found.ok().ok()?;
@@ -47,6 +48,7 @@ fn of_its_app() -> Option<PathBuf> {
         let mut length = 1024;
         let mut path = vec![0u16; length as usize];
         let there = Some(PWSTR(path.as_mut_ptr()));
+        // SAFETY: the name is inside `text`, still alive, and `path` has the length that is told.
         let known =
             unsafe { GetPackagePathByFullName(windows::core::PCWSTR(name.0), &mut length, there) };
         known.ok().ok()?;
@@ -104,10 +106,10 @@ pub fn about_skills(_plugin: &str, own: &[&str], place: &str) -> String {
 /// Codex leaves as soon as nobody listens to it: `helper`, a copy of Lacrax, stays with it.
 pub fn launch(codex: &Path, helper: &Path, l: &Launch) -> Res<(u32, u64)> {
     let failed = |e: std::io::Error| Reason::TaskNotPrepared.with(e);
-    fs::create_dir_all(l.run.join("permissions")).map_err(failed)?;
+    fs::create_dir_all(l.run.permissions()).map_err(failed)?;
     Job::of(codex, l).leave(l.run).map_err(failed)?;
     let mut c = Command::new(helper);
-    no_window(&mut c).arg("codex").arg(l.run).current_dir(l.folder);
+    no_window(&mut c).arg("codex").arg(l.run.folder()).current_dir(l.folder);
     ai::write_to_files(&mut c, l.run).map_err(failed)?;
     ai::open(&mut c).map_err(failed)
 }

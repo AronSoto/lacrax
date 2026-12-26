@@ -7,7 +7,7 @@ use crate::ai::{
 use serde_json::Value;
 use std::path::Path;
 
-pub fn on_event(r: &mut EventReader, e: &Value) {
+pub(crate) fn on_event(r: &mut EventReader, e: &Value) {
     // What subagents do stays out of the conversation.
     if e["parent_tool_use_id"].is_string() {
         return;
@@ -125,7 +125,7 @@ fn place(folder: &str, path: &str) -> String {
 }
 
 /// Claude Code does not say for which one it asks, but it says what it is.
-pub fn is_about(asked: &Value, folder: &str, action: &Message) -> bool {
+pub(crate) fn is_about(asked: &Value, folder: &str, action: &Message) -> bool {
     let name = asked["tool_name"].as_str().unwrap_or_default();
     let (verb, text) = describe_action(folder, name, &asked["tool_input"]);
     action.verb == Some(verb) && action.text == text

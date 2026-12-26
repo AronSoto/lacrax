@@ -52,7 +52,7 @@ struct Desktop {
 static DESKTOP: LazyLock<Mutex<Desktop>> = LazyLock::new(Mutex::default);
 
 /// The package brings the name and the icon.
-pub fn introduce(_id: &str, _program: &Path, _home: &Path) {}
+pub(crate) fn introduce(_id: &str, _program: &Path, _home: &Path) {}
 
 fn connect() -> Result<NotificationsProxy<'static>> {
     let bus = Builder::session()?.method_timeout(PATIENCE).build()?;
@@ -81,7 +81,7 @@ fn body(text: &str, project: &str) -> String {
 }
 
 /// A task has one notice at most: the new one takes the place of the one before.
-pub fn show(
+pub(crate) fn show(
     _id: &str,
     [task, project, title, text]: [&str; 4],
     on_click: impl Fn() + Send + Sync + 'static,
@@ -103,7 +103,7 @@ pub fn show(
 }
 
 /// Once the person has answered, it would ask for something that is no longer waiting.
-pub fn remove(_id: &str, task: &str) {
+pub(crate) fn remove(_id: &str, task: &str) {
     let mut desktop = lock(&DESKTOP);
     let Some((id, _)) = desktop.shown.remove(task) else { return };
     if let Some(server) = &desktop.server {

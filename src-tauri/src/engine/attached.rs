@@ -105,7 +105,7 @@ impl Engine {
         let id = Uuid::new_v4().to_string();
         let run = self.run(&id);
         let failed = |e: io::Error| Reason::PromptNotSaved.with(e);
-        fs::create_dir_all(&run).map_err(failed)?;
+        fs::create_dir_all(run.folder()).map_err(failed)?;
         let mut full = text.to_owned();
         let mut tell = |what: &str, paths: &[PathBuf]| {
             if !paths.is_empty() {
@@ -113,12 +113,12 @@ impl Engine {
                 paths.iter().for_each(|p| full.push_str(&format!("\n- {}", p.display())));
             }
         };
-        let seen = keep_images(&run.join("attachments"), images)?;
+        let seen = keep_images(&run.attachments(), images)?;
         // Codex gets them with the message, and Claude has to open them.
         if ai == Ai::Claude {
             tell("Attached images (open them to see them)", &seen);
         }
-        let kept = keep_files(&run.join("files"), given)?;
+        let kept = keep_files(&run.files(), given)?;
         let of = |is_folder: bool| -> Vec<PathBuf> {
             kept.iter().filter(|x| x.is_folder == is_folder).map(|x| (&x.path).into()).collect()
         };
@@ -131,7 +131,7 @@ impl Engine {
         let was =
             |(one, given): (Attached, &Attached)| Attached { path: given.path.clone(), ..one };
         let attached = kept.into_iter().zip(given).map(was).collect();
-        fs::write(run.join("instruction.txt"), full).map_err(failed)?;
+        fs::write(run.instruction(), full).map_err(failed)?;
         Ok(Turn {
             id,
             instruction: text.into(),
@@ -145,12 +145,12 @@ impl Engine {
 
     /// Those of a turn, as they were kept for its AI. One that is gone is not worth stopping for.
     pub(super) fn images_of(&self, turn: &Turn) -> Vec<ImageAttachment> {
-        read_images(&self.run(&turn.id).join("attachments"), turn.images)
+        read_images(&self.run(&turn.id).attachments(), turn.images)
     }
 
     /// The same with the rest: a file comes from the copy that was made of it.
     pub(super) fn attached_of(&self, turn: &Turn) -> Vec<Attached> {
-        let files = self.run(&turn.id).join("files");
+        let files = self.run(&turn.id).files();
         let path = |x: &Attached| {
             if x.is_folder { PathBuf::from(&x.path) } else { files.join(&x.name) }
         };
@@ -168,7 +168,7 @@ impl Engine {
         let of_a_turn = |turn: &Turn| {
             let run = self.run(&turn.id);
             let folders = turn.attached.iter().filter(|x| x.is_folder).map(|x| (&x.path).into());
-            let kept = [run.join("attachments"), run.join("files")].into_iter();
+            let kept = [run.attachments(), run.files()].into_iter();
             kept.chain(folders).filter(|p: &PathBuf| p.is_dir()).collect::<Vec<_>>()
         };
         Ok(turns.iter().flat_map(of_a_turn).collect())

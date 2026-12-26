@@ -4,7 +4,7 @@
 use std::{fs, path::Path, process::Command};
 
 /// A script that git runs by itself. Out of Windows it has to be a program.
-pub fn write_hook(file: &Path, script: &str) {
+pub(crate) fn write_hook(file: &Path, script: &str) {
     fs::write(file, script).unwrap();
     #[cfg(unix)]
     {
@@ -14,7 +14,7 @@ pub fn write_hook(file: &Path, script: &str) {
 }
 
 /// Another name for a folder, that goes out of the one that holds it.
-pub fn link_folder(link: &Path, to: &Path) {
+pub(crate) fn link_folder(link: &Path, to: &Path) {
     #[cfg(windows)]
     {
         let mut c = Command::new("cmd");
@@ -26,7 +26,7 @@ pub fn link_folder(link: &Path, to: &Path) {
 }
 
 /// Only it, without the rest of its family: as when it fails.
-pub fn kill(pid: u32) {
+pub(crate) fn kill(pid: u32) {
     let pid = pid.to_string();
     #[cfg(windows)]
     Command::new("taskkill").args(["/PID", &pid, "/F"]).output().unwrap();
@@ -35,12 +35,12 @@ pub fn kill(pid: u32) {
 }
 
 /// Nobody can read it, until this is dropped.
-pub fn unreadable(file: &Path) -> Held {
+pub(crate) fn unreadable(file: &Path) -> Held {
     hold(file, 0)
 }
 
 /// As a running program has it, until this is dropped: it can be read, not moved nor written over.
-pub fn in_use(file: &Path) -> Held {
+pub(crate) fn in_use(file: &Path) -> Held {
     #[cfg(windows)]
     return hold(file, 1);
     // There what is open moves all the same: what says no is its folder.
@@ -49,7 +49,7 @@ pub fn in_use(file: &Path) -> Held {
 }
 
 #[cfg(windows)]
-pub struct Held(fs::File);
+pub(crate) struct Held(fs::File);
 
 #[cfg(windows)]
 fn hold(file: &Path, share: u32) -> Held {
@@ -58,7 +58,7 @@ fn hold(file: &Path, share: u32) -> Held {
 }
 
 #[cfg(unix)]
-pub struct Held(std::path::PathBuf, fs::Permissions);
+pub(crate) struct Held(std::path::PathBuf, fs::Permissions);
 
 #[cfg(unix)]
 fn hold(path: &Path, mode: u32) -> Held {

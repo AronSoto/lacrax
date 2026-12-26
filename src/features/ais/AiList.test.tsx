@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
-import { AppContext, type AppValue } from '@lacrax/app/context';
+import { AppContext, type AppValue } from '@lacrax/state/context';
 import type { Task } from '@lacrax/lib/api';
 import { showOrb } from '@lacrax/lib/orbs';
 import { account, aiInfo, task } from '@lacrax/test/backend';

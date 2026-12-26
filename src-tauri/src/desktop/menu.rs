@@ -11,8 +11,8 @@ use tauri::{
 };
 
 /// On Linux and on a Mac the menu is that of the system.
-pub const IS_OURS: bool = cfg!(windows);
-pub const LABEL: &str = "menu";
+pub(crate) const IS_OURS: bool = cfg!(windows);
+pub(crate) const LABEL: &str = "menu";
 
 /// How wide it is, and the room around it for its shadow: both are in TrayMenu.module.css.
 const WIDTH: f64 = 336.0;
@@ -35,14 +35,14 @@ struct State {
 }
 
 #[derive(Default)]
-pub struct Menu(Mutex<State>);
+pub(crate) struct Menu(Mutex<State>);
 
 fn with<T>(app: &AppHandle, what: impl FnOnce(&mut State) -> T) -> T {
     what(&mut lock(&app.state::<Menu>().0))
 }
 
 /// The mouse got to the icon: by the time it presses, the menu is ready.
-pub fn prepare(app: &AppHandle) {
+pub(crate) fn prepare(app: &AppHandle) {
     if with(app, |menu| std::mem::replace(&mut menu.is_born, true)) {
         return;
     }
@@ -90,7 +90,7 @@ fn build(app: &AppHandle) -> tauri::Result<()> {
 }
 
 /// The person presses the icon: it opens, or closes if it was open.
-pub fn toggle(app: &AppHandle, icon: Rect) {
+pub(crate) fn toggle(app: &AppHandle, icon: Rect) {
     if with(app, |menu| menu.opened_from.is_some()) {
         return close(app);
     }
@@ -101,12 +101,12 @@ pub fn toggle(app: &AppHandle, icon: Rect) {
 }
 
 /// Its page is painted, and this is what it measures.
-pub fn fit(app: &AppHandle, height: f64) {
+pub(crate) fn fit(app: &AppHandle, height: f64) {
     with(app, |menu| menu.height = Some(height));
     show(app);
 }
 
-pub fn close(app: &AppHandle) {
+pub(crate) fn close(app: &AppHandle) {
     let was_shown = with(app, |menu| {
         menu.opened_from = None;
         std::mem::take(&mut menu.is_shown)

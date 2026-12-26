@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useOneAtATime } from '@lacrax/hooks/useOneAtATime';
+import { useOnFocus } from '@lacrax/hooks/useOnFocus';
 import { api, type Ai, type AiAccount, type AppState, type ProgramInfo } from '@lacrax/lib/api';
 import { type AiInfo, OLD } from '@lacrax/utils/ais';
 import { type Problem, toProblem } from '@lacrax/utils/problems';
@@ -40,12 +41,7 @@ function useAi(id: Ai, accounts?: AiAccount[]): AiInfo {
   });
   const isOld = !bringing.isDone && (program?.days ?? 0) >= OLD;
   const signedOut = account?.signed_in === false;
-  useEffect(() => {
-    if (!signedOut) return;
-    const again = () => void refresh();
-    addEventListener('focus', again);
-    return () => removeEventListener('focus', again);
-  }, [signedOut, refresh]);
+  useOnFocus(refresh, signedOut);
   // The backend sends everything anew each time: only what changed makes another one.
   const kept = JSON.stringify([account, limits]);
   return useMemo(() => {

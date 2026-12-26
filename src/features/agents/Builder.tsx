@@ -1,7 +1,7 @@
 import { useT } from '@verbaly/react';
 import { useState } from 'react';
-import { useApp } from '@lacrax/app/context';
-import { ModelMenu } from '@lacrax/components/ModelMenu';
+import { useApp } from '@lacrax/state/context';
+import { ModelMenu } from '@lacrax/components/write/ModelMenu';
 import type { Ai, Prompt } from '@lacrax/lib/api';
 import { canWork, type Choice, choiceFor, firstChoice } from '@lacrax/utils/ais';
 import { emptyPrompt } from '@lacrax/utils/tasks';

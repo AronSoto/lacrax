@@ -316,7 +316,7 @@ impl Engine {
         let run = self.run(&id);
         self.open_builder(a, p, told, &program, &id).inspect_err(|_| {
             // Nobody was asked, and copies of what the person gave would be left there.
-            let _ = fs::remove_dir_all(&run);
+            let _ = fs::remove_dir_all(run.folder());
         })
     }
 
@@ -330,12 +330,12 @@ impl Engine {
     ) -> Res<()> {
         let (run, text) = (self.run(id), p.text.trim());
         let failed = |e: std::io::Error| Reason::PromptNotSaved.with(e);
-        fs::create_dir_all(&run).map_err(failed)?;
+        fs::create_dir_all(run.folder()).map_err(failed)?;
         let files = with(&self.files_of(a)?, a.proposal.as_ref());
         let (kept, words) = building::keep(&run, &p.images, &p.attached)?;
         let words = given_before(told, building::MOST - words.len()) + &words;
         let asked = request(a, &files, told, &words, text);
-        fs::write(run.join("instruction.txt"), asked).map_err(failed)?;
+        fs::write(run.instruction(), asked).map_err(failed)?;
         let launch = Launch {
             run: &run,
             folder: &self.home,
@@ -386,13 +386,13 @@ impl Engine {
         let run = self.run(&last.id);
         let again = Prompt {
             text: last.instruction,
-            images: read_images(&run.join("attachments"), last.images),
+            images: read_images(&run.attachments(), last.images),
             attached: last.attached,
             ..p
         };
         self.ask_builder(&agent, &again, &told)?;
         self.db().forget_agent_turn(&last.id)?;
-        let _ = fs::remove_dir_all(run);
+        let _ = fs::remove_dir_all(run.folder());
         (self.notify)(Event::Tasks);
         Ok(())
     }
@@ -425,7 +425,7 @@ impl Engine {
             reader: EventReader::new(turn.ai, ""),
             told: Default::default(),
         });
-        builder.reader.read(&self.run(&turn.id).join("events.jsonl"));
+        builder.reader.read(&self.run(&turn.id).events());
         so_far(&builder.reader.said())
     }
 
@@ -441,7 +441,7 @@ impl Engine {
         let gone = self.gone().map_err(failed)?;
         let turns = self.db().agent_turns(id)?;
         for turn in turns {
-            throw(&self.run(&turn.id), &gone).map_err(failed)?;
+            throw(self.run(&turn.id).folder(), &gone).map_err(failed)?;
         }
         self.empty(&gone);
         Ok(())
@@ -471,7 +471,7 @@ impl Engine {
         self.readers().builders.remove(&turn.id);
         let run = self.run(&turn.id);
         let mut reader = EventReader::new(turn.ai, "");
-        reader.read(&run.join("events.jsonl"));
+        reader.read(&run.events());
         let limits = reader.new_limits();
         if !limits.is_empty() {
             self.learn_limits(turn.ai, limits)?;
@@ -487,7 +487,7 @@ impl Engine {
                 (String::new(), Some(Err(problem)))
             }
             (_, None) => {
-                let err = fs::read_to_string(run.join("err.log")).unwrap_or_default();
+                let err = fs::read_to_string(run.errors()).unwrap_or_default();
                 let is_said = !reader.initialized && !err.trim().is_empty();
                 let problem =
                     if is_said { turn.ai.said(&err) } else { Reason::ProcessClosed.into() };

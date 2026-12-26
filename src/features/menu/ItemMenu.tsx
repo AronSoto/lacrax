@@ -1,6 +1,6 @@
 import { useT } from '@verbaly/react';
 import { type KeyboardEvent, useEffect, useState } from 'react';
-import { type OpenMenu, useApp } from '@lacrax/app/context';
+import { type OpenMenu, useApp } from '@lacrax/state/context';
 import { ContextMenu } from '@lacrax/components/ui/ContextMenu';
 import { DeleteAgentDialog } from '@lacrax/features/agents/page/DeleteAgentDialog';
 import { DeleteDialog } from '@lacrax/features/task/finish/DeleteDialog';

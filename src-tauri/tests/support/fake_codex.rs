@@ -370,7 +370,7 @@ impl Codex {
     }
 }
 
-pub fn run() {
+pub(crate) fn run() {
     let told = stdin().lines();
     let mut codex = Codex {
         told,

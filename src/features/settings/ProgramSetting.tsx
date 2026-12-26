@@ -1,6 +1,6 @@
 import { useT } from '@verbaly/react';
 import { open } from '@tauri-apps/plugin-dialog';
-import { useApp } from '@lacrax/app/context';
+import { useApp } from '@lacrax/state/context';
 import { Button } from '@lacrax/components/ui/Button';
 import { api } from '@lacrax/lib/api';
 import { type AiInfo, programNames } from '@lacrax/utils/ais';

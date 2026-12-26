@@ -1,9 +1,9 @@
 import { useT } from '@verbaly/react';
 import { ChevronRight } from 'lucide-react';
 import { useEffect, useRef } from 'react';
-import { useApp } from '@lacrax/app/context';
-import { Composer } from '@lacrax/components/Composer';
-import { SendButton } from '@lacrax/components/SendButton';
+import { useApp } from '@lacrax/state/context';
+import { Composer } from '@lacrax/components/write/Composer';
+import { SendButton } from '@lacrax/components/write/SendButton';
 import { Button } from '@lacrax/components/ui/Button';
 import { MergeOffer } from '@lacrax/features/task/finish/MergeOffer';
 import type { Task } from '@lacrax/lib/api';

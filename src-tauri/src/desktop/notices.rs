@@ -15,7 +15,7 @@ const GROUP: &str = "tasks";
 const OWN: &str = "lacrax";
 
 /// Windows names each notice by its program: the installer tells it, and without one, this does.
-pub fn introduce(id: &str, program: &Path, home: &Path) {
+pub(crate) fn introduce(id: &str, program: &Path, home: &Path) {
     let icon = home.join("icon.png");
     if program.with_file_name("uninstall.exe").exists()
         || fs::write(&icon, include_bytes!("../../icons/128x128.png")).is_err()
@@ -41,7 +41,7 @@ fn layout(title: &str, body: &str, project: &str) -> String {
 }
 
 /// A task has one notice at most: the new one takes the place of the one before.
-pub fn show(
+pub(crate) fn show(
     id: &str,
     [task, project, title, body]: [&str; 4],
     on_click: impl Fn() + Send + Sync + 'static,
@@ -59,7 +59,7 @@ pub fn show(
 }
 
 /// Once the person has answered, it would ask for something that is no longer waiting.
-pub fn remove(id: &str, task: &str) {
+pub(crate) fn remove(id: &str, task: &str) {
     let [task, group, id] = [task, GROUP, id].map(HSTRING::from);
     let _ = ToastNotificationManager::History()
         .and_then(|h| h.RemoveGroupedTagWithId(&task, &group, &id));

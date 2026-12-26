@@ -7,9 +7,10 @@ import {
   MessageCircle,
   PanelRight,
 } from 'lucide-react';
-import { type OpenMenu, useApp } from '@lacrax/app/context';
+import { type OpenMenu, useApp } from '@lacrax/state/context';
 import { useLoad } from '@lacrax/hooks/useLoad';
 import { api, type Project } from '@lacrax/lib/api';
+import { editorName } from '@lacrax/utils/editors';
 import { Lines } from './Lines';
 import { useActions } from './useActions';
 
@@ -28,7 +29,7 @@ export function ProjectLines({
   const t = useT();
   const { rename, pin } = useActions(menu);
   const { id } = project;
-  const editor = app.settings.editor === 'cursor' ? 'Cursor' : 'VS Code';
+  const editor = editorName(app.settings);
   const { data: repos, error } = useLoad('repos', api.projectRepos, 'every');
   const repo = repos?.find((r) => r.project === id)?.repo;
   return (

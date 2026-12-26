@@ -10,7 +10,7 @@ import { type AiInfo, aiNames, ownAis, standingOf, tightest } from '@lacrax/util
 import { formatMoment } from '@lacrax/utils/format';
 import { waitingOf } from '@lacrax/utils/lists';
 import { needsYou } from '@lacrax/utils/tasks';
-import type { AppValue } from './context';
+import type { AppValue } from '@lacrax/state/context';
 
 // The plan of an AI in its line. Near the end, also when it is back.
 function planOf(t: T, ai: AiInfo, now: number) {

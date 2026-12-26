@@ -1,10 +1,10 @@
 import { useT } from '@verbaly/react';
 import { Check, CircleMinus, FileText, Plug, Sparkles, UserRound, Zap } from 'lucide-react';
 import { Fragment } from 'react';
-import { AgentText } from '@lacrax/components/AgentText';
-import { Asked } from '@lacrax/components/Asked';
-import { Face } from '@lacrax/components/Face';
-import { Working } from '@lacrax/components/Working';
+import { AgentText } from '@lacrax/components/talk/AgentText';
+import { Asked } from '@lacrax/components/talk/Asked';
+import { Face } from '@lacrax/components/who/Face';
+import { Working } from '@lacrax/components/talk/Working';
 import type { PieceKind, Talk } from '@lacrax/lib/api';
 import { madeWords, stageWords } from '@lacrax/utils/agents';
 import { aiNames } from '@lacrax/utils/ais';

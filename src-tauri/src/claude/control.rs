@@ -14,7 +14,7 @@ use std::{
 
 const PATIENCE: Duration = Duration::from_secs(30);
 
-pub struct Control {
+pub(super) struct Control {
     child: Child,
     input: Option<ChildStdin>,
     told: Receiver<Value>,
@@ -23,7 +23,7 @@ pub struct Control {
 
 impl Control {
     /// With none of the hooks nor the servers of the person: nothing of it runs on its own.
-    pub fn open(claude: &Path, folder: &Path, more: &[&str]) -> Res<Self> {
+    pub(super) fn open(claude: &Path, folder: &Path, more: &[&str]) -> Res<Self> {
         let mut child = command(claude)
             .args(["-p", "--input-format", "stream-json", "--output-format", "stream-json"])
             .args(["--verbose", "--no-session-persistence", "--strict-mcp-config"])
@@ -49,7 +49,7 @@ impl Control {
         Ok(Self { child, input, told, until: Instant::now() + PATIENCE })
     }
 
-    pub fn say(&mut self, message: &Value) {
+    pub(super) fn say(&mut self, message: &Value) {
         if let Some(input) = &mut self.input {
             // If it has just left, whoever reads its answers finds out.
             let _ = writeln!(input, "{message}");
@@ -57,7 +57,7 @@ impl Control {
     }
 
     /// Nothing: it left, or it has been too long.
-    pub fn next(&self) -> Option<Value> {
+    pub(super) fn next(&self) -> Option<Value> {
         self.told.recv_timeout(self.until.saturating_duration_since(Instant::now())).ok()
     }
 }

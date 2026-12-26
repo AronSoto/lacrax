@@ -1,11 +1,11 @@
 import { useT } from '@verbaly/react';
 import { Pin } from 'lucide-react';
 import type { ComponentProps, ReactNode } from 'react';
-import type { ItemAt } from '@lacrax/app/context';
-import { useItemMenu } from '@lacrax/app/useItemMenu';
-import { useNaming } from '@lacrax/app/useNaming';
-import { ItemDots } from '@lacrax/components/ItemDots';
-import { NameBox } from '@lacrax/components/NameBox';
+import type { ItemAt } from '@lacrax/state/context';
+import { useItemMenu } from '@lacrax/state/useItemMenu';
+import { useNaming } from '@lacrax/state/useNaming';
+import { ItemDots } from '@lacrax/components/page/ItemDots';
+import { NameBox } from '@lacrax/components/page/NameBox';
 import { Option } from '@lacrax/components/ui/Option';
 import { classes } from '@lacrax/utils/classes';
 import styles from './Row.module.css';

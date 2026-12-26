@@ -1,10 +1,11 @@
 import { useT } from '@verbaly/react';
 import { ExternalLink, GitMerge, GitPullRequest } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
-import { useApp } from '@lacrax/app/context';
+import { useApp } from '@lacrax/state/context';
 import { Button } from '@lacrax/components/ui/Button';
 import { Bone, Skeleton } from '@lacrax/components/ui/Skeleton';
 import { useLoad } from '@lacrax/hooks/useLoad';
+import { useOnFocus } from '@lacrax/hooks/useOnFocus';
 import { api, type Fit, type Task } from '@lacrax/lib/api';
 import { classes } from '@lacrax/utils/classes';
 import { explain } from '@lacrax/utils/problems';
@@ -37,14 +38,10 @@ export function MergeOffer({ task }: { task: Task }) {
     if (canPublish && !isAsked) void askGithub();
   }, [canPublish, isAsked, askGithub]);
   // The person commits, changes branch or closes the PR in another window, and comes back.
-  useEffect(() => {
-    const look = () => {
-      void refresh();
-      void lookAtPull();
-    };
-    addEventListener('focus', look);
-    return () => removeEventListener('focus', look);
-  }, [refresh, lookAtPull]);
+  useOnFocus(() => {
+    void refresh();
+    void lookAtPull();
+  });
   const run = async (action: () => Promise<unknown>, notice?: string) => {
     if (busy) return;
     setBusy(true);

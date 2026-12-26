@@ -92,7 +92,7 @@ impl Engine {
                 throw(Path::new(&t.folder), &gone).map_err(|e| failed(e.to_string()))?;
             }
             for turn in &turns {
-                throw(&self.run(&turn.id), &gone).map_err(|e| failed(e.to_string()))?;
+                throw(self.run(&turn.id).folder(), &gone).map_err(|e| failed(e.to_string()))?;
             }
             let _ = fs::remove_dir_all(self.crew_folder(id));
             self.db().delete_task(id)?;

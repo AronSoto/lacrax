@@ -1,6 +1,6 @@
 import { useT } from '@verbaly/react';
 import { RotateCw, Sparkle, TextAlignStart, X } from 'lucide-react';
-import { useApp } from '@lacrax/app/context';
+import { useApp } from '@lacrax/state/context';
 import { Button } from '@lacrax/components/ui/Button';
 import { IconButton } from '@lacrax/components/ui/IconButton';
 import { INVITATION } from '@lacrax/utils/agents';

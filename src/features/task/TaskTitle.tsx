@@ -1,8 +1,8 @@
 import { useT } from '@verbaly/react';
 import { Pencil } from 'lucide-react';
-import { type ItemAt, useApp } from '@lacrax/app/context';
-import { useNaming } from '@lacrax/app/useNaming';
-import { NameBox } from '@lacrax/components/NameBox';
+import { type ItemAt, useApp } from '@lacrax/state/context';
+import { useNaming } from '@lacrax/state/useNaming';
+import { NameBox } from '@lacrax/components/page/NameBox';
 import type { Task } from '@lacrax/lib/api';
 import { titleOf } from '@lacrax/utils/tasks';
 import styles from './TaskTitle.module.css';

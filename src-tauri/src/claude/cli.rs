@@ -1,7 +1,7 @@
 //! Finds, launches and stops the `claude` installed on this machine.
 
 use crate::{
-    ai::{self, Launch, RULES},
+    ai::{self, Launch, RULES, Run},
     common::{self, Reason, Res, no_window, open_console},
 };
 use base64::{Engine as _, prelude::BASE64_STANDARD};
@@ -62,12 +62,12 @@ fn rules(tool: &str, folders: &[PathBuf]) -> Vec<String> {
 }
 
 /// With no tools it cannot open them: they go inside of the message.
-fn with_images(run: &Path) -> io::Result<Option<File>> {
+fn with_images(run: &Run) -> io::Result<Option<File>> {
     let images = ai::images_of(run);
     if images.is_empty() {
         return Ok(None);
     }
-    let text = fs::read_to_string(run.join("instruction.txt"))?;
+    let text = fs::read_to_string(run.instruction())?;
     let mut content = vec![json!({"type": "text", "text": text})];
     for path in images {
         let is_jpg = path.extension().is_some_and(|ext| ext == "jpg");
@@ -78,16 +78,16 @@ fn with_images(run: &Path) -> io::Result<Option<File>> {
         content.push(json!({"type": "image", "source": source}));
     }
     let message = json!({"type": "user", "message": {"role": "user", "content": content}});
-    let file = run.join("message.json");
+    let file = run.message();
     fs::write(&file, format!("{message}\n"))?;
     File::open(file).map(Some)
 }
 
 pub fn launch(claude: &Path, program: &Path, l: &Launch) -> Res<(u32, u64)> {
-    let [program, run] = [program, l.run].map(|p| p.to_string_lossy().replace('\\', "/"));
+    let [program, run] = [program, l.run.folder()].map(|p| p.to_string_lossy().replace('\\', "/"));
     let hook = format!("\"{program}\" permission \"{run}\" {}", l.seconds);
     let told = format!("\"{program}\" told \"{run}\"");
-    let settings = l.run.join("settings.json");
+    let settings = l.run.settings();
     let contents = if l.only_answers {
         json!({"disableAllHooks": true})
     } else {
@@ -105,7 +105,7 @@ pub fn launch(claude: &Path, program: &Path, l: &Launch) -> Res<(u32, u64)> {
         })
     };
     let failed = |e: std::io::Error| Reason::TaskNotPrepared.with(e);
-    fs::create_dir_all(l.run.join("permissions")).map_err(failed)?;
+    fs::create_dir_all(l.run.permissions()).map_err(failed)?;
     fs::write(&settings, contents.to_string()).map_err(failed)?;
 
     let mut c = command(claude);
@@ -116,7 +116,7 @@ pub fn launch(claude: &Path, program: &Path, l: &Launch) -> Res<(u32, u64)> {
         c.args(["--append-system-prompt", RULES]);
     } else {
         // What a person wrote can be longer than what fits in a command line.
-        let rules = l.run.join("rules.md");
+        let rules = l.run.rules();
         fs::write(&rules, l.rules).map_err(failed)?;
         c.arg("--append-system-prompt-file").arg(rules);
     }

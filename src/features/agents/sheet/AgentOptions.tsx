@@ -1,9 +1,9 @@
 import { useT } from '@verbaly/react';
 import { Info } from 'lucide-react';
 import { useState } from 'react';
-import { useApp } from '@lacrax/app/context';
-import { ModelMenu } from '@lacrax/components/ModelMenu';
-import { PermissionMenu } from '@lacrax/components/PermissionMenu';
+import { useApp } from '@lacrax/state/context';
+import { ModelMenu } from '@lacrax/components/write/ModelMenu';
+import { PermissionMenu } from '@lacrax/components/write/PermissionMenu';
 import { Button } from '@lacrax/components/ui/Button';
 import { type Agent, api, type Piece, type Prompt } from '@lacrax/lib/api';
 import { agentName, leftOut, worksWith } from '@lacrax/utils/agents';

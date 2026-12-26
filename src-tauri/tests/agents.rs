@@ -9,7 +9,7 @@ use lacrax_lib::{
     ai::Ai,
     claude::PieceKind,
     common::Reason,
-    db::{Agent, Pinnable, Settings, Status, Task},
+    db::{Agent, Key, Pinnable, Settings, Status, Task},
     engine::{AgentPage, Event, ImageAttachment, NewAgent, Prompt, Stage, look_at},
 };
 use serde_json::Value;
@@ -419,7 +419,7 @@ fn an_agent_that_goes_away_leaves_nothing_of_what_was_given_for_it() {
     let notes = m.dir.join("notes.txt");
     fs::write(&notes, "not a program").unwrap();
     let claude = notes.to_string_lossy().into_owned();
-    m.engine.db().set_data("settings", &Settings { claude, ..Default::default() }).unwrap();
+    m.engine.db().set_data(Key::Settings, &Settings { claude, ..Default::default() }).unwrap();
     let p = Prompt { attached: look_at(&[notes]).unwrap().attached, ..prompt(Ai::Claude, "x") };
     m.engine.build_agent(p, NewAgent::default()).unwrap_err();
     assert_eq!(runs(&m), 0);
@@ -515,7 +515,7 @@ fn a_plugin_of_the_person_is_looked_at_before_it_is_an_agent() {
     assert_eq!(agent(&m, &id).ai, Ai::Claude);
     let mut settings = m.engine.db().settings();
     settings.claude = m.dir.join("gone.exe").display().to_string();
-    m.engine.db().set_data("settings", &settings).unwrap();
+    m.engine.db().set_data(Key::Settings, &settings).unwrap();
     let id = m.engine.bring_agent(&theirs).unwrap();
     assert_eq!(agent(&m, &id).ai, Ai::Codex);
     write("commands/run.md", "!`rm all`");

@@ -1,6 +1,6 @@
 import { useT } from '@verbaly/react';
-import { useApp } from '@lacrax/app/context';
-import { AiOrb } from '@lacrax/components/AiOrb';
+import { useApp } from '@lacrax/state/context';
+import { AiOrb } from '@lacrax/components/who/AiOrb';
 import { Meter } from '@lacrax/components/ui/Meter';
 import { Option } from '@lacrax/components/ui/Option';
 import { Bone } from '@lacrax/components/ui/Skeleton';

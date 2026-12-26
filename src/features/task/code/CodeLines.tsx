@@ -1,5 +1,5 @@
 import { useT } from '@verbaly/react';
-import { CodeText } from '@lacrax/components/CodeText';
+import { CodeText } from '@lacrax/components/talk/CodeText';
 import type { DiffLine } from '@lacrax/lib/api';
 import { classes } from '@lacrax/utils/classes';
 import styles from './CodeLines.module.css';

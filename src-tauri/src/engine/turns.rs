@@ -179,7 +179,7 @@ impl Engine {
             db.set_merged(id, "")?;
         }
         match &unread {
-            Some(before) => drop(fs::remove_dir_all(self.run(&before.id))),
+            Some(before) => drop(fs::remove_dir_all(self.run(&before.id).folder())),
             None => self.forget_unsaid(&last),
         }
         self.dispatch_now();
@@ -202,7 +202,7 @@ impl Engine {
     fn unread(&self, t: &Task) -> Res<Option<Turn>> {
         let last = self.last_turn(&t.id)?;
         let failed = self.with_reader(t, &last.id, |l| {
-            l.read(&self.run(&last.id).join("events.jsonl"));
+            l.read(&self.run(&last.id).events());
             l.went_unread()
         });
         Ok((!t.session_started || last.pid == 0 || failed).then_some(last))

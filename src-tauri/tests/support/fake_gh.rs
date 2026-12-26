@@ -14,7 +14,7 @@ fn refuse(code: i32, answer: Value, said: &str) -> ! {
     exit(code)
 }
 
-pub fn run(args: &[String]) {
+pub(crate) fn run(args: &[String]) {
     let mut github: Value = fs::read_to_string(STATE)
         .ok()
         .and_then(|t| serde_json::from_str(&t).ok())

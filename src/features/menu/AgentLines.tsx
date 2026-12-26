@@ -1,6 +1,6 @@
 import { useT } from '@verbaly/react';
 import { CopyPlus, MessageCircle, SlidersHorizontal, Square, Trash2 } from 'lucide-react';
-import { type OpenMenu, useApp } from '@lacrax/app/context';
+import { type OpenMenu, useApp } from '@lacrax/state/context';
 import { type Agent, api } from '@lacrax/lib/api';
 import { Lines } from './Lines';
 import { useActions } from './useActions';

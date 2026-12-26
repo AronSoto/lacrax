@@ -1,7 +1,7 @@
 import { type ReactElement, useMemo } from 'react';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { useApp } from '@lacrax/app/context';
+import { useApp } from '@lacrax/state/context';
 import { api } from '@lacrax/lib/api';
 import { classes } from '@lacrax/utils/classes';
 import { CodeBlock } from './CodeBlock';

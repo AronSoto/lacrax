@@ -1,13 +1,13 @@
 //! A permission waits on disk and outlives the window. Any failure or silence is a no.
 
-use super::truncate_text;
-use crate::common::{Reason, Res};
+use super::{Run, truncate_text};
+use crate::common::{Reason, Res, write_whole};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{
     fs,
     io::Write,
-    path::{Path, PathBuf},
+    path::Path,
     thread::sleep,
     time::{Duration, Instant},
 };
@@ -72,18 +72,6 @@ impl PermissionRequest {
     }
 }
 
-pub fn write_whole(path: &Path, text: &[u8]) -> Res<()> {
-    // To a temporary file first: nobody reads a half-written one.
-    let tmp = path.with_extension("tmp");
-    fs::write(&tmp, text)
-        .and_then(|_| fs::rename(&tmp, path))
-        .map_err(|e| Reason::FileNotSaved.with(format!("{}: {e}", path.display())))
-}
-
-fn folder(run: &Path) -> PathBuf {
-    run.join("permissions")
-}
-
 // The agent reads them, and with Claude they come back as the result of the action.
 pub const DENIED: &str = "The person denied this permission.";
 const ASKS: &str = " They ask you to do this instead: ";
@@ -116,12 +104,12 @@ fn read_answer(response: &Path) -> Result<Answer, String> {
 
 /// Leaves a request on disk and waits for the person, until its time ends or `is_gone`.
 pub fn ask(
-    run: &Path,
+    run: &Run,
     deadline: Duration,
     request: &[u8],
     is_gone: impl Fn() -> bool,
 ) -> Result<Answer, String> {
-    let (id, dir) = (Uuid::new_v4(), folder(run));
+    let (id, dir) = (Uuid::new_v4(), run.permissions());
     write_whole(&dir.join(format!("{id}.request.json")), request).map_err(|e| e.detail)?;
     let response = dir.join(format!("{id}.response.json"));
     let started_at = Instant::now();
@@ -129,7 +117,7 @@ pub fn ask(
         if response.exists() {
             return read_answer(&response);
         }
-        if run.join("done").exists() {
+        if run.done().exists() {
             return Err("the task already ended".into());
         }
         if started_at.elapsed() >= deadline || is_gone() {
@@ -147,15 +135,16 @@ pub fn ask(
 }
 
 /// What the person let through in a turn, as its AI asked for it, the oldest first.
-pub fn allowed(run: &Path) -> Vec<Value> {
+pub fn allowed(run: &Run) -> Vec<Value> {
     let read = |path: &Path| serde_json::from_slice::<Value>(&fs::read(path).ok()?).ok();
-    let mut all: Vec<_> = fs::read_dir(folder(run))
+    let dir = run.permissions();
+    let mut all: Vec<_> = fs::read_dir(&dir)
         .into_iter()
         .flatten()
         .flatten()
         .filter_map(|e| {
             let id = e.file_name().to_str()?.strip_suffix(".request.json")?.to_owned();
-            let answer = read(&folder(run).join(format!("{id}.response.json")))?;
+            let answer = read(&dir.join(format!("{id}.response.json")))?;
             let when = e.metadata().and_then(|m| m.modified()).ok()?;
             (answer["allow"] == true).then_some((when, id, e.path()))
         })
@@ -165,22 +154,23 @@ pub fn allowed(run: &Path) -> Vec<Value> {
 }
 
 /// The oldest request without an answer, as its AI sent it.
-pub fn pending(run: &Path) -> Option<(String, Value)> {
-    fs::read_dir(folder(run))
+pub fn pending(run: &Run) -> Option<(String, Value)> {
+    let dir = run.permissions();
+    fs::read_dir(&dir)
         .ok()?
         .flatten()
         .filter_map(|e| {
             let id = e.file_name().to_str()?.strip_suffix(".request.json")?.to_owned();
-            let unanswered = !folder(run).join(format!("{id}.response.json")).exists();
+            let unanswered = !dir.join(format!("{id}.response.json")).exists();
             unanswered.then_some((e.metadata().and_then(|m| m.modified()).ok()?, id, e.path()))
         })
         .min()
         .and_then(|(_, id, path)| Some((id, serde_json::from_slice(&fs::read(path).ok()?).ok()?)))
 }
 
-pub fn answer(run: &Path, id: &str, allow: bool, message: Option<&str>) -> Res<()> {
+pub fn answer(run: &Run, id: &str, allow: bool, message: Option<&str>) -> Res<()> {
     let id = Uuid::parse_str(id).map_err(|_| Reason::RequestGone)?;
-    let dir = folder(run);
+    let dir = run.permissions();
     let response = dir.join(format!("{id}.response.json"));
     // Also when it ran out of time: whoever asked already went on without it.
     if !dir.join(format!("{id}.request.json")).exists() || response.exists() {
@@ -259,8 +249,9 @@ mod tests {
 
     #[test]
     fn what_ran_out_of_time_is_denied_and_no_longer_waits() {
-        let run = TestFolder::new();
-        fs::create_dir_all(folder(&run)).unwrap();
+        let folder = TestFolder::new();
+        let run = Run::new(&*folder);
+        fs::create_dir_all(run.permissions()).unwrap();
         for (deadline, is_gone) in [(Duration::ZERO, false), (Duration::from_secs(60), true)] {
             let answer = ask(&run, deadline, b"{}", || is_gone).unwrap();
             assert!(matches!(answer, Answer::Denied(why) if why == EXPIRED));
@@ -270,10 +261,11 @@ mod tests {
 
     #[test]
     fn an_answer_that_comes_late_is_refused() {
-        let run = TestFolder::new();
-        fs::create_dir_all(folder(&run)).unwrap();
+        let folder = TestFolder::new();
+        let run = Run::new(&*folder);
+        fs::create_dir_all(run.permissions()).unwrap();
         ask(&run, Duration::ZERO, b"{}", || false).unwrap();
-        let file = fs::read_dir(folder(&run)).unwrap().flatten().next().unwrap().file_name();
+        let file = fs::read_dir(run.permissions()).unwrap().flatten().next().unwrap().file_name();
         let id = file.to_str().unwrap().split('.').next().unwrap().to_owned();
         assert_eq!(answer(&run, &id, true, None).unwrap_err().reason, Reason::RequestGone);
     }

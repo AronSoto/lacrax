@@ -5,7 +5,7 @@
 mod system;
 
 use lacrax_lib::{
-    db::{Settings, Status, Task},
+    db::{Key, Settings, Status, Task},
     engine::{Engine, Event, Prompt},
 };
 use std::{
@@ -19,9 +19,9 @@ use std::{
 
 // Not every file of tests uses what is in there.
 #[allow(unused_imports)]
-pub use system::*;
+pub(crate) use system::*;
 
-pub struct TempFolder(pub PathBuf);
+pub(crate) struct TempFolder(pub PathBuf);
 
 impl std::ops::Deref for TempFolder {
     type Target = Path;
@@ -45,7 +45,7 @@ impl Drop for TempFolder {
     }
 }
 
-pub struct Bench {
+pub(crate) struct Bench {
     pub engine: Engine,
     pub project: String,
     pub events: Arc<Mutex<Vec<Event>>>,
@@ -53,7 +53,7 @@ pub struct Bench {
     pub dir: TempFolder,
 }
 
-pub fn git_in(d: &Path, args: &[&str]) {
+pub(crate) fn git_in(d: &Path, args: &[&str]) {
     let s = Command::new("git")
         .args(["-c", "user.name=p", "-c", "user.email=p@example.invalid"])
         // A person who signs would be asked for the password of their key
@@ -65,13 +65,13 @@ pub fn git_in(d: &Path, args: &[&str]) {
     assert!(s.status.success(), "{}", String::from_utf8_lossy(&s.stderr));
 }
 
-pub fn git_says(d: &Path, args: &[&str]) -> String {
+pub(crate) fn git_says(d: &Path, args: &[&str]) -> String {
     let s = Command::new("git").args(args).current_dir(d).output().unwrap();
     assert!(s.status.success(), "{}", String::from_utf8_lossy(&s.stderr));
     String::from_utf8_lossy(&s.stdout).trim().to_owned()
 }
 
-pub fn open_engine(dir: &Path, events: &Arc<Mutex<Vec<Event>>>) -> Engine {
+pub(crate) fn open_engine(dir: &Path, events: &Arc<Mutex<Vec<Event>>>) -> Engine {
     let e = events.clone();
     // As the app does: the folder of the tests has two names on a Mac.
     let home = lacrax_lib::common::make_home(dir.join("home"));
@@ -79,7 +79,7 @@ pub fn open_engine(dir: &Path, events: &Arc<Mutex<Vec<Event>>>) -> Engine {
         .unwrap()
 }
 
-pub fn bench() -> Bench {
+pub(crate) fn bench() -> Bench {
     let dir = std::env::temp_dir().join(format!("lacrax-{}", uuid::Uuid::new_v4()));
     let repo = dir.join("shop");
     fs::create_dir_all(&repo).unwrap();
@@ -92,7 +92,7 @@ pub fn bench() -> Bench {
     engine
         .db()
         .set_data(
-            "settings",
+            Key::Settings,
             &Settings {
                 claude: env!("CARGO_BIN_EXE_fake-claude").into(),
                 codex: env!("CARGO_BIN_EXE_fake-claude").into(),
@@ -115,12 +115,12 @@ impl Drop for Bench {
 }
 
 impl Bench {
-    pub fn create(&self, text: &str) -> Task {
+    pub(crate) fn create(&self, text: &str) -> Task {
         self.engine
             .create(&self.project, Prompt { text: text.into(), ..Default::default() })
             .unwrap()
     }
-    pub fn wait_for(&self, id: &str, e: Status) -> Task {
+    pub(crate) fn wait_for(&self, id: &str, e: Status) -> Task {
         let t0 = Instant::now();
         loop {
             self.engine.tick();
@@ -138,7 +138,7 @@ impl Bench {
         }
     }
     /// Its conversation is open: what it says to the end, the window reads before the watcher.
-    pub fn read_to_the_end(&self, id: &str) {
+    pub(crate) fn read_to_the_end(&self, id: &str) {
         let turn = self.engine.db().turns(id).unwrap().pop().unwrap();
         let t0 = Instant::now();
         while lacrax_lib::ai::is_alive(turn.pid, turn.started_at) {
@@ -147,7 +147,7 @@ impl Bench {
         }
         self.engine.conversation(id).unwrap();
     }
-    pub fn id(t: &Task) -> String {
+    pub(crate) fn id(t: &Task) -> String {
         t.decision["id"].as_str().unwrap().into()
     }
 }

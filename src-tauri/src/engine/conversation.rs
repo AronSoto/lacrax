@@ -43,7 +43,7 @@ impl Engine {
             });
             let start = v.len();
             self.with_reader(&t, &turn.id, |l| {
-                l.read(&run.join("events.jsonl"));
+                l.read(&run.events());
                 l.mark_allowed(&run, turn.closed);
                 v.extend(l.messages.iter().cloned().filter_map(|mut m| {
                     if m.kind == MessageKind::Text {
@@ -172,7 +172,7 @@ mod tests {
                 started_at: 0,
                 closed: false,
             };
-            fs::create_dir_all(engine.run(&turn.id)).unwrap();
+            fs::create_dir_all(engine.run(&turn.id).folder()).unwrap();
             let db = engine.db();
             db.create_task(&task).unwrap();
             db.create_turn(id, &turn).unwrap();

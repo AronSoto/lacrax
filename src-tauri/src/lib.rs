@@ -9,6 +9,7 @@ pub mod git;
 pub mod github;
 
 use common::{Problem, Reason, Res};
+use db::Key;
 use desktop::{closing, commands, menu, notices, tray, update, window};
 use engine::{Engine, Event};
 use std::{path::PathBuf, sync::Arc, thread, time::Duration};
@@ -61,7 +62,7 @@ fn start(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     match open_engine(app) {
         Ok(engine) => {
             theme = engine.db().settings().theme;
-            place = engine.db().data("window");
+            place = engine.db().data(Key::Window);
             stays_hidden = update::is_back_hidden(&engine);
             app.manage(engine.clone());
             // What was in use, or half done, when Lacrax closed.

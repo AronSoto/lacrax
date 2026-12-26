@@ -1,7 +1,7 @@
 import { useT } from '@verbaly/react';
 import { LoaderCircle } from 'lucide-react';
-import { useApp } from '@lacrax/app/context';
-import { AiOrb } from '@lacrax/components/AiOrb';
+import { useApp } from '@lacrax/state/context';
+import { AiOrb } from '@lacrax/components/who/AiOrb';
 import { Button } from '@lacrax/components/ui/Button';
 import { CheckIcon } from '@lacrax/components/ui/CheckIcon';
 import { IconButton } from '@lacrax/components/ui/IconButton';

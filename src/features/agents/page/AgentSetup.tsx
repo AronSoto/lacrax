@@ -1,10 +1,10 @@
 import { useT } from '@verbaly/react';
 import { MessageCircle, PanelRight, SlidersHorizontal } from 'lucide-react';
 import { useRef, useState } from 'react';
-import { Face } from '@lacrax/components/Face';
-import { ItemDots } from '@lacrax/components/ItemDots';
-import { SheetHeader } from '@lacrax/components/SheetHeader';
-import { Thread } from '@lacrax/components/Thread';
+import { Face } from '@lacrax/components/who/Face';
+import { ItemDots } from '@lacrax/components/page/ItemDots';
+import { SheetHeader } from '@lacrax/components/page/SheetHeader';
+import { Thread } from '@lacrax/components/talk/Thread';
 import { Button } from '@lacrax/components/ui/Button';
 import { Lines, Skeleton } from '@lacrax/components/ui/Skeleton';
 import { nothingAsked, useBuilder } from '@lacrax/features/agents/Builder';

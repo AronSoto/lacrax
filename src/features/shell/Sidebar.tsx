@@ -1,9 +1,9 @@
 import { useT } from '@verbaly/react';
 import { Plus, SlidersHorizontal } from 'lucide-react';
 import { useRef } from 'react';
-import { useApp } from '@lacrax/app/context';
-import { Face } from '@lacrax/components/Face';
-import { TaskFace } from '@lacrax/components/TaskFace';
+import { useApp } from '@lacrax/state/context';
+import { Face } from '@lacrax/components/who/Face';
+import { TaskFace } from '@lacrax/components/who/TaskFace';
 import { Button } from '@lacrax/components/ui/Button';
 import { IconButton } from '@lacrax/components/ui/IconButton';
 import { Option } from '@lacrax/components/ui/Option';

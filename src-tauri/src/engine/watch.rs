@@ -1,10 +1,10 @@
 //! The watcher: looks at the agents, rebuilds every status from disk and starts what waits.
 
-use super::{Engine, Event, Notice, Review, Session, SpentLimit, chats::rules_of, kept};
+use super::{Engine, Event, Notice, Review, Session, SpentLimit, chats::rules_of};
 use crate::{
     ai::{self, Account, Ai, Finish, Launch, Limit, permissions},
     common::{Reason, Res, now},
-    db::{Status, Task, Turn},
+    db::{Key, Status, Task, Turn},
     git::{self, Work},
 };
 use serde_json::{Value, json};
@@ -40,7 +40,7 @@ impl Engine {
         let live = ai::is_alive(turn.pid, turn.started_at);
         let (fresh, moved_on, model, session, initialized, limits, finish) =
             self.with_reader(t, &turn.id, |l| {
-                let fresh = l.read(&run.join("events.jsonl"));
+                let fresh = l.read(&run.events());
                 let moved_on = fresh && l.moved_on();
                 let (model, session) = (l.model.clone(), l.session.clone());
                 let limits = l.new_limits();
@@ -83,7 +83,7 @@ impl Engine {
                     }
                 },
                 None => {
-                    let err = fs::read_to_string(run.join("err.log")).unwrap_or_default();
+                    let err = fs::read_to_string(run.errors()).unwrap_or_default();
                     let problem = if initialized || err.trim().is_empty() {
                         Reason::ProcessClosed.into()
                     } else {
@@ -128,12 +128,12 @@ impl Engine {
             return Ok(());
         }
         let db = self.db();
-        if is_out || db.data(kept(ai, "session")) != Some(Session::Open) {
-            db.set_data(kept(ai, "session"), &if is_out { Session::Ended } else { Session::Open })?;
+        if is_out || db.data(Key::Session(ai)) != Some(Session::Open) {
+            db.set_data(Key::Session(ai), &if is_out { Session::Ended } else { Session::Open })?;
         }
-        let account: Option<Account> = db.data(kept(ai, "account"));
+        let account: Option<Account> = db.data(Key::Account(ai));
         if let Some(account) = account.filter(|a| a.signed_in == is_out) {
-            db.set_data(kept(ai, "account"), &Account { signed_in: !is_out, ..account })?;
+            db.set_data(Key::Account(ai), &Account { signed_in: !is_out, ..account })?;
             drop(db);
             (self.notify)(Event::Account);
         }
@@ -142,10 +142,10 @@ impl Engine {
 
     pub(super) fn learn_limits(&self, ai: Ai, fresh: Vec<Limit>) -> Res<()> {
         let db = self.db();
-        let known: Vec<Limit> = db.data(kept(ai, "limits")).unwrap_or_default();
+        let known: Vec<Limit> = db.data(Key::Limits(ai)).unwrap_or_default();
         let limits = ai::merge_limits(known.clone(), fresh);
         if limits != known {
-            db.set_data(kept(ai, "limits"), &limits)?;
+            db.set_data(Key::Limits(ai), &limits)?;
             drop(db);
             (self.notify)(Event::Account);
         }
@@ -154,7 +154,7 @@ impl Engine {
 
     /// The window that ran out. If its AI only says that there is no more, its figures know.
     fn spent(&self, ai: Ai, said: Limit) -> Res<Limit> {
-        let known: Vec<Limit> = self.db().data(kept(ai, "limits")).unwrap_or_default();
+        let known: Vec<Limit> = self.db().data(Key::Limits(ai)).unwrap_or_default();
         let fullest = known.into_iter().filter(|l| l.used >= 99.0 && l.resets_at > now());
         let limit = match said.resets_at {
             // Until all of them are back, there is nothing to work with.
@@ -170,9 +170,9 @@ impl Engine {
     /// Its figures and its changes, once its agent is gone.
     pub(super) fn end_turn(&self, t: &Task, turn: &Turn) -> Res<()> {
         let run = self.run(&turn.id);
-        let _ = fs::write(run.join("done"), "");
+        let _ = fs::write(run.done(), "");
         let tokens = self.with_reader(t, &turn.id, |l| {
-            l.read(&run.join("events.jsonl"));
+            l.read(&run.events());
             l.tokens
         });
         self.db().close_turn(&turn.id, tokens)?;

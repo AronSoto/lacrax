@@ -3,6 +3,7 @@
 use super::window;
 use crate::{
     common::{Problem, Reason, Res, lock, now},
+    db::Key,
     engine::{Engine, News},
 };
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -11,7 +12,7 @@ use tauri_plugin_updater::{Error, Update, UpdaterExt};
 
 /// How Lacrax is after a new version goes in.
 #[derive(Clone, Copy, PartialEq)]
-pub enum Back {
+pub(crate) enum Back {
     /// Closed: the person was leaving.
     No,
     Open,
@@ -24,7 +25,7 @@ const RIGHT_AFTER: i64 = 2 * 60 * 1000;
 
 /// The version found and, once it is here and its signature is good, its installer.
 #[derive(Default)]
-pub struct FoundUpdate(Mutex<Found>);
+pub(crate) struct FoundUpdate(Mutex<Found>);
 
 #[derive(Default)]
 struct Found {
@@ -39,7 +40,7 @@ impl FoundUpdate {
 }
 
 /// The number of the newer version, if there is one.
-pub async fn check(app: &AppHandle, found: &FoundUpdate) -> Res<Option<String>> {
+pub(crate) async fn check(app: &AppHandle, found: &FoundUpdate) -> Res<Option<String>> {
     let updater = app.updater().map_err(|e| Reason::UpdateUnknown.with(e))?;
     let update = updater.check().await.map_err(|e| Reason::UpdateUnknown.with(e))?;
     let version = update.as_ref().map(|u| u.version.clone());
@@ -52,7 +53,7 @@ pub async fn check(app: &AppHandle, found: &FoundUpdate) -> Res<Option<String>> 
 }
 
 /// Brings the installer while the person works. Its signature is checked here.
-pub async fn download(found: &FoundUpdate) -> Res<()> {
+pub(crate) async fn download(found: &FoundUpdate) -> Res<()> {
     let update = {
         let f = found.lock();
         if f.installer.is_some() {
@@ -70,7 +71,7 @@ pub async fn download(found: &FoundUpdate) -> Res<()> {
 }
 
 /// Closes Lacrax and installs with no window of its own. Returns only if it could not.
-pub fn install(app: &AppHandle, found: &FoundUpdate, task: String, back: Back) -> Res<()> {
+pub(crate) fn install(app: &AppHandle, found: &FoundUpdate, task: String, back: Back) -> Res<()> {
     let (update, bytes) = {
         let f = found.lock();
         let update = f.update.clone().ok_or(Reason::UpdateGone)?;
@@ -80,21 +81,21 @@ pub fn install(app: &AppHandle, found: &FoundUpdate, task: String, back: Back) -
         let notes = update.body.clone().unwrap_or_default();
         let news = News { version: update.version.clone(), notes };
         let db = engine.db();
-        db.set_data("news", &news)?;
-        db.set_data("reopen", &task)?;
+        db.set_data(Key::News, &news)?;
+        db.set_data(Key::Reopen, &task)?;
         let hidden = (back == Back::Hidden).then(|| (&update.version, now()));
-        db.set_data("hidden", &hidden)?;
+        db.set_data(Key::Hidden, &hidden)?;
     }
     window::remember_place(app);
     update.restart_after_install(back != Back::No).install(bytes).map_err(|e| explain(&e))
 }
 
 /// Lacrax starts because its new version went in with the window closed: it stays closed.
-pub fn is_back_hidden(engine: &Engine) -> bool {
+pub(crate) fn is_back_hidden(engine: &Engine) -> bool {
     let db = engine.db();
-    let left: Option<(String, i64)> = db.data("hidden");
+    let left: Option<(String, i64)> = db.data(Key::Hidden);
     // Only this once: whoever opens it later wants to see it.
-    let _ = db.set_data("hidden", &());
+    let _ = db.set_data(Key::Hidden, &());
     left.is_some_and(|(version, at)| went_in(&version, now() - at))
 }
 
@@ -103,7 +104,7 @@ fn went_in(version: &str, ago: i64) -> bool {
 }
 
 /// The one that is ready goes in as the window closes. Returns only if nothing went in.
-pub fn install_on_close(app: &AppHandle, back: Back) {
+pub(crate) fn install_on_close(app: &AppHandle, back: Back) {
     let wanted = app.try_state::<Arc<Engine>>().is_some_and(|e| e.db().settings().check_updates);
     let found: State<FoundUpdate> = app.state();
     if wanted && found.lock().installer.is_some() {

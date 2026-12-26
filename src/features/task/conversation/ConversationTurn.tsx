@@ -1,12 +1,12 @@
 import { useT } from '@verbaly/react';
 import { ChevronRight, Copy, FileDiff, MessageCircle } from 'lucide-react';
 import { useState } from 'react';
-import { useApp } from '@lacrax/app/context';
-import { AgentText } from '@lacrax/components/AgentText';
-import { Asked } from '@lacrax/components/Asked';
-import { TaskFace } from '@lacrax/components/TaskFace';
+import { useApp } from '@lacrax/state/context';
+import { AgentText } from '@lacrax/components/talk/AgentText';
+import { Asked } from '@lacrax/components/talk/Asked';
+import { TaskFace } from '@lacrax/components/who/TaskFace';
 import { Button } from '@lacrax/components/ui/Button';
-import { Working } from '@lacrax/components/Working';
+import { Working } from '@lacrax/components/talk/Working';
 import type { FileChange, Status, Task } from '@lacrax/lib/api';
 import { whoDoes } from '@lacrax/utils/agents';
 import { classes } from '@lacrax/utils/classes';

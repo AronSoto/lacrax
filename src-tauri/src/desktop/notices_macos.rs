@@ -2,9 +2,9 @@
 
 use std::path::Path;
 
-pub fn introduce(_id: &str, _program: &Path, _home: &Path) {}
+pub(crate) fn introduce(_id: &str, _program: &Path, _home: &Path) {}
 
-pub fn show(
+pub(crate) fn show(
     _id: &str,
     _words: [&str; 4],
     _on_click: impl Fn() + Send + Sync + 'static,
@@ -12,4 +12,4 @@ pub fn show(
     Ok(())
 }
 
-pub fn remove(_id: &str, _task: &str) {}
+pub(crate) fn remove(_id: &str, _task: &str) {}

@@ -1,7 +1,7 @@
 import { useT } from '@verbaly/react';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { Minus, PanelLeft, Search, Square, X } from 'lucide-react';
-import { useApp } from '@lacrax/app/context';
+import { useApp } from '@lacrax/state/context';
 import { IconButton } from '@lacrax/components/ui/IconButton';
 import { classes } from '@lacrax/utils/classes';
 import { Logo } from './Logo';

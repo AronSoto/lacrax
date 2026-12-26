@@ -2,7 +2,7 @@
 
 use super::{ImageAttachment, attached};
 use crate::{
-    ai::Ai,
+    ai::{Ai, Run},
     claude::{PieceKind, plugin, plugin::Files},
     common::{Reason, Res},
     db::Attached,
@@ -139,12 +139,12 @@ fn quoted(name: &str, text: &str) -> String {
 
 /// What goes with a request is kept next to it: the next ones are told it again.
 pub(super) fn keep(
-    run: &Path,
+    run: &Run,
     images: &[ImageAttachment],
     given: &[Attached],
 ) -> Res<(Vec<Attached>, String)> {
-    attached::keep_images(&run.join("attachments"), images)?;
-    let kept = attached::keep_files(&run.join("files"), given)?;
+    attached::keep_images(&run.attachments(), images)?;
+    let kept = attached::keep_files(&run.files(), given)?;
     let words = words_of(&kept)?;
     Ok((kept, words))
 }

@@ -1,8 +1,8 @@
 import { useT } from '@verbaly/react';
-import { useApp } from '@lacrax/app/context';
-import { NEW_TASK, useEmptyTask, useSaved } from '@lacrax/app/useNewTask';
-import { StartBox, useStart } from '@lacrax/components/StartBox';
-import { TaskList } from '@lacrax/components/TaskList';
+import { useApp } from '@lacrax/state/context';
+import { NEW_TASK, useEmptyTask, useSaved } from '@lacrax/state/useNewTask';
+import { StartBox, useStart } from '@lacrax/components/write/StartBox';
+import { TaskList } from '@lacrax/components/page/TaskList';
 import { Button } from '@lacrax/components/ui/Button';
 import { api } from '@lacrax/lib/api';
 import { waitingOf } from '@lacrax/utils/lists';

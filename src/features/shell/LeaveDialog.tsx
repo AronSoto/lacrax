@@ -1,6 +1,6 @@
 import { useT } from '@verbaly/react';
 import { useState } from 'react';
-import { useApp } from '@lacrax/app/context';
+import { useApp } from '@lacrax/state/context';
 import { Button } from '@lacrax/components/ui/Button';
 import { Dialog } from '@lacrax/components/ui/Dialog';
 import { api } from '@lacrax/lib/api';

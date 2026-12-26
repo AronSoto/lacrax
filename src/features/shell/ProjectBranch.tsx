@@ -1,7 +1,7 @@
 import { useT } from '@verbaly/react';
 import { ChevronDown, Folder } from 'lucide-react';
-import { useApp } from '@lacrax/app/context';
-import { TaskFace } from '@lacrax/components/TaskFace';
+import { useApp } from '@lacrax/state/context';
+import { TaskFace } from '@lacrax/components/who/TaskFace';
 import { Fold } from '@lacrax/components/ui/Fold';
 import { IconButton } from '@lacrax/components/ui/IconButton';
 import { Option } from '@lacrax/components/ui/Option';

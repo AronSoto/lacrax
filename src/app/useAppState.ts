@@ -9,7 +9,7 @@ import { applyLanguage } from '@lacrax/lib/i18n';
 import { noticeWords } from '@lacrax/utils/notices';
 import { type Problem, toProblem } from '@lacrax/utils/problems';
 import type { ViewName } from '@lacrax/utils/lists';
-import type { AppValue, DialogName, ItemAt, OpenMenu, TabName } from './context';
+import type { AppValue, DialogName, ItemAt, OpenMenu, TabName } from '@lacrax/state/context';
 import { useAis } from './useAis';
 import { useGithub } from './useGithub';
 import { useTray } from './useTray';

@@ -1,6 +1,7 @@
 //! The hook: Claude Code runs it for each permission, and does what it writes.
 
 use crate::ai::{
+    Run,
     permissions::{Answer, PermissionRequest, RequestKind, ask, diff_lines},
     relative_path,
 };
@@ -10,7 +11,7 @@ use std::{io::Read, path::Path, time::Duration};
 /// Entry point of the hook. Writes the decision to stdout.
 pub fn hook(run: Option<&String>, seconds: Option<&String>) {
     let decision = match (run, seconds.and_then(|s| s.parse().ok())) {
-        (Some(run), Some(secs)) => wait(Path::new(run), Duration::from_secs(secs)),
+        (Some(run), Some(secs)) => wait(&Run::new(run), Duration::from_secs(secs)),
         _ => Err("its data is missing".into()),
     }
     .unwrap_or_else(
@@ -22,7 +23,7 @@ pub fn hook(run: Option<&String>, seconds: Option<&String>) {
     );
 }
 
-fn wait(run: &Path, deadline: Duration) -> Result<Value, String> {
+fn wait(run: &Run, deadline: Duration) -> Result<Value, String> {
     let mut text = String::new();
     std::io::stdin().read_to_string(&mut text).map_err(|e| e.to_string())?;
     let input: Value = serde_json::from_str(&text).map_err(|e| e.to_string())?;

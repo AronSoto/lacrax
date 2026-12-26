@@ -1,5 +1,5 @@
 import { useT } from '@verbaly/react';
-import { useApp } from '@lacrax/app/context';
+import { useApp } from '@lacrax/state/context';
 import { classes } from '@lacrax/utils/classes';
 import styles from './NoticeSettings.module.css';
 

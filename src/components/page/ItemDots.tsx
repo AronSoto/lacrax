@@ -1,7 +1,7 @@
 import { Ellipsis } from 'lucide-react';
 import { useRef } from 'react';
-import type { ItemAt } from '@lacrax/app/context';
-import { useItemMenu } from '@lacrax/app/useItemMenu';
+import type { ItemAt } from '@lacrax/state/context';
+import { useItemMenu } from '@lacrax/state/useItemMenu';
 import { IconButton } from '@lacrax/components/ui/IconButton';
 
 // Opens what can be done with something: the same as pressing it with the right button.

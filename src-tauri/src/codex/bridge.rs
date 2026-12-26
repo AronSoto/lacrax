@@ -8,11 +8,11 @@ use super::{
 };
 use crate::{
     ai::{
-        Launch, images_of,
-        permissions::{Answer, ask, denial, write_whole},
+        Launch, Run, images_of,
+        permissions::{Answer, ask, denial},
         said,
     },
-    common::{Problem, Reason, Res, lock},
+    common::{Problem, Reason, Res, lock, write_whole},
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
@@ -88,8 +88,8 @@ impl Job {
         self.plugin.as_ref().map(|plugin| plugin.join("skills")).filter(|skills| skills.exists())
     }
 
-    pub(super) fn leave(&self, run: &Path) -> io::Result<()> {
-        write_whole(&run.join("job.json"), json!(self).to_string().as_bytes())
+    pub(super) fn leave(&self, run: &Run) -> io::Result<()> {
+        write_whole(&run.job(), json!(self).to_string().as_bytes())
             .map_err(|e| io::Error::other(e.detail))
     }
 }
@@ -101,16 +101,16 @@ fn write(event: &Value) {
 
 /// Entry point. Codex speaks until its turn ends, and this program with it.
 pub fn run(run: Option<&String>) {
-    let Some(run) = run.map(PathBuf::from) else { return };
+    let Some(run) = run.map(Run::new) else { return };
     if let Err(Problem { reason, detail }) = serve(&run) {
         write(&json!({"method": "lacrax/failed", "params": {"reason": reason, "message": detail}}));
         std::process::exit(1);
     }
 }
 
-fn serve(run: &Path) -> Res<()> {
+fn serve(run: &Run) -> Res<()> {
     let broken = |e: &dyn std::fmt::Display| Reason::TaskNotPrepared.with(e);
-    let job = fs::read(run.join("job.json")).map_err(|e| broken(&e))?;
+    let job = fs::read(run.job()).map_err(|e| broken(&e))?;
     let job: Job = serde_json::from_slice(&job).map_err(|e| broken(&e))?;
     let text = io::read_to_string(io::stdin()).map_err(|e| broken(&e))?;
     let mut server = Server::open(&job.codex, &job.folder, Stdio::inherit())?;
@@ -132,7 +132,7 @@ fn serve(run: &Path) -> Res<()> {
     // Now, before anything of this turn could have touched them.
     let given = skills.iter().chain(&job.reads).filter_map(|p| p.canonicalize().ok()).collect();
     let mut turn = Turn {
-        run: run.into(),
+        run: run.clone(),
         job: Arc::new(job),
         given,
         input: server.input.clone(),
@@ -211,7 +211,7 @@ fn open_thread(server: &mut Server, job: &Job, servers: &Map<String, Value>) -> 
     Ok(id)
 }
 
-fn input(run: &Path, text: &str) -> Vec<Value> {
+fn input(run: &Run, text: &str) -> Vec<Value> {
     let text = json!({"type": "text", "text": text, "text_elements": []});
     let images = images_of(run).into_iter().map(|path| json!({"type": "localImage", "path": path}));
     std::iter::once(text).chain(images).collect()
@@ -264,8 +264,8 @@ struct Told {
 }
 
 impl Midway {
-    fn listen(&self, run: &Path, input: &Input, thread: &Value, turn: &Value) {
-        let (told, run, input) = (self.0.clone(), run.to_owned(), input.clone());
+    fn listen(&self, run: &Run, input: &Input, thread: &Value, turn: &Value) {
+        let (told, run, input) = (self.0.clone(), run.clone(), input.clone());
         let (thread, turn) = (thread.clone(), turn.clone());
         thread::spawn(move || {
             loop {
@@ -284,7 +284,7 @@ impl Midway {
         });
     }
 
-    fn on_answer(&self, run: &Path, m: &Value) {
+    fn on_answer(&self, run: &Run, m: &Value) {
         let id = m["id"].as_str().unwrap_or_default();
         if lock(&self.0).asked.remove(id) && m["error"].is_object() {
             said::give_back(run, id);
@@ -292,7 +292,7 @@ impl Midway {
     }
 
     /// Without an answer, nobody read them.
-    fn end(&self, run: &Path) {
+    fn end(&self, run: &Run) {
         let mut told = lock(&self.0);
         told.is_over = true;
         told.asked.drain().for_each(|id| said::give_back(run, &id));
@@ -300,7 +300,7 @@ impl Midway {
 }
 
 struct Turn {
-    run: PathBuf,
+    run: Run,
     job: Arc<Job>,
     given: Vec<PathBuf>,
     input: Input,

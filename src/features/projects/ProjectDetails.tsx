@@ -1,14 +1,15 @@
 import { useT } from '@verbaly/react';
 import { CodeXml, FolderOpen } from 'lucide-react';
 import { useState } from 'react';
-import { useApp } from '@lacrax/app/context';
-import { Aside } from '@lacrax/components/Aside';
-import { PieceList, PieceText } from '@lacrax/components/Pieces';
+import { useApp } from '@lacrax/state/context';
+import { Aside } from '@lacrax/components/page/Aside';
+import { PieceList, PieceText } from '@lacrax/components/page/Pieces';
 import { Button } from '@lacrax/components/ui/Button';
 import { Lines, Skeleton } from '@lacrax/components/ui/Skeleton';
 import type { useLoad } from '@lacrax/hooks/useLoad';
 import { api, type Project, type ProjectPage } from '@lacrax/lib/api';
 import { explain } from '@lacrax/utils/problems';
+import { editorName } from '@lacrax/utils/editors';
 import styles from './ProjectDetails.module.css';
 
 // Where a project is, and what it already tells to whoever works in it. It is read right here.
@@ -30,7 +31,7 @@ export function ProjectDetails({
   const app = useApp();
   const t = useT();
   const [at, choose] = useState<number>();
-  const editor = app.settings.editor === 'cursor' ? 'Cursor' : 'VS Code';
+  const editor = editorName(app.settings);
   const pieces = data?.pieces ?? [];
   const piece = at === undefined ? undefined : pieces[at];
   const general = t`What every session should know`;

@@ -1,6 +1,6 @@
 import { useT } from '@verbaly/react';
 import { ChevronDown, ShieldCheck } from 'lucide-react';
-import { useApp } from '@lacrax/app/context';
+import { useApp } from '@lacrax/state/context';
 import { Button } from '@lacrax/components/ui/Button';
 import { Choice } from '@lacrax/components/ui/Choice';
 import { Popover } from '@lacrax/components/ui/Popover';

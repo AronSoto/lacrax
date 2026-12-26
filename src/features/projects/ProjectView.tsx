@@ -1,12 +1,12 @@
 import { useT } from '@verbaly/react';
 import { Folder, PanelRight } from 'lucide-react';
 import { useRef, useState } from 'react';
-import { useApp } from '@lacrax/app/context';
-import { useOwnTask } from '@lacrax/app/useNewTask';
-import { ItemDots } from '@lacrax/components/ItemDots';
-import { SheetHeader } from '@lacrax/components/SheetHeader';
-import { StartBox, useStart } from '@lacrax/components/StartBox';
-import { TaskList } from '@lacrax/components/TaskList';
+import { useApp } from '@lacrax/state/context';
+import { useOwnTask } from '@lacrax/state/useNewTask';
+import { ItemDots } from '@lacrax/components/page/ItemDots';
+import { SheetHeader } from '@lacrax/components/page/SheetHeader';
+import { StartBox, useStart } from '@lacrax/components/write/StartBox';
+import { TaskList } from '@lacrax/components/page/TaskList';
 import { Button } from '@lacrax/components/ui/Button';
 import { useLoad } from '@lacrax/hooks/useLoad';
 import { api, type Project } from '@lacrax/lib/api';

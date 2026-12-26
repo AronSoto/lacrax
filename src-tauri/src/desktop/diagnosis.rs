@@ -22,7 +22,7 @@ const WEB_VIEW: &str = if cfg!(windows) {
 };
 
 /// `trouble` is why there is no engine, if there is none.
-pub fn write(engine: Option<&Engine>, trouble: Option<&Problem>) -> String {
+pub(super) fn write(engine: Option<&Engine>, trouble: Option<&Problem>) -> String {
     let system = System::long_os_version().unwrap_or_default();
     let build = System::kernel_version().unwrap_or_default();
     let web = tauri::webview_version();
@@ -83,7 +83,7 @@ fn count(tasks: &[Task]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::common::TestFolder;
+    use crate::{common::TestFolder, db::Key};
 
     #[test]
     fn it_says_what_happened_and_never_where() {
@@ -97,7 +97,7 @@ mod tests {
             gh: r"C:\Users\ana\gh.exe".into(),
             ..Default::default()
         };
-        engine.db().set_data("settings", &settings).unwrap();
+        engine.db().set_data(Key::Settings, &settings).unwrap();
         let written = "2026-12-24 18:02:11.5 +00:00:00 task 1f3a: GitFailed, fatal: C:/Users/ana/shop\n\
                        2026-12-24 a second line of the same: Secret, plans of ana\n\
                        2026-12-24 19:00:00.0 +00:00:00 copy of 1f3a: ana, in use\n\

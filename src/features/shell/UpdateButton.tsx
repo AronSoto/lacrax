@@ -2,7 +2,7 @@ import { useT } from '@verbaly/react';
 import { RotateCw, TriangleAlert } from 'lucide-react';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { useApp } from '@lacrax/app/context';
+import { useApp } from '@lacrax/state/context';
 import { Button } from '@lacrax/components/ui/Button';
 import { Popover } from '@lacrax/components/ui/Popover';
 import { api } from '@lacrax/lib/api';

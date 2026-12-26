@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import { useApp } from '@lacrax/app/context';
+import { useApp } from '@lacrax/state/context';
 import type { Task } from '@lacrax/lib/api';
 import { TaskRow } from './TaskRow';
 import styles from './TaskList.module.css';

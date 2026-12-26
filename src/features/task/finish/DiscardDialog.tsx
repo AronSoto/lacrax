@@ -1,8 +1,6 @@
 import { useT } from '@verbaly/react';
-import { useState } from 'react';
-import { useApp } from '@lacrax/app/context';
-import { Button } from '@lacrax/components/ui/Button';
-import { Dialog } from '@lacrax/components/ui/Dialog';
+import { useApp } from '@lacrax/state/context';
+import { ConfirmDialog } from '@lacrax/components/page/ConfirmDialog';
 import { Lines, Skeleton } from '@lacrax/components/ui/Skeleton';
 import { useLoad } from '@lacrax/hooks/useLoad';
 import { api, type Task } from '@lacrax/lib/api';
@@ -11,7 +9,6 @@ import { api, type Task } from '@lacrax/lib/api';
 export function DiscardDialog({ task, onClose }: { task: Task; onClose: () => void }) {
   const app = useApp();
   const t = useT();
-  const [busy, setBusy] = useState(false);
   const { branch, pull_request } = task;
   // As it is now: the person may have written in the copy, or undone what was merged.
   const { data: loss, error } = useLoad(task.id, () => api.loss(task.id));
@@ -25,30 +22,17 @@ export function DiscardDialog({ task, onClose }: { task: Task; onClose: () => vo
         ? t`{${added} | one: Its branch and its copy are deleted, with # new line that is nowhere else. | other: Its branch and its copy are deleted, with # new lines that are nowhere else.}`
         : t`Its branch and its copy are deleted, with all that the agent did.`;
   const discard = async () => {
-    setBusy(true);
     await app.run(() => api.discard(task.id), t`Discarded.`);
     await app.reload();
     onClose();
   };
   return (
-    <Dialog
+    <ConfirmDialog
       name={title}
-      width={460}
+      lose={t`Discard`}
+      isReady={!!(loss || error)}
+      onLose={() => void discard()}
       onClose={onClose}
-      actions={
-        <>
-          <Button variant="primary" onClick={onClose}>
-            {t`Keep it`}
-          </Button>
-          <Button
-            variant="danger"
-            disabled={busy || !(loss || error)}
-            onClick={() => void discard()}
-          >
-            {t`Discard`}
-          </Button>
-        </>
-      }
     >
       {loss || error ? (
         <p role="status">{lost}</p>
@@ -58,6 +42,6 @@ export function DiscardDialog({ task, onClose }: { task: Task; onClose: () => vo
         </Skeleton>
       )}
       <p className="muted">{t`It cannot be undone. The conversation stays in its project.`}</p>
-    </Dialog>
+    </ConfirmDialog>
   );
 }

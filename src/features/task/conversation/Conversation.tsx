@@ -1,6 +1,6 @@
 import { useT } from '@verbaly/react';
 import type { ReactNode } from 'react';
-import { Thread } from '@lacrax/components/Thread';
+import { Thread } from '@lacrax/components/talk/Thread';
 import { Bone, Lines, Skeleton } from '@lacrax/components/ui/Skeleton';
 import type { FileChange, Message, Task } from '@lacrax/lib/api';
 import { explain, type Problem } from '@lacrax/utils/problems';

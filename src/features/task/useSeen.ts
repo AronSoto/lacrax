@@ -1,4 +1,5 @@
-import { useEffect } from 'react';
+import { useEffect, useEffectEvent } from 'react';
+import { useOnFocus } from '@lacrax/hooks/useOnFocus';
 import { api, type Task } from '@lacrax/lib/api';
 import { isFinished, isUnread } from '@lacrax/utils/tasks';
 
@@ -6,12 +7,11 @@ import { isFinished, isUnread } from '@lacrax/utils/tasks';
 export function useSeen(task: Task) {
   const { id } = task;
   const isNew = (isFinished(task) && !task.is_seen) || isUnread(task);
+  // If it cannot be written down it is still news, and that harms nobody.
+  const see = () => document.hasFocus() && api.see(id).catch(() => {});
+  const onNew = useEffectEvent(() => void see());
   useEffect(() => {
-    if (!isNew) return;
-    // If it cannot be written down it is still news, and that harms nobody.
-    const see = () => void (document.hasFocus() && api.see(id).catch(() => {}));
-    see();
-    addEventListener('focus', see);
-    return () => removeEventListener('focus', see);
+    if (isNew) onNew();
   }, [id, isNew]);
+  useOnFocus(see, isNew);
 }

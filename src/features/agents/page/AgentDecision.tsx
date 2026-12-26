@@ -1,7 +1,7 @@
 import { useT } from '@verbaly/react';
-import { useApp } from '@lacrax/app/context';
-import { DecisionCard } from '@lacrax/components/DecisionCard';
-import { Face } from '@lacrax/components/Face';
+import { useApp } from '@lacrax/state/context';
+import { DecisionCard } from '@lacrax/components/talk/DecisionCard';
+import { Face } from '@lacrax/components/who/Face';
 import { Button } from '@lacrax/components/ui/Button';
 import { useSettled } from '@lacrax/hooks/useSettled';
 import { type Agent, type AgentPage, api, type Piece } from '@lacrax/lib/api';

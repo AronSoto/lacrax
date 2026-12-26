@@ -5,10 +5,10 @@ use std::{
 };
 
 /// A folder for one test, deleted when it ends. What is open inside has to be closed before.
-pub struct TestFolder(PathBuf);
+pub(crate) struct TestFolder(PathBuf);
 
 impl TestFolder {
-    pub fn new() -> Self {
+    pub(crate) fn new() -> Self {
         let folder = std::env::temp_dir().join(format!("lacrax-test-{}", uuid::Uuid::new_v4()));
         fs::create_dir_all(&folder).unwrap();
         Self(folder)

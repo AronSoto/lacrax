@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useOneAtATime } from '@lacrax/hooks/useOneAtATime';
+import { useOnFocus } from '@lacrax/hooks/useOnFocus';
 import { api } from '@lacrax/lib/api';
 import { toProblem } from '@lacrax/utils/problems';
-import type { GithubCheck } from './context';
+import type { GithubCheck } from '@lacrax/state/context';
 
 const UNKNOWN: Omit<GithubCheck, 'refresh'> = { info: null, error: null, running: false };
 
@@ -19,11 +20,6 @@ export function useGithub(): GithubCheck {
   });
   // The person installs it or signs in in another window, and comes back.
   const isPending = !!check.error || (!!check.info && check.info.state !== 'ready');
-  useEffect(() => {
-    if (!isPending) return;
-    const look = () => void refresh();
-    addEventListener('focus', look);
-    return () => removeEventListener('focus', look);
-  }, [isPending, refresh]);
+  useOnFocus(refresh, isPending);
   return useMemo(() => ({ ...check, refresh }), [check, refresh]);
 }

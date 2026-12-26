@@ -32,7 +32,7 @@ fn split(line: &str) -> Option<Vec<String>> {
 }
 
 /// What PowerShell runs, without the program that runs it. It is what the person reads.
-pub fn script(line: &str) -> Option<String> {
+pub(super) fn script(line: &str) -> Option<String> {
     let words = split(line)?;
     let (program, script) = match words.as_slice() {
         [program, flag, script] if flag == "-Command" => (program, script),
@@ -377,7 +377,7 @@ fn is_odd(path: &str) -> bool {
 }
 
 /// Whether a path stays in the copy, also when a link on its way leads somewhere else.
-pub fn is_inside(copy: &Path, from: &Path, path: &str) -> bool {
+pub(super) fn is_inside(copy: &Path, from: &Path, path: &str) -> bool {
     // Before the disk is touched: only looking for another computer already says who asks.
     if is_odd(path) || is_network(&from.to_string_lossy()) {
         return false;
@@ -403,7 +403,7 @@ pub fn is_inside(copy: &Path, from: &Path, path: &str) -> bool {
 }
 
 /// What a task can read without asking: its copy, and the folders it was given.
-pub struct Reach<'a> {
+pub(super) struct Reach<'a> {
     pub copy: &'a Path,
     /// The skills of its agent, and what the person attached. By their real names at the start.
     pub given: &'a [PathBuf],
@@ -426,7 +426,7 @@ impl Reach<'_> {
 }
 
 /// True for a command line that does nothing but read files that the task has.
-pub fn only_reads(line: &str, reach: &Reach, with_git: bool) -> bool {
+pub(super) fn only_reads(line: &str, reach: &Reach, with_git: bool) -> bool {
     // A shell that the agent could have left in its copy is not the one of Windows.
     let is_own =
         |words: Vec<String>| words.first().is_none_or(|p| is_inside(reach.copy, reach.from, p));
@@ -472,7 +472,7 @@ fn reader_of(
 }
 
 /// What it only looks at, by its words alone: its copy may be gone. Empty when it is a command.
-pub fn looked_at(line: &str, from: &str, copy: &str, agent: &str) -> Vec<(Verb, String)> {
+pub(super) fn looked_at(line: &str, from: &str, copy: &str, agent: &str) -> Vec<(Verb, String)> {
     let all = script(line).and_then(|s| tokens(&s)).unwrap_or_default();
     let of_a_skill = |path: &str| {
         name_inside(agent, from, path).filter(|n| !agent.is_empty() && n.starts_with("skills/"))

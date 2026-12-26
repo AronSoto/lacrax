@@ -10,7 +10,7 @@ use crate::{
     StartupProblem,
     ai::{Ai, Message},
     common::{Problem, Reason, Res, no_window},
-    db::{ModelRecord, Pinnable, Project, Settings, Task},
+    db::{Key, ModelRecord, Pinnable, Project, Settings, Task},
     engine::{
         self, AgentPage, AppState, Engine, Looked, Loss, NewAgent, ProjectPage, ProjectRepo,
         Prompt, PullCheck, PullOffer, Said,
@@ -32,7 +32,7 @@ type Backend<'a> = State<'a, Arc<Engine>>;
 
 #[derive(Serialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
-pub struct ProgramInfo {
+pub(crate) struct ProgramInfo {
     path: String,
     version: String,
     /// How many days ago it brought this version, when that is up to it and not to its app.
@@ -41,7 +41,7 @@ pub struct ProgramInfo {
 }
 
 #[tauri::command(async)]
-pub fn load_state(app: AppHandle) -> Res<AppState> {
+pub(crate) fn load_state(app: AppHandle) -> Res<AppState> {
     match app.try_state::<Arc<Engine>>() {
         Some(engine) => engine.load_state(),
         None => Err(app.state::<StartupProblem>().0.clone()),
@@ -49,14 +49,14 @@ pub fn load_state(app: AppHandle) -> Res<AppState> {
 }
 
 #[tauri::command(async)]
-pub fn diagnosis(app: AppHandle) -> String {
+pub(crate) fn diagnosis(app: AppHandle) -> String {
     let engine = app.try_state::<Arc<Engine>>();
     let trouble = app.try_state::<StartupProblem>();
     diagnosis::write(engine.as_ref().map(|e| e.as_ref()), trouble.as_ref().map(|t| &t.0))
 }
 
 #[tauri::command(async)]
-pub fn program_info(engine: Backend, ai: Ai) -> ProgramInfo {
+pub(crate) fn program_info(engine: Backend, ai: Ai) -> ProgramInfo {
     let found = engine.program(ai).and_then(|p| Ok((ai.version(&p)?, p)));
     match found {
         Ok((version, p)) => {
@@ -72,105 +72,110 @@ pub fn program_info(engine: Backend, ai: Ai) -> ProgramInfo {
 }
 
 #[tauri::command(async)]
-pub fn refresh_account(engine: Backend, ai: Ai) -> Res<()> {
+pub(crate) fn refresh_account(engine: Backend, ai: Ai) -> Res<()> {
     engine.refresh_account(ai)
 }
 
 #[tauri::command(async)]
-pub fn update_program(engine: Backend, ai: Ai) -> Res<()> {
+pub(crate) fn update_program(engine: Backend, ai: Ai) -> Res<()> {
     engine.update_program(ai)
 }
 
 #[tauri::command(async)]
-pub fn sign_in(engine: Backend, ai: Ai) -> Res<()> {
+pub(crate) fn sign_in(engine: Backend, ai: Ai) -> Res<()> {
     engine.sign_in(ai)
 }
 
 #[tauri::command(async)]
-pub fn model_records(engine: Backend) -> Res<Vec<ModelRecord>> {
+pub(crate) fn model_records(engine: Backend) -> Res<Vec<ModelRecord>> {
     engine.db().model_records()
 }
 
 #[tauri::command(async)]
-pub fn add_project(engine: Backend, path: String) -> Res<Project> {
+pub(crate) fn add_project(engine: Backend, path: String) -> Res<Project> {
     engine.add_project(Path::new(&path))
 }
 
 #[tauri::command(async)]
-pub fn remove_project(engine: Backend, project: String) -> Res<()> {
+pub(crate) fn remove_project(engine: Backend, project: String) -> Res<()> {
     engine.remove_project(&project)
 }
 
 #[tauri::command(async)]
-pub fn rename_project(engine: Backend, project: String, name: String) -> Res<()> {
+pub(crate) fn rename_project(engine: Backend, project: String, name: String) -> Res<()> {
     engine.rename_project(&project, &name)
 }
 
 /// At the top of its part of the sidebar, or where it was.
 #[tauri::command(async)]
-pub fn pin(engine: Backend, what: Pinnable, id: String, on: bool) -> Res<()> {
+pub(crate) fn pin(engine: Backend, what: Pinnable, id: String, on: bool) -> Res<()> {
     engine.pin(what, &id, on)
 }
 
 #[tauri::command(async)]
-pub fn project_page(engine: Backend, project: String) -> Res<ProjectPage> {
+pub(crate) fn project_page(engine: Backend, project: String) -> Res<ProjectPage> {
     engine.project_page(&project)
 }
 
 #[tauri::command(async)]
-pub fn build_agent(engine: Backend, prompt: Prompt, own: NewAgent) -> Res<String> {
+pub(crate) fn build_agent(engine: Backend, prompt: Prompt, own: NewAgent) -> Res<String> {
     engine.build_agent(prompt, own)
 }
 
 #[tauri::command(async)]
-pub fn bring_agent(engine: Backend, path: String) -> Res<String> {
+pub(crate) fn bring_agent(engine: Backend, path: String) -> Res<String> {
     engine.bring_agent(Path::new(&path))
 }
 
 #[tauri::command(async)]
-pub fn agent_page(engine: Backend, agent: String) -> Res<AgentPage> {
+pub(crate) fn agent_page(engine: Backend, agent: String) -> Res<AgentPage> {
     engine.agent_page(&agent)
 }
 
 #[tauri::command(async)]
-pub fn tell_agent(engine: Backend, agent: String, prompt: Prompt) -> Res<()> {
+pub(crate) fn tell_agent(engine: Backend, agent: String, prompt: Prompt) -> Res<()> {
     engine.tell_agent(&agent, prompt)
 }
 
 #[tauri::command(async)]
-pub fn ask_agent_again(engine: Backend, agent: String, prompt: Prompt) -> Res<()> {
+pub(crate) fn ask_agent_again(engine: Backend, agent: String, prompt: Prompt) -> Res<()> {
     engine.ask_agent_again(&agent, prompt)
 }
 
 #[tauri::command(async)]
-pub fn stop_agent(engine: Backend, agent: String) -> Res<()> {
+pub(crate) fn stop_agent(engine: Backend, agent: String) -> Res<()> {
     engine.stop_agent(&agent)
 }
 
 /// `seen` is what acts by itself in what the person had in front: nothing else is approved.
 #[tauri::command(async)]
-pub fn approve_agent(engine: Backend, agent: String, proposal: String, seen: String) -> Res<()> {
+pub(crate) fn approve_agent(
+    engine: Backend,
+    agent: String,
+    proposal: String,
+    seen: String,
+) -> Res<()> {
     engine.approve_agent(&agent, &proposal, &seen)
 }
 
 #[tauri::command(async)]
-pub fn discard_proposal(engine: Backend, agent: String) -> Res<()> {
+pub(crate) fn discard_proposal(engine: Backend, agent: String) -> Res<()> {
     engine.discard_proposal(&agent)
 }
 
 #[tauri::command(async)]
-pub fn delete_agent(engine: Backend, agent: String) -> Res<()> {
+pub(crate) fn delete_agent(engine: Backend, agent: String) -> Res<()> {
     engine.delete_agent(&agent)
 }
 
 /// The id of the new one.
 #[tauri::command(async)]
-pub fn duplicate_agent(engine: Backend, agent: String) -> Res<String> {
+pub(crate) fn duplicate_agent(engine: Backend, agent: String) -> Res<String> {
     engine.duplicate_agent(&agent)
 }
 
 #[tauri::command(async)]
-pub fn set_agent_look(
+pub(crate) fn set_agent_look(
     engine: Backend,
     agent: String,
     name: String,
@@ -182,12 +187,12 @@ pub fn set_agent_look(
 
 /// What the person chose in their folders, or dropped on the window.
 #[tauri::command(async)]
-pub fn look_at(paths: Vec<PathBuf>) -> Res<Looked> {
+pub(crate) fn look_at(paths: Vec<PathBuf>) -> Res<Looked> {
     engine::look_at(&paths)
 }
 
 #[tauri::command(async)]
-pub fn set_agent_options(
+pub(crate) fn set_agent_options(
     engine: Backend,
     agent: String,
     ai: Ai,
@@ -199,24 +204,24 @@ pub fn set_agent_options(
 }
 
 #[tauri::command(async)]
-pub fn turn_hook(engine: Backend, agent: String, hook: String, on: bool) -> Res<()> {
+pub(crate) fn turn_hook(engine: Backend, agent: String, hook: String, on: bool) -> Res<()> {
     engine.turn_hook(&agent, &hook, on)
 }
 
 #[tauri::command(async)]
-pub fn save_task(engine: Backend, project: String, prompt: Prompt) -> Res<()> {
+pub(crate) fn save_task(engine: Backend, project: String, prompt: Prompt) -> Res<()> {
     engine.save_task(&project, &prompt)
 }
 
 #[tauri::command(async)]
-pub fn forget_saved(app: AppHandle, engine: Backend, saved: String) -> Res<()> {
+pub(crate) fn forget_saved(app: AppHandle, engine: Backend, saved: String) -> Res<()> {
     engine.db().forget_saved(&saved)?;
     let _ = app.emit("tasks", ());
     Ok(())
 }
 
 #[tauri::command(async)]
-pub fn create_task(engine: Backend, project: String, prompt: Prompt) -> Res<Task> {
+pub(crate) fn create_task(engine: Backend, project: String, prompt: Prompt) -> Res<Task> {
     let task = engine.create(&project, prompt)?;
     name(&engine, &task.id);
     Ok(task)
@@ -229,17 +234,22 @@ fn name(engine: &Backend, task: &str) {
 }
 
 #[tauri::command(async)]
-pub fn rename_task(engine: Backend, task: String, title: String) -> Res<()> {
+pub(crate) fn rename_task(engine: Backend, task: String, title: String) -> Res<()> {
     engine.rename(&task, &title)
 }
 
 #[tauri::command(async)]
-pub fn delete_task(engine: Backend, task: String) -> Res<()> {
+pub(crate) fn delete_task(engine: Backend, task: String) -> Res<()> {
     engine.delete(&task)
 }
 
 #[tauri::command(async)]
-pub fn send_message(engine: Backend, task: String, prompt: Prompt, at_work: bool) -> Res<()> {
+pub(crate) fn send_message(
+    engine: Backend,
+    task: String,
+    prompt: Prompt,
+    at_work: bool,
+) -> Res<()> {
     if at_work { engine.send_at_work(&task, prompt) } else { engine.send(&task, prompt) }?;
     // A greeting said nothing to name it by.
     name(&engine, &task);
@@ -248,17 +258,17 @@ pub fn send_message(engine: Backend, task: String, prompt: Prompt, at_work: bool
 
 /// What its agent has not read yet, for the person to write it again.
 #[tauri::command(async)]
-pub fn take_back(engine: Backend, task: String, said: String) -> Res<Option<Said>> {
+pub(crate) fn take_back(engine: Backend, task: String, said: String) -> Res<Option<Said>> {
     engine.take_back(&task, &said)
 }
 
 #[tauri::command(async)]
-pub fn see_task(engine: Backend, task: String) -> Res<()> {
+pub(crate) fn see_task(engine: Backend, task: String) -> Res<()> {
     engine.see(&task)
 }
 
 #[tauri::command(async)]
-pub fn answer_permission(
+pub(crate) fn answer_permission(
     engine: Backend,
     task: String,
     request: String,
@@ -270,22 +280,32 @@ pub fn answer_permission(
 }
 
 #[tauri::command(async)]
-pub fn stop_task(engine: Backend, task: String) -> Res<()> {
+pub(crate) fn stop_task(engine: Backend, task: String) -> Res<()> {
     engine.stop(&task)
 }
 
 #[tauri::command(async)]
-pub fn resume_task(engine: Backend, task: String, prompt: Prompt, otherwise: String) -> Res<()> {
+pub(crate) fn resume_task(
+    engine: Backend,
+    task: String,
+    prompt: Prompt,
+    otherwise: String,
+) -> Res<()> {
     engine.resume(&task, prompt, &otherwise)
 }
 
 #[tauri::command(async)]
-pub fn wait_for_limit(engine: Backend, task: String, prompt: Prompt, otherwise: String) -> Res<()> {
+pub(crate) fn wait_for_limit(
+    engine: Backend,
+    task: String,
+    prompt: Prompt,
+    otherwise: String,
+) -> Res<()> {
     engine.wait_for_limit(&task, prompt, &otherwise)
 }
 
 #[tauri::command(async)]
-pub fn close_task(engine: Backend, task: String, done: bool) -> Res<()> {
+pub(crate) fn close_task(engine: Backend, task: String, done: bool) -> Res<()> {
     engine.close(&task, done)?;
     // Apart: a large copy takes a while to delete, and the person goes on.
     let engine = engine.inner().clone();
@@ -294,48 +314,48 @@ pub fn close_task(engine: Backend, task: String, done: bool) -> Res<()> {
 }
 
 #[tauri::command(async)]
-pub fn check_merge(engine: Backend, task: String) -> Res<git::MergeCheck> {
+pub(crate) fn check_merge(engine: Backend, task: String) -> Res<git::MergeCheck> {
     engine.check_merge(&task)
 }
 
 #[tauri::command(async)]
-pub fn merge_task(engine: Backend, task: String, into: String) -> Res<()> {
+pub(crate) fn merge_task(engine: Backend, task: String, into: String) -> Res<()> {
     engine.merge(&task, &into)
 }
 
 #[tauri::command(async)]
-pub fn github_info(engine: Backend) -> Res<Github> {
+pub(crate) fn github_info(engine: Backend) -> Res<Github> {
     engine.github()
 }
 
 #[tauri::command(async)]
-pub fn sign_in_github(engine: Backend) -> Res<()> {
+pub(crate) fn sign_in_github(engine: Backend) -> Res<()> {
     engine.sign_in_github()
 }
 
 #[tauri::command(async)]
-pub fn project_repos(engine: Backend) -> Res<Vec<ProjectRepo>> {
+pub(crate) fn project_repos(engine: Backend) -> Res<Vec<ProjectRepo>> {
     engine.project_repos()
 }
 
 #[tauri::command(async)]
-pub fn pull_offer(engine: Backend, task: String) -> Res<PullOffer> {
+pub(crate) fn pull_offer(engine: Backend, task: String) -> Res<PullOffer> {
     engine.pull_offer(&task)
 }
 
 #[tauri::command(async)]
-pub fn check_pull(engine: Backend, task: String) -> Res<PullCheck> {
+pub(crate) fn check_pull(engine: Backend, task: String) -> Res<PullCheck> {
     engine.check_pull(&task)
 }
 
 #[tauri::command(async)]
-pub fn pull_state(engine: Backend, task: String) -> Res<Option<PullState>> {
+pub(crate) fn pull_state(engine: Backend, task: String) -> Res<Option<PullState>> {
     engine.pull_state(&task)
 }
 
 /// `seen` is what the person had in front when they pressed it: nothing else is published.
 #[tauri::command(async)]
-pub fn publish_task(
+pub(crate) fn publish_task(
     engine: Backend,
     task: String,
     seen: PullTarget,
@@ -346,12 +366,12 @@ pub fn publish_task(
 }
 
 #[tauri::command(async)]
-pub fn discard_loss(engine: Backend, task: String) -> Res<Loss> {
+pub(crate) fn discard_loss(engine: Backend, task: String) -> Res<Loss> {
     engine.loss(&task)
 }
 
 #[tauri::command(async)]
-pub fn discard_task(engine: Backend, task: String) -> Res<()> {
+pub(crate) fn discard_task(engine: Backend, task: String) -> Res<()> {
     engine.discard(&task)?;
     let engine = engine.inner().clone();
     thread::spawn(move || engine.release_copies());
@@ -359,67 +379,67 @@ pub fn discard_task(engine: Backend, task: String) -> Res<()> {
 }
 
 #[tauri::command(async)]
-pub fn conversation(engine: Backend, task: String) -> Res<Vec<Message>> {
+pub(crate) fn conversation(engine: Backend, task: String) -> Res<Vec<Message>> {
     engine.conversation(&task)
 }
 
 #[tauri::command(async)]
-pub fn list_changes(engine: Backend, task: String) -> Res<Vec<git::FileChange>> {
+pub(crate) fn list_changes(engine: Backend, task: String) -> Res<Vec<git::FileChange>> {
     engine.work(&task, |work, base| work.changes(base))
 }
 
 #[tauri::command(async)]
-pub fn file_diff(engine: Backend, task: String, path: String) -> Res<Vec<git::DiffLine>> {
+pub(crate) fn file_diff(engine: Backend, task: String, path: String) -> Res<Vec<git::DiffLine>> {
     engine.work(&task, |work, base| work.diff(base, &path))
 }
 
 #[tauri::command(async)]
-pub fn list_files(engine: Backend, task: String) -> Res<Vec<String>> {
+pub(crate) fn list_files(engine: Backend, task: String) -> Res<Vec<String>> {
     engine.work(&task, |work, _| work.files())
 }
 
 #[tauri::command(async)]
-pub fn read_file(engine: Backend, task: String, path: String) -> Res<String> {
+pub(crate) fn read_file(engine: Backend, task: String, path: String) -> Res<String> {
     engine.work(&task, |work, _| work.read(&path))
 }
 
 #[tauri::command(async)]
-pub fn open_editor(engine: Backend, task: String) -> Res<()> {
+pub(crate) fn open_editor(engine: Backend, task: String) -> Res<()> {
     let folder = engine.db().task(&task)?.folder;
     open_in_editor(&engine, &folder)
 }
 
 /// Where a chat leaves the files that it writes.
 #[tauri::command(async)]
-pub fn open_folder(app: AppHandle, engine: Backend, task: String) -> Res<()> {
+pub(crate) fn open_folder(app: AppHandle, engine: Backend, task: String) -> Res<()> {
     let folder = engine.db().task(&task)?.folder;
     app.opener().open_path(folder, None::<&str>).map_err(|e| Reason::LinkFailed.with(e))
 }
 
 /// The folder of the person, and not the copy of a task.
 #[tauri::command(async)]
-pub fn open_project(engine: Backend, project: String) -> Res<()> {
+pub(crate) fn open_project(engine: Backend, project: String) -> Res<()> {
     let folder = engine.db().project(&project)?.path;
     open_in_editor(&engine, &folder)
 }
 
 /// The same, where the system shows it.
 #[tauri::command(async)]
-pub fn open_project_folder(app: AppHandle, engine: Backend, project: String) -> Res<()> {
+pub(crate) fn open_project_folder(app: AppHandle, engine: Backend, project: String) -> Res<()> {
     let folder = engine.db().project(&project)?.path;
     app.opener().open_path(folder, None::<&str>).map_err(|e| Reason::LinkFailed.with(e))
 }
 
 /// One file of an agent, for the person to change it by hand.
 #[tauri::command(async)]
-pub fn open_agent_file(engine: Backend, agent: String, file: String) -> Res<()> {
+pub(crate) fn open_agent_file(engine: Backend, agent: String, file: String) -> Res<()> {
     let file = engine.agent_file(&agent, &file)?;
     open_in_editor(&engine, &file.to_string_lossy())
 }
 
 /// Only of those that the page of the project shows.
 #[tauri::command(async)]
-pub fn open_project_file(engine: Backend, project: String, file: String) -> Res<()> {
+pub(crate) fn open_project_file(engine: Backend, project: String, file: String) -> Res<()> {
     let is_shown = engine.project_page(&project)?.pieces.iter().any(|p| p.file == file);
     if !is_shown {
         return Err(Reason::FileUnreadable.with(file));
@@ -440,7 +460,7 @@ fn open_in_editor(engine: &Engine, folder: &str) -> Res<()> {
 }
 
 #[tauri::command(async)]
-pub fn open_link(app: AppHandle, url: String) -> Res<()> {
+pub(crate) fn open_link(app: AppHandle, url: String) -> Res<()> {
     if !url.starts_with("https://") && !url.starts_with("http://") {
         return Err(Reason::LinkInvalid.into());
     }
@@ -448,39 +468,42 @@ pub fn open_link(app: AppHandle, url: String) -> Res<()> {
 }
 
 #[tauri::command(async)]
-pub fn save_settings(engine: Backend, settings: Settings) -> Res<()> {
-    engine.db().set_data("settings", &settings)
+pub(crate) fn save_settings(engine: Backend, settings: Settings) -> Res<()> {
+    engine.db().set_data(Key::Settings, &settings)
 }
 
 #[tauri::command(async)]
-pub fn revoke_command(engine: Backend, project: String, command: String) -> Res<()> {
+pub(crate) fn revoke_command(engine: Backend, project: String, command: String) -> Res<()> {
     engine.db().revoke(&project, &command)
 }
 
 #[tauri::command]
-pub async fn check_update(app: AppHandle, found: State<'_, FoundUpdate>) -> Res<Option<String>> {
+pub(crate) async fn check_update(
+    app: AppHandle,
+    found: State<'_, FoundUpdate>,
+) -> Res<Option<String>> {
     update::check(&app, &found).await
 }
 
 #[tauri::command]
-pub async fn download_update(found: State<'_, FoundUpdate>) -> Res<()> {
+pub(crate) async fn download_update(found: State<'_, FoundUpdate>) -> Res<()> {
     update::download(&found).await
 }
 
 /// `task` is the one that is open: it will be there again when Lacrax comes back.
 #[tauri::command(async)]
-pub fn install_update(app: AppHandle, found: State<FoundUpdate>, task: String) -> Res<()> {
+pub(crate) fn install_update(app: AppHandle, found: State<FoundUpdate>, task: String) -> Res<()> {
     update::install(&app, &found, task, Back::Open)
 }
 
 #[tauri::command(async)]
-pub fn dismiss_news(engine: Backend) -> Res<()> {
-    engine.db().set_data("news", &())
+pub(crate) fn dismiss_news(engine: Backend) -> Res<()> {
+    engine.db().set_data(Key::News, &())
 }
 
 /// Without its icon there would be no way back to a window that is closed.
 #[tauri::command(async)]
-pub fn update_tray(app: AppHandle, words: TrayWords) {
+pub(crate) fn update_tray(app: AppHandle, words: TrayWords) {
     if tray::show(&app, words).is_err() && !tray::is_there(&app) {
         window::show_if_hidden(&app);
     }
@@ -488,24 +511,24 @@ pub fn update_tray(app: AppHandle, words: TrayWords) {
 
 /// What the menu next to the clock says. Nothing until the window has written it.
 #[tauri::command(async)]
-pub fn tray_words(app: AppHandle) -> Option<TrayWords> {
+pub(crate) fn tray_words(app: AppHandle) -> Option<TrayWords> {
     tray::words(&app)
 }
 
 /// The menu is painted, and measures this.
 #[tauri::command]
-pub fn fit_tray_menu(app: AppHandle, height: f64) {
+pub(crate) fn fit_tray_menu(app: AppHandle, height: f64) {
     menu::fit(&app, height);
 }
 
 #[tauri::command]
-pub fn close_tray_menu(app: AppHandle) {
+pub(crate) fn close_tray_menu(app: AppHandle) {
     menu::close(&app);
 }
 
 /// A line of the menu next to the clock.
 #[tauri::command]
-pub fn press_tray(app: AppHandle, line: TrayLine) {
+pub(crate) fn press_tray(app: AppHandle, line: TrayLine) {
     // Before the menu goes: the window that comes next takes its place in front.
     tray::press(&app, line);
     menu::close(&app);
@@ -513,19 +536,19 @@ pub fn press_tray(app: AppHandle, line: TrayLine) {
 
 /// Closes the window and nothing else, whatever the settings say.
 #[tauri::command(async)]
-pub fn stay_open(app: AppHandle) {
+pub(crate) fn stay_open(app: AppHandle) {
     closing::stay(&app);
 }
 
 /// The agents stop, and Lacrax closes.
 #[tauri::command(async)]
-pub fn quit(app: AppHandle) {
+pub(crate) fn quit(app: AppHandle) {
     closing::quit(&app);
 }
 
 /// A Windows notice, already written by the window. A click on it opens its task, if it has one.
 #[tauri::command(async)]
-pub fn notify(
+pub(crate) fn notify(
     app: AppHandle,
     task: String,
     project: String,

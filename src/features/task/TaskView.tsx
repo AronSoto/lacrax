@@ -1,9 +1,9 @@
 import { useT } from '@verbaly/react';
 import { CodeXml } from 'lucide-react';
 import { useRef, useState } from 'react';
-import { type TabName, useApp } from '@lacrax/app/context';
-import { ItemDots } from '@lacrax/components/ItemDots';
-import { TaskFace } from '@lacrax/components/TaskFace';
+import { type TabName, useApp } from '@lacrax/state/context';
+import { ItemDots } from '@lacrax/components/page/ItemDots';
+import { TaskFace } from '@lacrax/components/who/TaskFace';
 import { Button } from '@lacrax/components/ui/Button';
 import { panelOf, Tabs } from '@lacrax/components/ui/Tabs';
 import { useBackendEvent } from '@lacrax/hooks/useBackendEvent';
@@ -12,6 +12,7 @@ import { api, type Task } from '@lacrax/lib/api';
 import { classes } from '@lacrax/utils/classes';
 import { aiNames, effortNameOf } from '@lacrax/utils/ais';
 import { isBlocked, isChat, isClosed, modelName, statusLabels } from '@lacrax/utils/tasks';
+import { editorName } from '@lacrax/utils/editors';
 import { Changes } from '@lacrax/features/task/code/Changes';
 import { Conversation } from '@lacrax/features/task/conversation/Conversation';
 import { Decision } from '@lacrax/features/task/decide/Decision';
@@ -33,7 +34,7 @@ export function TaskView({ task }: { task: Task }) {
   const inChat = isChat(task);
   // A closed one has no copy to open: its work is in its branch.
   const hasCopy = !inChat && !isClosed(task);
-  const editor = app.settings.editor === 'cursor' ? 'Cursor' : 'VS Code';
+  const editor = editorName(app.settings);
   const openIn = t`Open in ${editor}`;
   const project = app.project(task.project)?.name ?? '';
   const agent = app.agent(task.agent);

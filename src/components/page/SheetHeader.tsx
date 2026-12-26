@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
-import type { ItemAt } from '@lacrax/app/context';
-import { useNaming } from '@lacrax/app/useNaming';
+import type { ItemAt } from '@lacrax/state/context';
+import { useNaming } from '@lacrax/state/useNaming';
 import { NameBox } from './NameBox';
 import styles from './SheetHeader.module.css';
 

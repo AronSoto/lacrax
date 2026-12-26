@@ -1,7 +1,7 @@
 import { useT } from '@verbaly/react';
 import { ChevronDown } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { type SectionName, useApp } from '@lacrax/app/context';
+import { type SectionName, useApp } from '@lacrax/state/context';
 import { Fold } from '@lacrax/components/ui/Fold';
 import styles from './Section.module.css';
 

@@ -1,6 +1,6 @@
 import { useT } from '@verbaly/react';
 import type { Agent } from '@lacrax/lib/api';
-import { Face } from './Face';
+import { Face } from '@lacrax/components/who/Face';
 import styles from './Usual.module.css';
 
 // Before anything is chosen: this changes one task, and never the agent.

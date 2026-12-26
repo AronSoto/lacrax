@@ -20,10 +20,10 @@ const PATIENCE: Duration = Duration::from_secs(30);
 
 /// Several threads can speak to it: each one that waits for a permission.
 #[derive(Clone)]
-pub struct Input(Arc<Mutex<Option<ChildStdin>>>);
+pub(super) struct Input(Arc<Mutex<Option<ChildStdin>>>);
 
 impl Input {
-    pub fn say(&self, message: &Value) {
+    pub(super) fn say(&self, message: &Value) {
         if let Some(input) = lock(&self.0).as_mut() {
             // If it has just left, whoever reads its answers finds out.
             let _ = writeln!(input, "{message}");
@@ -31,7 +31,7 @@ impl Input {
     }
 }
 
-pub struct Server {
+pub(super) struct Server {
     child: Child,
     pub input: Input,
     told: Receiver<Value>,
@@ -41,7 +41,7 @@ pub struct Server {
 }
 
 impl Server {
-    pub fn open(codex: &Path, folder: &Path, errors: Stdio) -> Res<Self> {
+    pub(super) fn open(codex: &Path, folder: &Path, errors: Stdio) -> Res<Self> {
         let mut child = command(codex)
             .arg("app-server")
             .current_dir(folder)
@@ -69,7 +69,7 @@ impl Server {
         Ok(server)
     }
 
-    pub fn ask(&mut self, method: &str, params: Value) -> Res<Value> {
+    pub(super) fn ask(&mut self, method: &str, params: Value) -> Res<Value> {
         self.asked += 1;
         self.input.say(&json!({"id": self.asked, "method": method, "params": params}));
         let until = Instant::now() + PATIENCE;
@@ -88,12 +88,12 @@ impl Server {
     }
 
     /// The same as `next`, for what is not worth a long wait.
-    pub fn next_soon(&mut self) -> Option<Value> {
+    pub(super) fn next_soon(&mut self) -> Option<Value> {
         self.earlier.pop_front().or_else(|| self.told.recv_timeout(PATIENCE).ok())
     }
 
     /// Waits for what it says next, however long. Nothing: it left.
-    pub fn next(&mut self) -> Option<Value> {
+    pub(super) fn next(&mut self) -> Option<Value> {
         self.earlier.pop_front().or_else(|| self.told.recv().ok())
     }
 }

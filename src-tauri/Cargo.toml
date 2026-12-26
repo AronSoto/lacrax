@@ -67,6 +67,13 @@ zbus = "5"
 [dev-dependencies]
 ts-rs = "12"
 
+# With "pub" only where something outside can reach it, the compiler finds what nobody uses any more
+[lints.rust]
+unreachable_pub = "warn"
+
+[lints.clippy]
+undocumented_unsafe_blocks = "warn"
+
 [profile.release]
 strip = true
 lto = "thin"

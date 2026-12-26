@@ -1,7 +1,7 @@
 import { useT } from '@verbaly/react';
 import { X } from 'lucide-react';
 import { type ClipboardEvent, type ReactNode, useLayoutEffect, useRef, useState } from 'react';
-import { useApp } from '@lacrax/app/context';
+import { useApp } from '@lacrax/state/context';
 import { IconButton } from '@lacrax/components/ui/IconButton';
 import { useBackendEvent } from '@lacrax/hooks/useBackendEvent';
 import { api, type ImageAttachment, type Prompt } from '@lacrax/lib/api';

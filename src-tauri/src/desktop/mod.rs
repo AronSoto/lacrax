@@ -1,19 +1,19 @@
 //! The window, and what Lacrax does with the system: notices, the icon next to the clock, updates.
 
-pub mod closing;
-pub mod commands;
+pub(crate) mod closing;
+pub(crate) mod commands;
 #[cfg(test)]
 mod contract;
 mod diagnosis;
 #[cfg(windows)]
 mod hidden_icons;
-pub mod menu;
+pub(crate) mod menu;
 #[cfg_attr(target_os = "linux", path = "notices_linux.rs")]
 #[cfg_attr(target_os = "macos", path = "notices_macos.rs")]
-pub mod notices;
-pub mod tray;
-pub mod update;
-pub mod window;
+pub(crate) mod notices;
+pub(crate) mod tray;
+pub(crate) mod update;
+pub(crate) mod window;
 
 use serde::Serialize;
 
@@ -35,7 +35,7 @@ fn escape(text: &str) -> String {
 #[derive(Serialize, Clone, Copy, Debug)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "snake_case")]
-pub enum Cue {
+pub(crate) enum Cue {
     /// The person pressed the icon next to the clock.
     Open,
     NewTask,

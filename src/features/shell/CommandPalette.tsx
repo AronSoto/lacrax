@@ -1,7 +1,7 @@
 import { useT } from '@verbaly/react';
 import { useMemo, useState } from 'react';
-import { useApp } from '@lacrax/app/context';
-import { useNewTask, useSaved } from '@lacrax/app/useNewTask';
+import { useApp } from '@lacrax/state/context';
+import { useNewTask, useSaved } from '@lacrax/state/useNewTask';
 import { Dialog } from '@lacrax/components/ui/Dialog';
 import { agentName } from '@lacrax/utils/agents';
 import { classes } from '@lacrax/utils/classes';

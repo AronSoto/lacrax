@@ -14,7 +14,7 @@ fn text(v: &Value) -> String {
     v.as_str().unwrap_or_default().to_owned()
 }
 
-pub fn on_event(r: &mut EventReader, e: &Value) {
+pub(crate) fn on_event(r: &mut EventReader, e: &Value) {
     let (method, p) = (e["method"].as_str().unwrap_or_default(), &e["params"]);
     if method == "lacrax/opened" {
         (r.session, r.model) = (text(&p["threadId"]), text(&p["model"]));
@@ -127,7 +127,7 @@ fn deny(r: &mut EventReader, p: &Value) {
 }
 
 /// Codex says for which one it asks, but not when it is a tool of a server.
-pub fn is_about(asked: &Value, action: &Message) -> bool {
+pub(crate) fn is_about(asked: &Value, action: &Message) -> bool {
     let p = &asked["params"];
     match p["itemId"].as_str() {
         Some(id) => action.id == id,

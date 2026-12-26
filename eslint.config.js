@@ -4,22 +4,23 @@ import reactHooks from 'eslint-plugin-react-hooks';
 import tseslint from 'typescript-eslint';
 
 // Who can use whom in the interface: from the piece that knows least to the whole screen
+const allowed = (folder, ...others) => ({
+  'no-restricted-imports': [
+    'error',
+    {
+      patterns: [
+        { group: ['../*'], message: 'Write it from the top: @lacrax/...' },
+        ...others.map((other) => ({
+          group: [other.startsWith('react') ? other : `@lacrax/${other}/**`],
+          message: `src/${folder} does not know ${other}.`,
+        })),
+      ],
+    },
+  ],
+});
 const without = (folder, ...others) => ({
   files: [`src/${folder}/**/*.{ts,tsx}`],
-  rules: {
-    'no-restricted-imports': [
-      'error',
-      {
-        patterns: [
-          { group: ['../*'], message: 'Write it from the top: @lacrax/...' },
-          ...others.map((other) => ({
-            group: [other.startsWith('react') ? other : `@lacrax/${other}/**`],
-            message: `src/${folder} does not know ${other}.`,
-          })),
-        ],
-      },
-    ],
-  },
+  rules: allowed(folder, ...others),
 });
 
 export default defineConfig([
@@ -40,12 +41,15 @@ export default defineConfig([
     },
   },
   without('app'),
-  without('features'),
-  without('components', 'features'),
-  without('components/ui', 'app', 'features', 'hooks', 'lib'),
-  without('hooks', 'app', 'components', 'features'),
-  without('lib', 'app', 'components', 'features', 'hooks'),
-  without('utils', 'react', 'app', 'components', 'features', 'hooks'),
+  without('features', 'app'),
+  without('components', 'app', 'features'),
+  without('components/ui', 'app', 'features', 'state', 'hooks', 'lib'),
+  without('state', 'app', 'features', 'components'),
+  without('hooks', 'app', 'features', 'components', 'state'),
+  without('lib', 'app', 'features', 'components', 'state', 'hooks'),
+  without('utils', 'react', 'app', 'features', 'components', 'state', 'hooks'),
+  // A test uses the whole window, as a person does
+  { files: ['src/**/*.test.{ts,tsx}'], rules: allowed('') },
   {
     files: ['scripts/**/*.mjs', 'tests/**/*.mjs'],
     languageOptions: {

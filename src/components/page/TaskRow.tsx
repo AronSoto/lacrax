@@ -1,9 +1,9 @@
 import { useT } from '@verbaly/react';
-import { type ItemAt, useApp } from '@lacrax/app/context';
-import { useItemMenu } from '@lacrax/app/useItemMenu';
-import { useNaming } from '@lacrax/app/useNaming';
-import { NameBox } from '@lacrax/components/NameBox';
-import { TaskFace } from '@lacrax/components/TaskFace';
+import { type ItemAt, useApp } from '@lacrax/state/context';
+import { useItemMenu } from '@lacrax/state/useItemMenu';
+import { useNaming } from '@lacrax/state/useNaming';
+import { NameBox } from '@lacrax/components/page/NameBox';
+import { TaskFace } from '@lacrax/components/who/TaskFace';
 import { useNow } from '@lacrax/hooks/useNow';
 import type { Task } from '@lacrax/lib/api';
 import { classes } from '@lacrax/utils/classes';

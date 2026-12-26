@@ -1,5 +1,5 @@
 import { useT } from '@verbaly/react';
-import { useApp } from '@lacrax/app/context';
+import { useApp } from '@lacrax/state/context';
 import type { Task } from '@lacrax/lib/api';
 import { formatMoment, formatTokens } from '@lacrax/utils/format';
 import { isChat, modelName } from '@lacrax/utils/tasks';

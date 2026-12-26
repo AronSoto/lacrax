@@ -1,8 +1,8 @@
 import { useT } from '@verbaly/react';
 import { Check, Pencil, Plug, Sparkles, UserRound, Zap } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
-import { AgentText } from '@lacrax/components/AgentText';
-import { Face } from '@lacrax/components/Face';
+import { AgentText } from '@lacrax/components/talk/AgentText';
+import { Face } from '@lacrax/components/who/Face';
 import { Button } from '@lacrax/components/ui/Button';
 import { Input } from '@lacrax/components/ui/Input';
 import { Lines } from '@lacrax/components/ui/Skeleton';

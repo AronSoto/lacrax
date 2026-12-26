@@ -2,16 +2,13 @@
 
 use super::{Engine, Event, ImageAttachment, Prompt, attached};
 use crate::{
-    ai::{permissions, said},
-    common::{Reason, Res},
+    ai::{Run, said},
+    common::{Reason, Res, write_whole},
     db::{Attached, Status, Task, Turn},
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use std::{
-    fs,
-    path::{Path, PathBuf},
-};
+use std::{fs, path::PathBuf};
 
 #[derive(Serialize, Clone, Debug, Default)]
 #[cfg_attr(test, derive(ts_rs::TS))]
@@ -30,11 +27,11 @@ pub(super) struct Waiting {
 }
 
 /// Where what goes with a message waits.
-fn beside(run: &Path, id: &str) -> PathBuf {
-    said::folder(run).join(id)
+fn beside(run: &Run, id: &str) -> PathBuf {
+    run.said().join(id)
 }
 
-fn read(run: &Path, id: &str, waiting: Value) -> Option<Said> {
+fn read(run: &Run, id: &str, waiting: Value) -> Option<Said> {
     let Waiting { text, images, attached } = serde_json::from_value(waiting).ok()?;
     Some(Said { text, images: attached::read_images(&beside(run, id), images), attached })
 }
@@ -68,12 +65,12 @@ impl Engine {
         }
         let run = self.run(&self.last_turn(id)?.id);
         let said = said::next_id(&run);
-        fs::create_dir_all(said::folder(&run)).map_err(|e| Reason::PromptNotSaved.with(e))?;
+        fs::create_dir_all(run.said()).map_err(|e| Reason::PromptNotSaved.with(e))?;
         // The files as they are now, not as they will be when it ends.
         attached::keep_images(&beside(&run, &said), &p.images)?;
         let attached = attached::keep_files(&beside(&run, &said).join("files"), &p.attached)?;
         let one = Waiting { text: text.into(), images: p.images.len() as u32, attached };
-        permissions::write_whole(&said::path(&run, &said), json!(one).to_string().as_bytes())?;
+        write_whole(&said::path(&run, &said), json!(one).to_string().as_bytes())?;
         (self.notify)(Event::Conversation(id.into()));
         Ok(true)
     }

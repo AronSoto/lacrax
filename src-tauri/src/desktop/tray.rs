@@ -30,7 +30,7 @@ const DEEP_ORANGE: Ink = [0xe8, 0x75, 0x00, 0xff];
 /// How much of the plan of an AI is used, or why nobody knows.
 #[derive(Serialize, Deserialize, Clone, Debug)]
 #[cfg_attr(test, derive(ts_rs::TS))]
-pub struct TrayPlan {
+pub(crate) struct TrayPlan {
     pub ai: Ai,
     pub name: String,
     /// From 0 to 1.
@@ -43,7 +43,7 @@ pub struct TrayPlan {
 /// What it says, written by the window in the language of the person.
 #[derive(Serialize, Deserialize, Clone, Debug)]
 #[cfg_attr(test, derive(ts_rs::TS))]
-pub struct TrayWords {
+pub(crate) struct TrayWords {
     /// With the mouse on the icon.
     pub tip: String,
     /// "dark" or "light": that of Lacrax, which may not be the one of Windows.
@@ -64,7 +64,7 @@ pub struct TrayWords {
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "snake_case")]
-pub enum TrayLine {
+pub(crate) enum TrayLine {
     Open,
     NewTask,
     Ais,
@@ -74,23 +74,23 @@ pub enum TrayLine {
 
 /// The last words that came. Without them there is no window to talk to.
 #[derive(Default)]
-pub struct Tray(Mutex<Option<TrayWords>>);
+pub(crate) struct Tray(Mutex<Option<TrayWords>>);
 
 /// For the menu, when it opens for the first time.
-pub fn words(app: &AppHandle) -> Option<TrayWords> {
+pub(crate) fn words(app: &AppHandle) -> Option<TrayWords> {
     lock(&app.state::<Tray>().0).clone()
 }
 
 /// The window is alive: it can ask, and hear the answer.
-pub fn speaks(app: &AppHandle) -> bool {
+pub(crate) fn speaks(app: &AppHandle) -> bool {
     lock(&app.state::<Tray>().0).is_some()
 }
 
-pub fn is_there(app: &AppHandle) -> bool {
+pub(crate) fn is_there(app: &AppHandle) -> bool {
     app.tray_by_id(ID).is_some()
 }
 
-pub fn show(app: &AppHandle, words: TrayWords) -> tauri::Result<()> {
+pub(crate) fn show(app: &AppHandle, words: TrayWords) -> tauri::Result<()> {
     let tray = app.state::<Tray>();
     // Held to the end: two that arrive together leave the icon of one with the menu of the other.
     let mut last = lock(&tray.0);
@@ -100,7 +100,7 @@ pub fn show(app: &AppHandle, words: TrayWords) -> tauri::Result<()> {
 }
 
 /// Windows went from dark to light, or back.
-pub fn repaint(app: &AppHandle) {
+pub(crate) fn repaint(app: &AppHandle) {
     let tray = app.state::<Tray>();
     // With the same lock: the words that arrive meanwhile are drawn after these.
     if let Some(words) = &*lock(&tray.0) {
@@ -147,7 +147,7 @@ fn touch(app: &AppHandle, e: &TrayIconEvent) {
     }
 }
 
-pub fn press(app: &AppHandle, line: TrayLine) {
+pub(crate) fn press(app: &AppHandle, line: TrayLine) {
     let cue = match line {
         TrayLine::Quit => return closing::leave(app),
         TrayLine::Open => Cue::Open,

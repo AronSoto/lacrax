@@ -1,6 +1,6 @@
 import { useT } from '@verbaly/react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { useApp } from '@lacrax/app/context';
+import { useApp } from '@lacrax/state/context';
 import { useDraft } from '@lacrax/hooks/useDraft';
 import { useSettled } from '@lacrax/hooks/useSettled';
 import { api, type Prompt, type Task } from '@lacrax/lib/api';

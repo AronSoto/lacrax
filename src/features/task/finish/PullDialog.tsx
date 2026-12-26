@@ -1,7 +1,7 @@
 import { useT } from '@verbaly/react';
 import { ArrowRight, GitPullRequest, TriangleAlert } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
-import { useApp } from '@lacrax/app/context';
+import { useApp } from '@lacrax/state/context';
 import { Button } from '@lacrax/components/ui/Button';
 import { Dialog } from '@lacrax/components/ui/Dialog';
 import { FormField } from '@lacrax/components/ui/FormField';

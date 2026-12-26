@@ -1,9 +1,10 @@
 import { useT } from '@verbaly/react';
 import { useState } from 'react';
-import { useApp } from '@lacrax/app/context';
+import { useApp } from '@lacrax/state/context';
 import { Button } from '@lacrax/components/ui/Button';
 import { Select } from '@lacrax/components/ui/Select';
 import { LANGUAGES } from '@lacrax/lib/i18n';
+import { EDITORS } from '@lacrax/utils/editors';
 import { DiagnosisDialog } from './DiagnosisDialog';
 import { ProgramSetting } from './ProgramSetting';
 import { SettingRow } from './SettingRow';
@@ -28,10 +29,7 @@ export function GeneralSettings() {
       <SettingRow name={t`External editor`} note={t`Used to open the copy of a task`}>
         <Select
           aria-label={t`External editor`}
-          options={[
-            ['code', 'VS Code'],
-            ['cursor', 'Cursor'],
-          ]}
+          options={EDITORS}
           value={app.settings.editor}
           onChange={(e) => app.updateSettings({ editor: e.target.value })}
         />

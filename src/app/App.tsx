@@ -26,7 +26,7 @@ import { api } from '@lacrax/lib/api';
 import { classes } from '@lacrax/utils/classes';
 import { RELEASES } from '@lacrax/utils/links';
 import { explain } from '@lacrax/utils/problems';
-import { AppContext } from './context';
+import { AppContext } from '@lacrax/state/context';
 import { uncover } from './cover';
 import { useAppState } from './useAppState';
 import styles from './App.module.css';

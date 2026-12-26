@@ -1,5 +1,5 @@
 import { useT } from '@verbaly/react';
-import { useApp } from '@lacrax/app/context';
+import { useApp } from '@lacrax/state/context';
 import { Select } from '@lacrax/components/ui/Select';
 import { SettingRow } from './SettingRow';
 import styles from './AppearanceSettings.module.css';

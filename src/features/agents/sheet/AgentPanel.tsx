@@ -1,9 +1,9 @@
 import { useT } from '@verbaly/react';
 import { FileText } from 'lucide-react';
 import { useState } from 'react';
-import { useApp } from '@lacrax/app/context';
-import { Aside } from '@lacrax/components/Aside';
-import { PieceList, PieceText } from '@lacrax/components/Pieces';
+import { useApp } from '@lacrax/state/context';
+import { Aside } from '@lacrax/components/page/Aside';
+import { PieceList, PieceText } from '@lacrax/components/page/Pieces';
 import { Button } from '@lacrax/components/ui/Button';
 import { Lines, Skeleton } from '@lacrax/components/ui/Skeleton';
 import { type Agent, type AgentPage, api, type Piece } from '@lacrax/lib/api';

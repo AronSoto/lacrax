@@ -5,12 +5,14 @@ mod messages;
 pub mod permissions;
 mod process;
 mod reader;
+mod run;
 pub mod said;
 
 pub use account::*;
 pub use messages::*;
 pub use process::*;
 pub use reader::*;
+pub use run::Run;
 
 use crate::{
     claude, codex,
@@ -141,7 +143,7 @@ impl Ai {
     }
 
     /// The permission that waits in a turn, if there is one.
-    pub fn pending(self, run: &Path, worktree: &Path) -> Option<PermissionRequest> {
+    pub fn pending(self, run: &Run, worktree: &Path) -> Option<PermissionRequest> {
         let (id, asked) = permissions::pending(run)?;
         Some(match self {
             Self::Claude => claude::permissions::describe(id, &asked, worktree),

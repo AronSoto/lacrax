@@ -1,7 +1,7 @@
 import { useT } from '@verbaly/react';
 import { FileText, ShieldCheck, Sparkles, X } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { AiOrb } from '@lacrax/components/AiOrb';
+import { AiOrb } from '@lacrax/components/who/AiOrb';
 import { IconButton } from '@lacrax/components/ui/IconButton';
 import { AGENT, face } from './example';
 import styles from './HowItWorks.module.css';

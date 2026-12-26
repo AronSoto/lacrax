@@ -1,15 +1,12 @@
 //! Closing the window leaves Lacrax next to the clock. Quitting stops the agents, and asks before.
 
 use super::{Cue, tray, update, window};
-use crate::engine::Engine;
+use crate::{db::Key, engine::Engine};
 use std::{
     sync::{Arc, Mutex},
     thread,
 };
 use tauri::{AppHandle, Emitter, Manager, State};
-
-/// What the window has already been told, so it is told once.
-const TOLD: &str = "told-it-stays";
 
 /// One at a time: a second press on the same button does nothing.
 static ONE: Mutex<()> = Mutex::new(());
@@ -29,7 +26,7 @@ fn engine(app: &AppHandle) -> Option<State<'_, Arc<Engine>>> {
 }
 
 /// The person closes the window.
-pub fn close(app: &AppHandle) {
+pub(crate) fn close(app: &AppHandle) {
     apart(app, |app| {
         let stays = engine(app).is_some_and(|e| e.db().settings().stay_open);
         if stays && tray::is_there(app) { hide(app) } else { ask(app) }
@@ -37,17 +34,17 @@ pub fn close(app: &AppHandle) {
 }
 
 /// The person asks to quit, from the menu next to the clock.
-pub fn leave(app: &AppHandle) {
+pub(crate) fn leave(app: &AppHandle) {
     apart(app, ask);
 }
 
 /// Goes on with no window: somebody has to be there to say that an agent needs the person.
-pub fn stay(app: &AppHandle) {
+pub(crate) fn stay(app: &AppHandle) {
     apart(app, hide);
 }
 
 /// The person knows that the agents stop here.
-pub fn quit(app: &AppHandle) {
+pub(crate) fn quit(app: &AppHandle) {
     apart(app, stop_and_exit);
 }
 
@@ -68,8 +65,8 @@ fn hide(app: &AppHandle) {
     window::hide(app);
     let Some(engine) = engine(app) else { return };
     let db = engine.db();
-    if db.data::<bool>(TOLD).is_none() {
-        let _ = db.set_data(TOLD, &true);
+    if db.data::<bool>(Key::ToldItStays).is_none() {
+        let _ = db.set_data(Key::ToldItStays, &true);
         drop(db);
         let _ = app.emit("cue", Cue::Stays);
     }

@@ -1,8 +1,9 @@
 import { useT } from '@verbaly/react';
 import { CodeXml, Copy, FolderOpen, Repeat, Trash2, Undo2 } from 'lucide-react';
-import { type OpenMenu, useApp } from '@lacrax/app/context';
+import { type OpenMenu, useApp } from '@lacrax/state/context';
 import { api, type Task } from '@lacrax/lib/api';
 import { emptyPrompt, isActive, isChat, isClosed } from '@lacrax/utils/tasks';
+import { editorName } from '@lacrax/utils/editors';
 import { Lines } from './Lines';
 import { useActions } from './useActions';
 
@@ -52,7 +53,7 @@ export function TaskLines({
         ]}
       />
     );
-  const editor = app.settings.editor === 'cursor' ? 'Cursor' : 'VS Code';
+  const editor = editorName(app.settings);
   // What it was asked for at the beginning, for whoever does it now.
   const save = async () => {
     const [first] = await api.conversation(id);

@@ -1,8 +1,6 @@
 import { useT } from '@verbaly/react';
-import { useState } from 'react';
-import { useApp } from '@lacrax/app/context';
-import { Button } from '@lacrax/components/ui/Button';
-import { Dialog } from '@lacrax/components/ui/Dialog';
+import { useApp } from '@lacrax/state/context';
+import { ConfirmDialog } from '@lacrax/components/page/ConfirmDialog';
 import { forgetLoaded } from '@lacrax/hooks/useLoad';
 import { api, type Task } from '@lacrax/lib/api';
 import { programNames } from '@lacrax/utils/ais';
@@ -12,12 +10,10 @@ import { hasWork, titleOf } from '@lacrax/utils/tasks';
 export function DeleteDialog({ task, onClose }: { task: Task; onClose: () => void }) {
   const app = useApp();
   const t = useT();
-  const [busy, setBusy] = useState(false);
   const { branch } = task;
   const [title, program] = [titleOf(t, task), programNames[task.ai]];
   const name = t`Delete “${title}”?`;
   const remove = async () => {
-    setBusy(true);
     const isGone = await app.run(() => api.deleteTask(task.id), t`Deleted.`);
     if (isGone) {
       forgetLoaded();
@@ -26,21 +22,7 @@ export function DeleteDialog({ task, onClose }: { task: Task; onClose: () => voi
     onClose();
   };
   return (
-    <Dialog
-      name={name}
-      width={460}
-      onClose={onClose}
-      actions={
-        <>
-          <Button variant="primary" onClick={onClose}>
-            {t`Keep it`}
-          </Button>
-          <Button variant="danger" disabled={busy} onClick={() => void remove()}>
-            {t`Delete`}
-          </Button>
-        </>
-      }
-    >
+    <ConfirmDialog name={name} lose={t`Delete`} onLose={() => void remove()} onClose={onClose}>
       <p>
         {hasWork(task)
           ? t`What was said and what was attached are deleted from Lacrax. Its work stays in the branch ${branch}.`
@@ -49,6 +31,6 @@ export function DeleteDialog({ task, onClose }: { task: Task; onClose: () => voi
       <p className="muted">
         {t`It cannot be undone. ${program} keeps its own history, which Lacrax does not touch.`}
       </p>
-    </Dialog>
+    </ConfirmDialog>
   );
 }

@@ -10,7 +10,7 @@ import {
   Zap,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { AgentText } from '@lacrax/components/AgentText';
+import { AgentText } from '@lacrax/components/talk/AgentText';
 import { IconButton } from '@lacrax/components/ui/IconButton';
 import { Option } from '@lacrax/components/ui/Option';
 import type { Piece, PieceKind } from '@lacrax/lib/api';
